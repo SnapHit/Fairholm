@@ -344,6 +344,10 @@ Named here so they are stubs rather than omissions:
 - **Massive map size.** Generated but unvalidated. Small, standard and large are the tested set
 - **The predecessors' own name for themselves**, which is still open in the naming brief
 
+**Updated 11 December 2026.** Two of these are no longer stubs. Rival diplomacy offers are designed in
+the build brief for diplomacy and conquest, `docs/builds/diplomacy-and-conquest.md`, and the
+predecessors' own name is settled as the Crew.
+
 ---
 
 ## 13. Build order within the run

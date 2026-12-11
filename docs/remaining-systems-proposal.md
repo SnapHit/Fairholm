@@ -326,6 +326,10 @@ in the original and its shape is what makes trading never feel solved.
   eventually closure to you entirely. It never produces a settlement you can take, per section 9 of the
   setting brief
 
+**Reopened 11 December 2026.** The last point no longer holds. Alarm can end in raids and war, and
+predecessor settlements can be taken. See the build brief for diplomacy and conquest,
+`docs/builds/diplomacy-and-conquest.md`.
+
 ### The contrast, which is the whole point
 
 The Company is one deep pool with a slow price responding to cumulative national volume, rewarding

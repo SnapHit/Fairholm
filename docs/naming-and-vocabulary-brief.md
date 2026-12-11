@@ -274,6 +274,10 @@ not because of any century. That argument is untouched.
 - Settlement default names, which need a generated list of thirty or so
 - The predecessors' own name for themselves
 
+**Settled 11 December 2026.** The predecessors call themselves **the Crew**: the first ship's crew,
+still using the name generations later. "The predecessors" stays the interface's word for them. See the
+build brief for diplomacy and conquest, `docs/builds/diplomacy-and-conquest.md`.
+
 ---
 
 ## 12. If something here is wrong

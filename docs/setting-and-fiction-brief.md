@@ -351,6 +351,10 @@ cores home and stopped answering.
 - They will not deal with the Company at all, which is why they trade only with the player, and in kind
 - The relationship is competition and mutual need, never conquest
 
+**Reopened 11 December 2026.** The last point no longer holds. The predecessors can be partners, join
+you, or be conquered, and they stay the first ship's people whichever the player chooses. See the build
+brief for diplomacy and conquest, `docs/builds/diplomacy-and-conquest.md`.
+
 **Section 6 explains their competence.** They went furthest down the road of building only what they
 can maintain, because they had no choice. Their skill is the consequence of their independence, which
 is exactly the lesson the player is being taught.

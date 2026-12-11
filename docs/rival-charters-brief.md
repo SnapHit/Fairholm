@@ -96,6 +96,10 @@ better strategic decisions available in the original.
 
 ## 5. Diplomacy stays thin, deliberately
 
+**Reopened 11 December 2026.** Diplomacy is now a core part of the game: agreements, a deal table and
+pacts between rivals, kept out of the queue except where something has a deadline. This section is
+replaced by the build brief for diplomacy and conquest, `docs/builds/diplomacy-and-conquest.md`.
+
 The queue budget will not carry a negotiation system, and the original's diplomacy is thin anyway.
 
 Three relationship states with each rival: **at peace, tense, at war.**

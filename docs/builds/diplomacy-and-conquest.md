@@ -25,8 +25,8 @@ a stand-in.
 
 ## 2. What this changes in the design briefs
 
-The owner reopened these on 11 December 2026. Each gets one dated line at the top of the passage,
-pointing here; nothing else in them is rewritten. Phase 1 adds the lines.
+The owner reopened these on 11 December 2026. Each now carries one dated line beside the passage,
+pointing here, in this repository and in the owner's Project. Nothing else in them was rewritten.
 
 | Brief | Says today | From this build |
 | --- | --- | --- |
@@ -35,8 +35,8 @@ pointing here; nothing else in them is rewritten. Phase 1 adds the lines.
 | Remaining systems, section 5 | "No conquest layer": alarm never produces a settlement you can take | Alarm can end in raids and war, and their settlements can be taken |
 
 Two stubs named in build specification section 12 are filled by this build: rival diplomacy offers,
-and the predecessors' own name for themselves (the naming brief's open item). Strike both from that
-list with a dated line.
+and the predecessors' own name for themselves, settled as the Crew. That section and the naming
+brief's section 11 carry dated lines saying so.
 
 **Unchanged and load-bearing: legal constraint section 10.** The predecessors replace an indigenous
 people, and conquering them is defensible only because they are the first ship's people: the same
@@ -564,8 +564,8 @@ fails in this sandbox's software renderer before and after; say if it got worse)
 behind flags with working no-ops.
 
 1. **Meeting and standing.** Contact, first meetings, the meeting sheet, ledgers, good faith, gifts,
-   who you know, the party's sheet, the Crew sheet's speaker and story, the portraits packed, old saves
-   carried forward, the three brief lines and the build specification line. Gate: tests pass; the
+   who you know, the party's sheet, the Crew sheet's speaker and story, the portraits packed, and old
+   saves carried forward. Gate: tests pass; the
    follower test stays green with every meeting answered by its first choice; a schema 2 save written
    by the build before this one loads and plays on; every new screen shot on a phone
 2. **The table.** Every term but the Crew's, deals proposed both ways, valuation, messages with
