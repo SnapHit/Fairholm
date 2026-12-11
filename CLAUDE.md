@@ -163,6 +163,10 @@ themselves and stop when something new needs the player. Do it on a real phone a
 
 Commit and push directly to main. Do not create a branch or open a pull request unless I explicitly ask for one.
 
+The one exception is a long build run phase by phase from a brief in `docs/builds`. It works on a single
+branch, `build/<name>`, which is pushed to GitHub as a backup after each phase and deleted once it
+merges to main. Agreed for the diplomacy and conquest build on 11 December 2026.
+
 The live site is https://fairholm.novlrgames.workers.dev/ (auto-deployed from main). Give this test URL in
 every reply, so it can be checked each time.
 
