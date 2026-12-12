@@ -101,10 +101,12 @@ their own turns; the runner stays off under automation unless a check sets `turn
 /src
   /sim      state, constants, rng, worldgen, actions, turn, market, settlement, labour,
             grievance, military, fleet, rivals, predecessors, naval, orders, queue, systems,
-            autopilot (the voyage), policy (three machine players for whole games)
+            autopilot (the voyage), policy (three machine players for whole games), diplomacy,
+            ledger and meetings (who is met, what each party remembers and why, first meetings)
   /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
-            settlement with ring, town and pictures (the settlement screen and its art seams)
+            settlement with ring, town and pictures (the settlement screen and its art seams),
+            diplomacy (a first meeting, who you know, a party's sheet)
   /io       save (with export and import), telemetry
   main.ts   wiring only
 /public/audio   the four tracks, streamed, never in the initial payload
