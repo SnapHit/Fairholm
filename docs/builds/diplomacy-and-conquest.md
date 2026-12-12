@@ -407,7 +407,7 @@ trader catches up as the trade compounds.
 - **Joining.** A settlement that trusts you asks to join you when four things hold: standing close (8
   or above), an agent has lived there 10 turns, alarm below 0.2, and no Crew settlement taken, raided
   or made to pay tribute by you in the last 96 turns. Its sheet counts them ("3 of 4 met"). Joining
-  makes it your settlement: its people your free colonists, two of them masters of its crop, its
+  makes it your settlement: its people yours, of free standing, two of them masters of its crop, its
   teaching kept for every colonist you bring, and its wardens your units when you declare. The
   Company asks for more at once, because by its books they still owe: a demand for 200 gold or 5
   points on its charge
@@ -567,7 +567,7 @@ Beyond the eighth, settlements tell their own: "{name} was founded by people who
 - A raid: "Your {unit} raided {name} and carried off {cores} cores and {attar} attar. The Company paid
   {bounty} gold for the cores."
 - Others hear: "Every Crew settlement has heard what happened at {name}."
-- Joining: "{name} asks to join you. Its people would be free colonists, its teaching would stay, and
+- Joining: "{name} asks to join you. Its people would be yours, of free standing, its teaching would stay, and
   its wardens would stand with you when you declare." Welcome them. Not yet
 
 ## 13. Numbers

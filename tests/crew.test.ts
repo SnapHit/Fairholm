@@ -753,7 +753,7 @@ describe('joining', () => {
     expect(p.gone).toBeUndefined()
   })
 
-  it('welcomed, it is the player\'s: its people free colonists, two of them masters of its crop, its hoard with them and its teaching kept', () => {
+  it('welcomed, it is the player\'s: its people of free standing, two of them masters of its crop, its hoard with them and its teaching kept', () => {
     const { s, p, id } = courted('joining-welcomed', true)
     endTurn(s)
     const h = hoardOf(p), pop = crewPop(p), count = s.settlements.length

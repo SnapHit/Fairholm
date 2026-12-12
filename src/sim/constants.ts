@@ -942,7 +942,7 @@ export const C = {
     protection: { reach: 6, turns: 24, resist: 2, unpaid: 3 },
     /** Joining: asked when standing is `standing` or better, an agent has lived there
      *  `agentShare` of the game's length (the brief's ten turns, tuned at the gate: DECISIONS.md), alarm is below `alarm`, and no Crew settlement has been taken, raided or made
-     *  to pay in the last `quiet` turns. Its people come as free colonists, one for every
+     *  to pay in the last `quiet` turns. Its people come of free standing, one for every
      *  `peoplePer`, `masters` of them masters of its crop. Asked again `askEvery` turns after a
      *  "not yet". The Company then asks `gold`, or `charge` on its charge. */
     joining: { standing: 6, agentShare: 0.125, alarm: 0.2, quiet: 96, peoplePer: 1, masters: 2, askEvery: 24, gold: 200, charge: 0.05 },

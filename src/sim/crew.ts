@@ -778,7 +778,7 @@ export function joining(s: GameState, p: PredecessorSettlement, standing: number
   return { met, of: lines.length, all: met === lines.length, lines }
 }
 
-/** A settlement joins the player: its people free colonists, two of them masters of its crop, its
+/** A settlement joins the player: its people of free standing, two of them masters of its crop, its
  *  hoard and its store with them, and its teaching kept for every colonist the player brings. The
  *  Company asks for more at once, because by its books they still owe. */
 export function crewJoins(s: GameState, p: PredecessorSettlement, ctx: TurnContext): Settlement {
