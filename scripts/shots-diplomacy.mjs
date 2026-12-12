@@ -12,14 +12,18 @@
 // the player's door, a kept agreement in the tally, and a rival pushed to its warning.
 //
 // PHASE=1 shoots phase 1's set (meetings, who you know, a party's sheet, gifts) into
-// shots/diplomacy/phase-1. The default is phase 2's: the table, each kind of message card, an agent's
+// shots/diplomacy/phase-1. PHASE=2 shoots phase 2's: the table, each kind of message card, an agent's
 // report on a rival's sheet and the rivals' agreements in who you know, into shots/diplomacy/phase-2,
-// the main ones again at 320 wide and with the phone held sideways. Phase 6 adds the 20 pixel root
+// the main ones again at 320 wide and with the phone held sideways. The default is phase 3's, war and
+// conquest, into shots/diplomacy/phase-3: declaring war with an aim, the war meter on a party's sheet
+// and in who you know, a siege on the map, the card of a settlement asking for terms, the sheet of
+// one that has fallen, peace terms at the table, a coalition in who you know, and a rising. Phase 6 adds the 20 pixel root
 // font and a device pixel ratio of three.
 //
 // Run with:  CHROMIUM=/opt/pw-browsers/chromium node scripts/shots-diplomacy.mjs
 //            ONLY=meeting shoots only the pictures whose name contains that (or any of a list
-//            separated by commas); OUT names another folder; LANDSCAPE=1 adds a phone held sideways
+//            separated by commas); OUT names another folder; LANDSCAPE=1 adds a phone held sideways;
+//            VIEW=393 shoots only the sizes whose name contains that
 //
 // JPEG at quality 85. Slow under a software renderer. Run it on its own, never beside another rig or
 // the smoke test.
@@ -28,7 +32,7 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
 
-const PHASE = process.env.PHASE || '2'
+const PHASE = process.env.PHASE || '3'
 const OUT = process.env.OUT || `shots/diplomacy/phase-${PHASE}`
 const SEED = process.env.SEED || 'fairholm-diplomacy'
 const ONLY = process.env.ONLY || ''
@@ -40,7 +44,8 @@ const VIEWS = [
   { name: '320x640', width: 320, height: 640, dpr: 2 },
   // a phone held sideways, only when asked for with LANDSCAPE=1: phase 6 shoots it as a matter of course
   ...(process.env.LANDSCAPE || PHASE !== '1' ? [{ name: '844x390', width: 844, height: 390, dpr: 2 }] : []),
-]
+  // VIEW=393 shoots only the sizes whose name contains that
+].filter(v => !process.env.VIEW || v.name.includes(process.env.VIEW))
 
 const server = await createServer({ server: { port: PORT, strictPort: true }, logLevel: 'silent' })
 await server.listen()
@@ -368,12 +373,15 @@ async function rig(page, fn, arg) {
     R.turn = R.turn || await import('/src/sim/turn.ts')
     R.dip = R.dip || await import('/src/sim/diplomacy.ts')
     const out = await (new Function('R', 'arg', `return (${src})(R, arg)`))(R, arg)
+    // phase 3 stands soldiers about the map, who meet whoever they see: each is answered at once, so
+    // the pictures are of the war and not of a first meeting
+    if (R.autoAnswer) for (let k = 0; k < 8 && R.s.diplomacy?.meeting; k++) R.actions.applyAction(R.s, { t: 'answerMeeting', choice: 0 })
     R.show()
     return out
   }, { src: fn.toString(), arg })
 }
 
-for (const view of PHASE === '1' ? [] : VIEWS) {
+for (const view of PHASE === '2' ? VIEWS : []) {
   const tag = view.every ? '' : `${view.name}-`
   const { ctx, page } = await open(view)
   const g = await begin(page)
@@ -556,6 +564,278 @@ for (const view of PHASE === '1' ? [] : VIEWS) {
   if (main('47')) await queue('47-card-warning')
   await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.openTable('charter:2', { give: [{ kind: 'gold', amount: 200 }], ask: [], both: [{ kind: 'line' }] }) })
   if (main('47')) await shoot(page, tag, '47b-table-from-warning')
+  await ctx.close()
+}
+
+// ---- phase 3: war and conquest -----------------------------------------------------------------------
+
+/** The map by itself, with a settlement in the middle of what shows, at working zoom. */
+async function mapAt(page, tile, zoom = 44) {
+  await page.evaluate(({ tile, zoom }) => {
+    const a = window.fairholm
+    a.closeSheet()
+    a.scene.cam.view.activeUnit = null
+    a.scene.cam.view.selectedTile = null
+    a.scene.cam.stop()
+    a.scene.cam.centreOn(tile, zoom)
+    a.refresh()
+    a.scene.requestDraw()
+  }, { tile, zoom })
+}
+
+for (const view of PHASE === '3' ? VIEWS : []) {
+  const tag = view.every ? '' : `${view.name}-`
+  const { ctx, page } = await open(view)
+  const g = await begin(page)
+  note(`${view.name}: turn ${g.turn}, ${g.home}, ${g.settlements} settlements`)
+  // the three charters met by the answers that agree nothing, so a declaration breaks nothing
+  for (const [id, choice] of [['charter:1', 1], ['charter:2', 1], ['charter:3', 1]]) {
+    const open = await meet(page, id)
+    if (open !== id) { problems.push(`${view.name}: the meeting with ${id} did not open (${open})`); continue }
+    await answer(page, choice)
+  }
+  const main = (name) => view.every || ['50', '52', '53', '56', '58', '62'].some(n => name.startsWith(n))
+  const queue = async (name) => {
+    await openSheet(page, { kind: 'queue' })
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const c = [...b.querySelectorAll('.card')].find(x => x.querySelector('.badge')) ?? b.querySelector('.card'); if (c) b.scrollTop = Math.max(0, c.offsetTop - 8) })
+    await shoot(page, tag, name)
+  }
+  // what play would have by the middle of a game, set by hand: stores, purses, and a second
+  // settlement for Sable a few tiles from its first, which the player's people have seen
+  const staged = await rig(page, async (R) => {
+    const { s } = R
+    R.autoAnswer = true
+    R.war = R.war || await import('/src/sim/war.ts')
+    R.conquest = R.conquest || await import('/src/sim/conquest.ts')
+    R.settlement = R.settlement || await import('/src/sim/settlement.ts')
+    R.military = R.military || await import('/src/sim/military.ts')
+    const w = s.world.width
+    const st = R.home()
+    st.buildings.storage = 3
+    Object.assign(st.stock, { linen: 140, timber: 90, tooling: 22, cordage: 60, horses: 40, ore: 40, arms: 60 })
+    s.charters[0].gold = 620
+    for (const ch of s.charters.slice(1)) { ch.gold = 320; ch.strength = 5; for (const x of s.settlements.filter(y => y.owner === ch.id)) x.abstractPop = Math.max(x.abstractPop, 9) }
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    R.second = (id, name, pop) => {
+      const first = s.settlements.find(x => x.owner === id)
+      for (let r = 3; r < 9; r++) for (let i = 0; i < s.world.tiles.length; i++) {
+        const t = s.world.tiles[i]
+        if (R.worldgen.dist(w, i, first.tile) !== r || !R.worldgen.isLand(t) || t.terrain === 'mountain') continue
+        if (R.settlement.foundingProblem(s, i) !== null) continue
+        const land = R.worldgen.neighbours8(w, s.world.height, i).filter(n => R.worldgen.isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain')
+        if (land.length < 5) continue
+        const x = R.settlement.foundSettlement(s, i, id, [], name)
+        x.abstractPop = pop
+        x.nameChosen = true
+        x.seen = { turn: s.turn, pop, buildings: { ...x.buildings } }
+        for (const n of [i, ...R.worldgen.neighbours8(w, s.world.height, i)]) s.world.tiles[n].explored = true
+        return x
+      }
+      return null
+    }
+    R.beside = (x) => R.worldgen.neighbours8(w, s.world.height, x.tile).filter(n => R.worldgen.isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain' && !s.settlements.some(y => y.tile === n))
+    R.soldier = (owner, kind, tile) => { const u = R.units.makeUnit(s, owner, kind, tile, owner === 0 ? R.labour.makeColonist(s, 'free') : null); u.order = owner === 0 ? { kind: 'reserve' } : null; s.units.push(u); return u }
+    const carrick = s.settlements.find(x => x.owner === 3 && x.tile !== s.charters[3].landing) ?? R.second(3, 'Sable Cross', 7)
+    carrick.abstractPop = 7
+    carrick.buildings.works = 0
+    carrick.seen = { turn: s.turn, pop: 7, buildings: { ...carrick.buildings } }
+    R.carrick = carrick.id
+    return `${carrick.name}, ${carrick.abstractPop} people; Sable holds ${s.settlements.filter(x => x.owner === 3).length}`
+  })
+  note(`${view.name}: ${staged}`)
+
+  // 50: a party's sheet at peace, with Declare war, and the sheet that names what the war is for
+  await openSheet(page, { kind: 'party', party: 'charter:3' })
+  await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); b.scrollTop = b.scrollHeight })
+  if (view.every) await shoot(page, tag, '50a-party-declare-button')
+  await page.evaluate(() => { [...document.querySelectorAll('#sheet .party-acts .btn')].find(b => /Declare war/.test(b.textContent))?.click() })
+  if (main('50')) await shoot(page, tag, '50-declare-war-aims', true)
+  // declared by a tap on the aim itself: the toast carries Undo, and the party's sheet has the war
+  await page.evaluate(() => { const name = window.fairholm.state.settlements[window.rig.carrick].name; [...document.querySelectorAll('#sheet .term-row.aim')].find(b => b.textContent.startsWith(`To take ${name}`))?.click() })
+  const declared = await page.evaluate(() => window.fairholm.state.charters[3].relation)
+  if (declared !== 'war') problems.push(`${view.name}: war was not declared (${declared})`)
+  await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); if (b) b.scrollTop = 0 })
+  if (main('51')) await shoot(page, tag, '51-declared', false, true)
+
+  // 52: a siege on the map. Two militia stood beside the place, as a hold and a release would stand
+  // them, and two turns ended
+  const siege = await rig(page, (R) => {
+    const { s } = R
+    const st = s.settlements[R.carrick]
+    const at = R.beside(st)
+    R.army = [R.soldier(0, 'militia', at[0]), R.soldier(0, 'militia', at[at.length > 2 ? 2 : 1])]
+    for (let i = 0; i < 2; i++) { s.units = s.units.filter(u => u.owner !== 3 || u.kind === 'raider'); R.actions.applyAction(s, { t: 'endTurn' }) }
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    return `${st.name} besieged by ${R.war.besiegerOf(s, st)}, hold ${R.war.holdOf(st)}, tile ${st.tile}`
+  })
+  note(`${view.name}: ${siege}`)
+  const carrickTile = Number(/tile (\d+)/.exec(siege)[1])
+  await mapAt(page, carrickTile)
+  if (main('52')) await shoot(page, tag, '52-siege-on-the-map')
+  if (view.every) { await mapAt(page, carrickTile, 26); await shoot(page, tag, '52b-siege-zoomed-out') }
+
+  // 53: the war meter on the party's sheet, with what has moved it: a fight won, and one lost
+  await rig(page, (R) => {
+    const { s } = R
+    const st = s.settlements[R.carrick]
+    const spot = R.beside(st).find(n => !s.units.some(u => u.tile === n))
+    R.war.moveMeter(s, 3, 1, `A fight won at ${st.name}`)
+    R.war.moveMeter(s, 3, -1, 'A fight lost')
+    R.war.moveMeter(s, 3, 1, 'A fight won')
+    void spot
+  })
+  await openSheet(page, { kind: 'party', party: 'charter:3' })
+  if (main('53')) await shoot(page, tag, '53-party-at-war', true)
+  // 54: and in who you know
+  await openSheet(page, { kind: 'known' })
+  await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const c = b.querySelector('.kn-war')?.closest('.known'); if (c) b.scrollTop = Math.max(0, c.offsetTop - 8) })
+  if (main('54')) await shoot(page, tag, '54-known-at-war')
+
+  // 55: the settlement asks for terms: its card
+  const asked = await rig(page, (R) => {
+    const { s } = R
+    const st = s.settlements[R.carrick]
+    for (let i = 0; i < 6 && R.war.asksTerms(s, st) !== 0; i++) { s.units = s.units.filter(u => u.owner !== 3 || u.kind === 'raider'); R.actions.applyAction(s, { t: 'endTurn' }) }
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    return R.war.asksTerms(s, st) === 0 ? 'asks for terms' : 'DOES NOT ASK'
+  })
+  if (/NOT/.test(asked)) problems.push(`${view.name}: the settlement did not ask for terms`)
+  if (main('55')) await queue('55-card-asks-for-terms')
+  if (view.every) { await mapAt(page, carrickTile); await shoot(page, tag, '55b-asks-for-terms-on-the-map') }
+
+  // 56: taken as it stands, by the card's own answer: the fall sheet comes up by itself over the place
+  await page.evaluate((id) => { const a = window.fairholm; a.closeSheet(); a.dispatch({ t: 'takeSurrender', settlement: id }, 'Taken') }, await page.evaluate(() => window.rig.carrick))
+  if (main('56')) await shoot(page, tag, '56-a-settlement-falls')
+  // the same as its card in the queue
+  if (view.every) { await queue('56b-card-fallen') }
+  // held for the peace, by the sheet's third answer
+  await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.open({ kind: 'fall', settlement: window.rig.carrick }); [...document.querySelectorAll('#sheet .answer')].find(b => /Hold it for the peace/.test(b.textContent))?.click() })
+  if (view.every) { await mapAt(page, carrickTile); await shoot(page, tag, '57-held-for-the-peace-on-the-map', false, true) }
+
+  // 58: peace on terms. The aim is met, so they make peace on the player's terms: from the war box
+  await openSheet(page, { kind: 'party', party: 'charter:3' })
+  if (view.every) await shoot(page, tag, '58a-party-aim-met')
+  await page.evaluate(() => { [...document.querySelectorAll('#sheet .war-acts .btn')][0]?.click() })
+  if (main('58')) await shoot(page, tag, '58-peace-terms-at-the-table', true)
+  // without the settlement asked for, it goes back with the peace, and the table says so
+  if (view.every) {
+    await page.evaluate(() => { [...document.querySelectorAll('#sheet .term-x')][0]?.click() })
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); b.scrollTop = b.scrollHeight })
+    await shoot(page, tag, '58b-peace-handing-it-back')
+  }
+  // their own word of it: a turn on, they ask for peace on the player's terms
+  await rig(page, (R) => {
+    const { s } = R
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    delete s.diplomacy.parties['charter:3'].marks.peaceAsked
+    s.units = s.units.filter(u => u.owner !== 3 || u.kind === 'raider')
+    R.actions.applyAction(s, { t: 'endTurn' })
+  })
+  if (main('59')) await queue('59-card-peace-on-your-terms')
+  // accepted: the settlement is the player's, its people bitter, and there is a truce
+  const peace = await page.evaluate(() => { const a = window.fairholm; const m = a.state.diplomacy.messages.find(x => x.party === 'charter:3'); a.closeSheet(); if (m) a.dispatch({ t: 'answerWord', message: m.id, choice: 0 }, 'Accept'); const st = a.state.settlements[window.rig.carrick]; return `${a.state.charters[3].relation}; ${st.name} owner ${st.owner}, bitter ${!!st.bitter}` })
+  note(`${view.name}: ${peace}`)
+  if (!/peace; .* owner 0, bitter true/.test(peace)) problems.push(`${view.name}: the peace did not hand the settlement over (${peace})`)
+  if (view.every) { await mapAt(page, carrickTile); await shoot(page, tag, '60-kept-and-bitter-on-the-map', false, true) }
+  // the settlement's own screen: full, so it is shot as it is, without the sheet's layout check
+  if (view.every && wanted('60b-a-bitter-settlement')) { await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.open({ kind: 'settlement', id: window.rig.carrick }) }); await idle(page); await page.screenshot({ path: `${OUT}/60b-a-bitter-settlement.jpg`, type: 'jpeg', quality: 85 }) }
+
+  // 61: a rising. Its garrison walks out: the card counts the turns, and on the third it rises
+  await rig(page, (R) => {
+    const { s } = R
+    const st = s.settlements[R.carrick]
+    s.units = s.units.filter(u => !(u.owner === 0 && R.worldgen.dist(s.world.width, u.tile, st.tile) <= 1 && (u.kind === 'militia' || u.kind === 'outrider')))
+    R.actions.applyAction(s, { t: 'endTurn' })
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+  })
+  if (main('61')) await queue('61-card-no-garrison')
+  if (view.every) { await mapAt(page, carrickTile); await shoot(page, tag, '61b-no-garrison-on-the-map') }
+  const risen = await rig(page, (R) => {
+    const { s } = R
+    const st = s.settlements[R.carrick]
+    for (let i = 0; i < 3 && st.owner === 0; i++) R.actions.applyAction(s, { t: 'endTurn' })
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    return st.owner === 3 ? 'risen' : 'NOT risen'
+  })
+  if (/NOT/.test(risen)) problems.push(`${view.name}: the settlement did not rise`)
+  if (main('61')) { await openSheet(page, { kind: 'dispatch' }); await shoot(page, tag, '61c-a-rising-in-the-dispatch') }
+
+  // 62: a coalition. Two settlements of Vane and Marlow's taken and their people let go, inside 48
+  // turns, through the game's own fall and choice; a turn on, the others sign a pact that names the player
+  const pact = await rig(page, (R) => {
+    const { s } = R
+    const a = s.settlements.find(x => x.owner === 2 && x.tile !== s.charters[2].landing) ?? R.second(2, 'Vane Cross', 5)
+    const b = R.second(2, 'Vane Ford', 4)
+    R.actions.applyAction(s, { t: 'declareWar', party: 'charter:2', aim: { kind: 'take', settlement: a.id } })
+    for (const st of [a, b]) {
+      R.war.settlementFalls(s, st, 0, R.turn.makeContext(s), R.soldier(0, 'militia', R.beside(st)[0]))
+      R.actions.applyAction(s, { t: 'fall', settlement: st.id, choice: 'free' })
+    }
+    R.actions.applyAction(s, { t: 'propose', party: 'charter:2', deal: R.conquest.yourTerms(s, 2) })
+    R.actions.applyAction(s, { t: 'endTurn' })
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    return s.diplomacy.between.filter(x => x.againstYou).map(x => `${x.a}-${x.b}`).join(', ') || 'NO PACT'
+  })
+  note(`${view.name}: pacts against the player: ${pact}`)
+  if (/NO PACT/.test(pact)) problems.push(`${view.name}: no coalition was signed`)
+  await openSheet(page, { kind: 'known' })
+  if (view.every) await shoot(page, tag, '62a-known-after-conquest')
+  await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); b.scrollTop = b.scrollHeight })
+  if (main('62')) await shoot(page, tag, '62-coalition-in-who-you-know')
+  if (view.every) { await openSheet(page, { kind: 'party', party: 'charter:1' }); await shoot(page, tag, '62b-party-what-they-heard', true) }
+
+  // 63 on: a rival's war on the player. Harrow, by what it holds against the player's ground: its
+  // warning says what it would go to war for; then its siege of a settlement of the player's
+  if (view.every) {
+    const warned = await rig(page, (R) => {
+      const { s } = R
+      R.led.remember(s, 'charter:1', 'staged', 'Your people fenced the river meadow', -6, 300, 'ground')
+      s.charters[1].strength = 9
+      R.actions.applyAction(s, { t: 'endTurn' })
+      for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+      return `${s.charters[1].relation}, ${R.led.recordOf(s, 'charter:1').warned === null ? 'NOT warned' : 'warned'}`
+    })
+    note(`${view.name}: Harrow ${warned}`)
+    await queue('63-card-warning-with-its-aim')
+    const besieged = await rig(page, (R) => {
+      const { s } = R
+      for (let i = 0; i < 3 && s.charters[1].relation !== 'war'; i++) R.actions.applyAction(s, { t: 'endTurn' })
+      const target = R.military.rivalTarget(s, 1)
+      if (!target) return 'NO TARGET'
+      const at = R.beside(target)
+      s.units = s.units.filter(u => u.owner !== 1 || u.kind === 'raider')
+      R.soldier(1, 'militia', at[0]); R.soldier(1, 'militia', at[at.length > 2 ? 2 : 1])
+      // a garrison inside, so they sit down before it and do not storm
+      target.buildings.works = 2
+      const g = R.soldier(0, 'militia', target.tile); g.order = { kind: 'garrison', settlement: target.id }
+      R.actions.applyAction(s, { t: 'endTurn' })
+      for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+      R.target = target.id
+      return `${target.name} tile ${target.tile}, besieged by ${R.war.besiegerOf(s, target)}, aim ${JSON.stringify(R.war.warWith(s, 1)?.theirAim)}`
+    })
+    note(`${view.name}: ${besieged}`)
+    if (!/NO TARGET/.test(besieged)) {
+      await mapAt(page, Number(/tile (\d+)/.exec(besieged)[1]))
+      await shoot(page, tag, '64-besieged-on-the-map')
+      await queue('64b-card-besieged')
+      await openSheet(page, { kind: 'party', party: 'charter:1' })
+      await shoot(page, tag, '65-party-their-war', true)
+      // it falls to them and is held or taken; and they name their terms
+      const fell = await rig(page, (R) => {
+        const { s } = R
+        const target = s.settlements[R.target]
+        s.units = s.units.filter(u => !(u.owner === 0 && u.tile === target.tile))
+        R.war.settlementFalls(s, target, 1, R.turn.makeContext(s), null, 'terms')
+        delete s.diplomacy.parties['charter:1'].marks.peaceAsked
+        R.actions.applyAction(s, { t: 'endTurn' })
+        return `${target.name}: owner ${target.owner}, held by ${target.occupied?.by ?? '-'}; word ${s.diplomacy.messages.filter(m => m.party === 'charter:1').map(m => `${m.what} ${m.terms ?? ''}`).join(', ') || 'none'}`
+      })
+      note(`${view.name}: ${fell}`)
+      await queue('66-card-their-terms')
+      await openSheet(page, { kind: 'table', party: 'charter:1' })
+      await shoot(page, tag, '66b-table-their-war', true)
+    }
+  }
   await ctx.close()
 }
 

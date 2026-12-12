@@ -260,7 +260,9 @@ export function becomeTheirs(s: GameState, st: Settlement, to: number, people = 
  *  good its charter lives by for each of its people. Filled once, where the store stands empty. */
 function fillStore(s: GameState, st: Settlement) {
   if (st.owner <= 0 || Object.values(st.stock).some(v => v > 0)) return
-  for (const g of livesBy(st.owner)) st.stock[g] += Math.round(st.abstractPop * F().storePerPerson)
+  // and never more than the store can hold, or it would spoil the turn it was taken
+  const room = C.buildings.storage[st.buildings.storage] ?? C.buildings.storage[0]
+  for (const g of livesBy(st.owner)) st.stock[g] += Math.min(room, Math.round(st.abstractPop * F().storePerPerson))
 }
 
 /** What a settlement's store is worth at the Company's price. */

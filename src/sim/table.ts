@@ -19,6 +19,7 @@ import type { System } from './turn'
 import { C } from './constants'
 import { sellPrice, buyPrice, isInputHere } from './market'
 import { surplusRuleFor, syncWorkedTiles } from './settlement'
+import { defaultJob } from './labour'
 import { livesBy, pressures } from './rivals'
 import { compass } from './autopilot'
 import { isArmed, isHull, makeUnit, findPath } from './units'
@@ -755,6 +756,8 @@ export function strike(s: GameState, id: PartyId, deal: Deal, ctx: TurnContext, 
         const taken = warOn() && side === 'ask' && st.occupied?.by === 0
         handOver(s, st, side === 'give' ? ch.id : 0)
         if (taken) {
+          // put to work as anyone kept is, so nobody starves on the first turn of the peace
+          for (const c of st.colonists) { c.job = defaultJob(s, st); syncWorkedTiles(s) }
           st.bitter = { until: s.turn + C.war.fall.bitterTurns, from: ch.id, idle: 0 }
           captured(s)
           companyCut(s, st, ctx)

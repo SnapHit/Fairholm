@@ -39,6 +39,7 @@ import { RING_PICTURE } from '../render/look'
 import type { Action } from '../sim/actions'
 import { meetingSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection } from './diplomacy'
 import { tableSheet, termSheet } from './table'
+import { aimSheet, fallSheet } from './war'
 import { hasMet, crewParty, charterParty, diplomacyOf } from '../sim/ledger'
 import { giftProblem } from '../sim/diplomacy'
 
@@ -62,6 +63,8 @@ export type SheetSpec =
   | { kind: 'meeting'; party: PartyId } | { kind: 'known' } | { kind: 'party'; party: PartyId } | { kind: 'gift'; party: PartyId }
   /** The table (src/ui/table.ts): a deal being built with a party, and a term being chosen for one side of it. */
   | { kind: 'table'; party: PartyId } | { kind: 'term'; party: PartyId; side: 'give' | 'ask' | 'both' }
+  /** War (src/ui/war.ts): naming what a war is for, and a settlement that has fallen. */
+  | { kind: 'war'; party: PartyId } | { kind: 'fall'; settlement: number }
   | { kind: 'authoring' }
   | { kind: 'menu' } | { kind: 'newgame' } | { kind: 'intent' } | { kind: 'settings' }
 
@@ -161,6 +164,8 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'gift': return giftSheet(app, s, spec.party)
     case 'table': return tableSheet(app, s, spec.party)
     case 'term': return termSheet(app, s, spec.party, spec.side)
+    case 'war': return aimSheet(app, s, spec.party)
+    case 'fall': return fallSheet(app, s, spec.settlement)
     case 'declaration': return declarationSheet(app, s)
     case 'menu': return menuSheet(app, s)
     case 'newgame': return newGameSheet(app, s)

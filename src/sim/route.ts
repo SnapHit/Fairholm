@@ -13,6 +13,7 @@ import { findPath, enterCost, maxMoves, isArmed, isAfloat, isHull } from './unit
 import { neighbours8 } from './worldgen'
 import { sightMask, canSee, unitVisible, settlementKnown } from './fog'
 import { attackOdds } from './military'
+import { warOn, holderOf } from './war'
 import { unitLabel } from './queue'
 
 /** What the last step of a route does: walk onto the tile, attack what is on it, or go aboard the
@@ -93,7 +94,8 @@ export function planRoute(s: GameState, u: Unit, end: number): RoutePlan {
   const mask = fog ? sightMask(s) : null
   // a ship of others is not something a unit attacks by order (decision 23); it is passed by
   const foreignUnit = s.units.find(o => o.tile === end && o.owner !== u.owner && !isHull(o.kind) && (!mask || unitVisible(s, o, mask)))
-  const foreignSettlement = known ? s.settlements.find(st => st.tile === end && st.owner !== u.owner && (!fog || settlementKnown(st))) : undefined
+  // one the unit's own side holds for the peace is walked into, not attacked
+  const foreignSettlement = known ? s.settlements.find(st => st.tile === end && st.owner !== u.owner && (!fog || settlementKnown(st)) && !(warOn() && holderOf(st) === u.owner)) : undefined
   const ownLander = s.units.find(o => o.tile === end && o.owner === u.owner && o.kind === 'lander')
 
   // ---- an attack -----------------------------------------------------------------------------

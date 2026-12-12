@@ -1340,3 +1340,60 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .report-line { display: flex; align-items: flex-start; gap: var(--space-4); font-size: var(--text-body); }
 .report-line .ic { flex: none; margin-top: 0.15em; }
 .report-line span { min-width: 0; }
+
+/* ---- war: the meter, an aim, a settlement fallen, and the marks over the map (src/ui/war.ts) ---- */
+/* The war with a party, at the head of its sheet: what each side fights for, the meter, what moved
+   it, what is besieged or held, and the way to peace. */
+.war-box { margin: var(--space-4) 0 var(--space-5); padding: var(--space-5) var(--space-6); background: var(--surface-raised); border-left: var(--line-accent) solid var(--loss); border-radius: var(--radius-md); }
+.war-box.slim { padding: var(--space-4) var(--space-6); margin-bottom: var(--space-3); }
+.war-box > .who { color: var(--ink); font-size: var(--text-body); }
+.war-aim { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-4); }
+.war-aim .who { font-size: var(--text-micro); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--ink-faint); }
+.war-aim.met .term-sub { color: var(--chance); }
+.war-meter { margin: var(--space-5) 0 var(--space-2); }
+.war-meter .track { background: var(--war-track); }
+.war-box .standing .knob { box-shadow: 0 0 0 3px var(--surface-raised); }
+.war-box .weighing { margin: var(--space-2) 0 0; }
+.war-box .temper { color: var(--ink-dim); font-size: var(--text-small); margin: var(--space-3) 0 0; }
+.war-events, .war-places { margin-top: var(--space-4); border-top: var(--line-hair) solid var(--line-soft); }
+.war-events .ledger-row { padding: var(--space-2) 0; min-height: 0; font-size: var(--text-small); grid-template-columns: minmax(0, 1fr) var(--ledger-weight-w) 4.5rem; }
+.war-events .ledger-row b { font-size: var(--text-body); }
+.war-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-5); }
+.war-acts .btn { flex: 1; min-height: var(--tap-min); }
+/* who you know: the war with a party in a line, and its meter */
+.known .kn-war { display: flex; flex-direction: column; margin-top: var(--space-4); padding-top: var(--space-3); border-top: var(--line-hair) solid var(--line-soft); }
+.known .kn-aim { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--text-small); }
+.known .war-meter { margin: var(--space-2) 0 0; }
+.known.gone { opacity: var(--gated); align-items: center; }
+.state-chip.gone { background: var(--badge-blank); color: var(--ink-dim); }
+/* naming an aim: the table's rows, each a tap; the sum to be paid has its dial and its own button */
+.war-aims .term-row.aim { align-items: flex-start; }
+.war-aims .term-row.aim .term-pic { margin-top: var(--space-1); }
+.war-aims .term-steps { align-items: center; }
+.war-aims .term-steps .btn { margin-left: auto; }
+.term-row.returns { background: transparent; border-style: dashed; }
+/* A settlement has fallen (mockup 5): whose it was and who is inside beside a large badge, their
+   question, and the three answers. */
+.fall { padding-top: var(--space-2); }
+.fall-head { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-4) 0 0; }
+.badge.huge { width: var(--badge-huge); height: var(--badge-huge); box-shadow: 0 0 0 var(--badge-ring) color-mix(in srgb, var(--party, var(--line)) 70%, var(--ink) 18%), 0 4px 14px rgba(0,0,0,0.35); }
+.fall-who { flex: 1; min-width: 0; }
+.fall-who .name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: clamp(var(--text-head), 6.2cqw, var(--text-display)); line-height: var(--leading-tight); text-shadow: var(--shadow-text); overflow-wrap: anywhere; }
+.fall-who .role { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-body); }
+.fall-who .swatch { flex: none; width: var(--space-4); height: 0.85em; border-radius: 2px; background: var(--party); box-shadow: 0 0 0 var(--line-hair) var(--answer-line); transform: translateY(1px); }
+.fall-who .where { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
+.fall .mt-words { margin: var(--space-5) 0 var(--space-4); }
+/* The marks over the map: a point above a settlement that its words and its hold stand on. */
+#sieges { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.siege-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; will-change: transform; }
+.siege-mark span {
+  flex: none; display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap;
+  padding: var(--space-1) var(--space-4); margin-bottom: var(--siege-mark-lift); border-radius: var(--radius-pill);
+  background: var(--siege-mark-yours); color: var(--ink); font-size: var(--text-micro); font-weight: var(--weight-medium); line-height: 1.5;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+}
+.siege-mark.theirs span { background: var(--siege-mark-theirs); }
+.siege-mark.bitter span { background: var(--siege-mark-bitter); }
+.siege-mark .hold { flex: none; position: relative; display: block; width: var(--siege-hold-w); height: var(--siege-hold-h); margin-bottom: var(--siege-mark-lift); border-radius: var(--radius-pill); background: rgba(0,0,0,0.55); overflow: hidden; }
+.siege-mark .hold::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--hold) * 100%); background: var(--ink); }
+.st-head .sub .bitter-mark { font: inherit; font-size: var(--text-small); color: var(--ink); background: var(--siege-mark-bitter); border: var(--line-hair) solid var(--warn); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-4); cursor: pointer; white-space: nowrap; }

@@ -426,6 +426,17 @@ export const TOKENS: Record<string, string> = {
   '--chip-tense': 'rgba(227,164,74,0.2)',
   '--chip-war': 'rgba(216,85,62,0.24)',
   '--answer-line': 'rgba(233,226,204,0.16)',
+  /** War (src/ui/war.ts, DECISIONS.md 236). The badge at the head of a fallen settlement's sheet;
+   *  the war meter's track, their way to yours; and the marks over the map: a siege, a place fallen
+   *  or held, bitter people. */
+  '--badge-huge': '6.25rem',       // 100
+  '--war-track': 'linear-gradient(90deg, var(--loss) 0%, #8b7d6a 50%, var(--chance) 100%)',
+  '--siege-mark-lift': '0.25rem',
+  '--siege-hold-w': '3rem',
+  '--siege-hold-h': '3px',
+  '--siege-mark-yours': 'rgba(27,58,50,0.94)',
+  '--siege-mark-theirs': 'rgba(84,31,24,0.94)',
+  '--siege-mark-bitter': 'rgba(74,54,22,0.94)',
   /** The table (src/ui/table.ts, DECISIONS.md 227): the balance's track, plain so that the knob and
    *  the word carry the meaning; the box that names the one change that would tip a deal; the
    *  speech of the party across it; and the width a term's worth to them is set in. */

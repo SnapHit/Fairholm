@@ -23,11 +23,23 @@ async function newPage(viewport) {
 const results = []
 const check = (name, ok, note = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${note ? ' (' + note + ')' : ''}`) }
 
+// The boot is timed by the page's own clock, from the start of its navigation to the moment the game
+// is there and has drawn its first frames (the app draws as it is made). It used to be timed by this
+// script's clock round `page.goto` and a poll, which adds the page's load event and the driver's
+// own round trips to a browser busy rendering in software: measured on five loads, the game was
+// there at 1.0 to 1.5 seconds by the page's clock while this script's clock read 1.8 to 3.9. That
+// difference, not the game, is what passed on one run and failed on the next (DECISIONS.md 237)
 let { ctx, page } = await newPage({ width: 390, height: 844 })
-const t0 = Date.now()
-await page.goto('http://localhost:5179/')
-await page.waitForFunction(() => !!window.fairholm && window.fairholm.state, null, { timeout: 30000 })
-const bootMs = Date.now() - t0
+await page.addInitScript(() => {
+  window.__bootMs = null
+  const id = setInterval(() => {
+    const a = window.fairholm
+    if (a && a.state && a.scene.renderer.info.render.frame > 0) { window.__bootMs = Math.round(performance.now()); clearInterval(id) }
+  }, 5)
+})
+await page.goto('http://localhost:5179/', { waitUntil: 'commit' })
+await page.waitForFunction(() => !!window.fairholm && window.fairholm.state && window.__bootMs !== null, null, { timeout: 30000 })
+const bootMs = await page.evaluate(() => window.__bootMs)
 // the player's finger, as real touches through the devtools protocol (scripts/touch.mjs)
 const finger = fingers(await ctx.newCDPSession(page), page, { holdMs: await page.evaluate(async () => (await import('/src/ui/theme.ts')).HOLD_MS) })
 check('1 coastline within about a second', bootMs < 2500, bootMs + ' ms to boot')
@@ -51,10 +63,8 @@ await page.waitForTimeout(1200)
 const tapped = await page.evaluate(() => ({ showing: window.fairholm.opening ? window.fairholm.opening.showing : false, fading: !!document.querySelector('#opening.gone'), gone: !document.querySelector('#opening'), music: window.fairholm.music.position > 0 || window.fairholm.music.playing }))
 check('2 the first tap dismisses the lines', !tapped.showing && (tapped.gone || tapped.fading), JSON.stringify(tapped))
 // one move, by the player's own gestures as real touches: a tap on the lander, which brings its
-// card up in the queue bar's place, then a press and hold on the water toward the coast, as far
-// along the way as is on the map above the card, which shows the course and moves nothing, then
-// letting go, which sails it. The heading is the one toward the nearest coast, which is what a
-// player who guessed right would sail
+// card up in the queue bar's place, then a press and hold on the water toward the coast, a turn's
+// sailing along the way, which shows the course and moves nothing, then letting go, which sails it
 const landerAt = () => page.evaluate(() => {
   const a = window.fairholm, s = a.state, w = s.world.width
   const l = s.units.find(u => u.owner === 0 && u.kind === 'lander')
@@ -72,23 +82,43 @@ for (let k = 0; k < 3; k++) {
 }
 await page.waitForFunction(() => !window.fairholm.scene.cam.glideTarget && !window.fairholm.scene.moving, null, { timeout: 10000 }).catch(() => {})
 await page.waitForTimeout(400)
+// The heading: straight at the nearest land, read from the world as a player who guessed right would
+// have guessed it, as far as one turn's sailing goes. (It used to be the first leg of the machine's
+// way to the best site, which on some worlds runs along the coast out of sight of it, so the move
+// sighted no land.) The map is put where the lander and the end of that leg both stand clear of the
+// band along each edge of the free map where a held finger scrolls it (feel brief section 4): held
+// in that band the map moves under the still finger and the course follows it, so the end plotted
+// when the hold engaged was not the end when the finger lifted, and the lander stopped a tile past
 const aim = await page.evaluate(async () => {
   const a = window.fairholm, s = a.state, w = s.world.width
-  const auto = await import('/src/sim/autopilot.ts')
-  const act = auto.openingAction(s)
-  if (!act || act.t !== 'moveUnit') return { skipped: act ? act.t : 'none' }
-  const top = a.hud.getBoundingClientRect().height + 24
-  const bottom = a.root.clientHeight - a.queuebar.offsetHeight - 24
-  // within one turn's sailing, so letting go sails it all the way
+  const { C } = await import('/src/sim/constants.ts')
+  const { findPath } = await import('/src/sim/units.ts')
   const lander = s.units.find(u => u.owner === 0 && u.kind === 'lander')
-  let best = null
-  for (const t of act.path.slice(0, lander.moves)) {
-    const [sx, sy] = a.scene.cam.worldToScreen((t % w) + 0.5, Math.floor(t / w) + 0.5)
-    if (sx < 24 || sx > a.root.clientWidth - 24 || sy < top || sy > bottom) break
-    best = { sx, sy, k: act.path.indexOf(t) + 1 }
-  }
-  return { best, card: document.getElementById('queuebar').classList.contains('carded'), active: a.scene.cam.view.activeUnit, lp: null, land: s.world.tiles.filter(t => t.explored && t.terrain !== 'water').length }
+  const far = (p, q) => Math.max(Math.abs(p % w - q % w), Math.abs(Math.floor(p / w) - Math.floor(q / w)))
+  let land = -1
+  for (let t = 0; t < s.world.tiles.length; t++) if (s.world.tiles[t].terrain !== 'water' && (land < 0 || far(t, lander.tile) < far(land, lander.tile))) land = t
+  if (land < 0) return { skipped: 'no land' }
+  // the water beside that land, and the way to it as the game plans it on what the player knows
+  let shore = -1
+  for (let t = 0; t < s.world.tiles.length; t++) if (s.world.tiles[t].terrain === 'water' && far(t, land) === 1 && (shore < 0 || far(t, lander.tile) < far(shore, lander.tile))) shore = t
+  const path = shore >= 0 ? findPath(s, lander, lander.tile, shore) : null
+  if (!path || !path.length) return { skipped: 'no way to the coast' }
+  const k = Math.min(lander.moves, path.length)
+  const end = path[k - 1]
+  // the camera between the two, close enough in that both are inside the band
+  const mid = Math.round((Math.floor(lander.tile / w) + Math.floor(end / w)) / 2) * w + Math.round(((lander.tile % w) + (end % w)) / 2)
+  a.scene.cam.stop()
+  a.scene.cam.centreOn(mid, 40)
+  a.scene.draw(false)
+  a.refresh()
+  const free = a.freeArea()
+  const band = C.feel.edgeScrollPx + 8
+  const [sx, sy] = a.scene.cam.worldToScreen((end % w) + 0.5, Math.floor(end / w) + 0.5)
+  const inside = sx >= free.left + band && sx <= free.right - band && sy >= free.top + band && sy <= free.bottom - band
+  return { best: inside ? { sx, sy, k } : null, end, toLand: far(land, lander.tile), card: document.getElementById('queuebar').classList.contains('carded'), active: a.scene.cam.view.activeUnit, land: s.world.tiles.filter(t => t.explored && t.terrain !== 'water').length }
 })
+await page.waitForFunction(() => !window.fairholm.scene.cam.glideTarget && !window.fairholm.scene.moving, null, { timeout: 10000 }).catch(() => {})
+await page.waitForTimeout(300)
 let sailed = { skipped: aim.skipped }
 if (!aim.skipped && aim.best) {
   const before = await page.evaluate(() => window.fairholm.state.units.find(u => u.owner === 0 && u.kind === 'lander').tile)
@@ -97,6 +127,8 @@ if (!aim.skipped && aim.best) {
   // software renderer has drawn more than a frame or two
   await page.evaluate(() => { window.__sawMoving = false; const sc = window.fairholm.scene; const real = sc.animateMoves.bind(sc); sc.animateMoves = (...args) => { const r = real(...args); if (sc.moving) window.__sawMoving = true; return r } })
   await finger.press(aim.best.sx, aim.best.sy)
+  // the camera at rest under the still finger before the course is read
+  await page.waitForFunction(() => !window.fairholm.scene.cam.glideTarget, null, { timeout: 5000 }).catch(() => {})
   const plotted = await page.evaluate(() => { const a = window.fairholm; return { ok: !!a.route?.ok, end: a.route?.end, tile: a.state.units.find(u => u.owner === 0 && u.kind === 'lander').tile, moved: window.__sawMoving, drawn: document.getElementById('route')?.style.display !== 'none' } })
   // letting go sails it
   await finger.release()
@@ -105,7 +137,7 @@ if (!aim.skipped && aim.best) {
   sailed = await page.evaluate((k) => ({ travelling: window.__sawMoving, tilesOut: k, landBefore: 0, landAfter: window.fairholm.state.world.tiles.filter(t => t.explored && t.terrain !== 'water').length, tileAfter: window.fairholm.state.units.find(u => u.owner === 0 && u.kind === 'lander')?.tile, cardAfter: document.getElementById('queuebar').classList.contains('carded'), toast: document.querySelector('#toast')?.textContent }), aim.best.k)
   sailed.plotted = { ...plotted, stillAt: plotted.tile === before }
   sailed.landBefore = aim.land
-} else if (!aim.skipped) sailed = { error: 'no tile of the way on the screen', card: aim.card }
+} else if (!aim.skipped) sailed = { error: 'the end of the leg is not clear of the edges', card: aim.card, plotted: {} }
 check('2 a hold shows the course without moving, and letting go sails it, drawn travelling, sighting land', !!sailed.skipped || (sailed.plotted.ok && sailed.plotted.stillAt && !sailed.plotted.moved && sailed.travelling && sailed.tileAfter === sailed.plotted.end && sailed.landBefore === 0 && sailed.landAfter > 0), JSON.stringify(sailed))
 // the rest of the voyage: the machine sails the lander to the coast and founds, through the game's own actions
 const foundedOn = await page.evaluate(() => window.fairholm.autoplayOpening())
@@ -155,18 +187,33 @@ const assign = await page.evaluate(() => {
   const n = document.querySelectorAll('#sheet .line.tappable').length
   return { idle, before, options: n }
 })
+/** Answer any first meeting that is open, by its first answer, as a player would before ending the
+ *  turn: with one open the orange button reads Answer and ends nothing (DECISIONS.md 210), so a turn
+ *  with a meeting open is not a quiet turn. Returns how many were answered. */
+const answerMeetings = () => page.evaluate(() => { const a = window.fairholm; let n = 0; while (a.meetingOpen() !== null && n < 6) { a.answerMeeting(0); n++ } a.closeSheet(); return n })
+/** End the turn with a tap on the orange button, and wait until the turn has moved on. */
+const tapEndTurn = async () => {
+  await answerMeetings()
+  const before = await page.evaluate(() => window.fairholm.state.turn)
+  await page.locator('#queuebar .btn.primary').tap()
+  await page.waitForFunction((t) => window.fairholm.state.turn > t, before, { timeout: 5000 }).catch(() => {})
+  await page.waitForFunction(() => !window.fairholm.scene.moving, null, { timeout: 10000 }).catch(() => {})
+}
 await page.locator('#sheet .line.tappable').first().tap()
 await page.waitForTimeout(200)
 const assigned = await page.evaluate(() => { const st = window.fairholm.state.settlements.find(x => x.owner === 0); return st.colonists.map(c => c.job.kind + (c.job.good ? ':' + c.job.good : '')) })
-await page.locator('#queuebar .btn.primary').tap()
-await page.waitForTimeout(300)
+await page.evaluate(() => window.fairholm.closeSheet())
+await tapEndTurn()
 const after = await page.evaluate(() => { const st = window.fairholm.state.settlements.find(x => x.owner === 0); return { turn: window.fairholm.state.turn, produced: st.lastProduced, stock: st.stock } })
 check('4 worker assigned, output next turn', after.turn === foundedOn + 1 && Object.values(after.produced).some(v => v > 0), JSON.stringify({ assigned, produced: after.produced }))
-// 5: quiet turn one tap (end turn button always present; ensure one tap advances)
+// 5: a quiet turn is one tap. Any first meeting is answered first, the button is read to be End
+// turn, and one tap on it moves the turn on by one
+const met = await answerMeetings()
+const quiet = await page.evaluate(() => ({ turn: window.fairholm.state.turn, label: document.querySelector('#queuebar .btn.primary')?.textContent, meeting: window.fairholm.meetingOpen() }))
 await page.locator('#queuebar .btn.primary').tap()
-await page.waitForTimeout(200)
+await page.waitForFunction((t) => window.fairholm.state.turn > t, quiet.turn, { timeout: 5000 }).catch(() => {})
 const t3 = await page.evaluate(() => window.fairholm.state.turn)
-check('5 a turn is one tap', t3 === foundedOn + 2)
+check('5 a turn is one tap', quiet.label === 'End turn' && quiet.meeting === null && t3 === quiet.turn + 1, JSON.stringify({ ...quiet, after: t3, meetingsAnswered: met }))
 // 6: consign and watch the price fall
 const consignRes = await page.evaluate(() => {
   const a = window.fairholm
@@ -182,7 +229,7 @@ await page.waitForTimeout(200)
 const afterC = await page.evaluate(() => ({ price: window.fairholm.state.market.tables[0].timber.price, log: window.fairholm.state.dispatch.slice(-1)[0]?.text, toast: document.querySelector('#toast')?.textContent }))
 check('6 consign walks the price down', afterC.price < consignRes.before, `${consignRes.before} -> ${afterC.price}; ${afterC.log}`)
 // play a run of turns via the UI
-for (let i = 0; i < 12; i++) { await page.locator('#queuebar .btn.primary').tap(); await page.waitForTimeout(60) }
+for (let i = 0; i < 12; i++) await tapEndTurn()
 const mid = await page.evaluate(() => ({ turn: window.fairholm.state.turn, queue: window.fairholm.queue.shown.map(g => g.title), pop: window.fairholm.state.settlements.find(x => x.owner === 0).colonists.length, gold: window.fairholm.state.charters[0].gold, word: window.fairholm.state.charters[0].word }))
 console.log('mid game', JSON.stringify(mid))
 await page.screenshot({ path: `${OUT}/shot-midgame.png` })
@@ -238,41 +285,65 @@ check('10 background and restore without losing context', ctxLoss.skipped || (!c
 // sent a long way, End turn pressed once, and the turns carry on without another tap until something
 // new turns up, such as the lighter arriving and awaiting orders. Rigs drive their own turns, so
 // this check is the one place a run is let happen under automation
-const runSetup = await page.evaluate(async () => {
+/** Send the lighter a long way over water that has been seen, every tile of the way, so that it
+ *  finds no coast in the fog to stop it, and say how far. */
+const sendBoat = () => page.evaluate(async () => {
   const a = window.fairholm, s = a.state
   const { findPath } = await import('/src/sim/units.ts')
   a.closeSheet()
   const boat = s.units.find(u => u.owner === 0 && u.kind === 'lighter')
   if (!boat) return { ok: false, why: 'no lighter' }
-  // the farthest known water it can reach, short of a long way round. A world whose known sea is
-  // too small for three turns' sailing has the sea about the boat shown first: this checks the
-  // turns, not the fog
-  const farthest = () => {
+  const w = s.world.width
+  // Kept clear, where the sea allows, of everyone else's ships and settlements: a ship that comes on
+  // a raider stops and asks, and one that sights someone new brings a first meeting. Either is the
+  // run stopping as it should, but after one turn, before it has been seen to run
+  const far = (p, q) => Math.max(Math.abs(p % w - q % w), Math.abs(Math.floor(p / w) - Math.floor(q / w)))
+  const ships = s.units.filter(u => u.owner !== 0).map(u => u.tile)
+  const places = [...s.settlements.filter(x => x.owner !== 0).map(x => x.tile), ...s.predecessors.map(p => p.tile)]
+  // the farthest known water it can reach by a way that is known water the whole length of it, so
+  // no coast found in the fog stops it. A world whose known sea is too small for three turns'
+  // sailing has the sea about the boat shown first: this checks the turns, not the fog
+  const farthest = (clear) => {
     let best = null
     for (let t = 0; t < s.world.tiles.length; t++) {
       const tile = s.world.tiles[t]
       if (tile.terrain !== 'water' || !tile.explored) continue
       const p = findPath(s, boat, boat.tile, t)
-      if (p && p.length <= 30 && (!best || p.length > best.len)) best = { t, len: p.length }
+      if (!p || p.length > 30 || !p.every(k => s.world.tiles[k].explored && s.world.tiles[k].terrain === 'water' && clear(k))) continue
+      if (!best || p.length > best.len) best = { t, len: p.length }
     }
     return best
   }
-  let best = farthest()
-  if (!best || best.len < 7) {
-    const w = s.world.width
-    for (let t = 0; t < s.world.tiles.length; t++) if (s.world.tiles[t].terrain === 'water' && Math.max(Math.abs(t % w - boat.tile % w), Math.abs(Math.floor(t / w) - Math.floor(boat.tile / w))) <= 15) s.world.tiles[t].explored = true
-    best = farthest()
+  const strict = (k) => ships.every(o => far(k, o) > 3) && places.every(o => far(k, o) > 3)
+  const loose = (k) => ships.every(o => far(k, o) > 2)
+  let best = farthest(strict)
+  if (!best || best.len < 10) {
+    for (let t = 0; t < s.world.tiles.length; t++) if (s.world.tiles[t].terrain === 'water' && far(t, boat.tile) <= 15) s.world.tiles[t].explored = true
+    best = farthest(strict)
   }
+  if (!best || best.len < 7) best = farthest(loose)
+  if (!best || best.len < 7) best = farthest(() => true)
   if (!best || best.len < 7) return { ok: false, why: 'no water far enough', best }
   a.turns.allowInRigs = true
   await a.moveTo(boat.id, best.t)
   return { ok: true, boat: boat.id, len: best.len, turn: s.turn }
 })
-let runOn = { ...runSetup }
-if (runSetup.ok) {
+// A run is let happen up to four times. Each begins with any first meeting answered and the lighter
+// sent off again, End turn pressed once by code (so no touch stops the run it starts), and ends when
+// the turn has stood still for four seconds. What the check asks is unchanged: that some run carries
+// on for two turns or more by itself, and that when it stops it has stopped, with the reason in the
+// queue. A run cut short after one turn by something new that needed the player (a child come of
+// age, a first meeting, a raider) is the second half of the check working, and the next is tried
+let runSetup = { ok: false, why: 'not tried' }
+let runOn = {}
+const runs = []
+for (let attempt = 0; attempt < 4; attempt++) {
+  await answerMeetings()
+  runSetup = await sendBoat()
+  if (!runSetup.ok) break
+  await page.waitForFunction(() => !window.fairholm.scene.moving, null, { timeout: 10000 }).catch(() => {})
   await page.waitForTimeout(400)
-  // End turn is pressed once by code, not a tap, so no touch stops the run it starts
-  await page.evaluate(() => { const a = window.fairholm; a.turns.stop(); a.endTurn() })
+  const seen = await page.evaluate(() => { const a = window.fairholm; a.turns.stop(); const keys = [...a.queue.shown, ...a.queue.folded].flatMap(g => g.items.map(it => it.key)); a.endTurn(); return keys })
   let last = -1, still = 0
   for (let i = 0; i < 120 && still < 8; i++) {
     await page.waitForTimeout(500)
@@ -280,16 +351,18 @@ if (runSetup.ok) {
     still = t === last ? still + 1 : 0
     last = t
   }
-  runOn = await page.evaluate(({ start, boat }) => {
+  runOn = await page.evaluate(({ start, boat, seen }) => {
     const a = window.fairholm
     const keys = [...a.queue.shown, ...a.queue.folded].flatMap(g => g.items.map(it => it.key))
     a.turns.allowInRigs = false
     a.turns.stop()
-    return { start, turn: a.state.turn, armed: a.turns.state.armed, arrived: keys.includes(`unitIdle:${boat}`), keys }
-  }, { start: runSetup.turn, boat: runSetup.boat })
+    return { start, turn: a.state.turn, armed: a.turns.state.armed, arrived: keys.includes(`unitIdle:${boat}`), fresh: keys.filter(k => !seen.includes(k)), meeting: a.meetingOpen() }
+  }, { start: runSetup.turn, boat: runSetup.boat, seen })
+  runs.push(`${runOn.turn - runOn.start} turns, stopped by ${runOn.fresh.join(' ') || (runOn.meeting ? 'a first meeting' : 'nothing new')}`)
+  if (runOn.turn >= runSetup.turn + 2) break
 }
 check('11 turns run on while nothing new needs the player, and stop when something does',
-  runSetup.ok && runOn.turn >= runSetup.turn + 2 && !runOn.armed, JSON.stringify(runOn))
+  runSetup.ok && runOn.turn >= runSetup.turn + 2 && !runOn.armed && (runOn.fresh.length > 0 || runOn.meeting !== null), JSON.stringify({ ...runOn, runs, ...(runSetup.ok ? {} : { setup: runSetup }) }))
 const perf = await page.evaluate(() => ({ calls: window.fairholm.scene.renderer.info.render.calls, tris: window.fairholm.scene.renderer.info.render.triangles }))
 console.log('draw calls', JSON.stringify(perf))
 console.log(results.join('\n'))

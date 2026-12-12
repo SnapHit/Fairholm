@@ -162,6 +162,8 @@ export function betweenTurn(s: GameState, ctx: TurnContext) {
     for (const [att, other] of [[x.a, x.b], [x.b, x.a]]) {
       const A = s.charters[att], O = s.charters[other]
       if (A.relation !== 'war' || O.relation === 'war' || !marked(s, charterParty(att), 'attacked')) continue
+      // a truce with the player is kept: its partner's war is not its own while it stands
+      if (inForce(s, charterParty(other), 'truce')) continue
       O.relation = 'war'
       mark(s, charterParty(other), 'joined', C.diplomacy.table.forever)
       ctx.log({ kind: 'war', text: `${O.name} have joined the war against you.`, why: `Their defence pact with ${A.name}: each joins the war if the other is attacked.` })

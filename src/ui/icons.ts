@@ -28,6 +28,8 @@ const OTHER_ICONS = [
   'treaty',
   // the terms a deal is built from at the table, and the scales it is weighed on (src/ui/table.ts)
   'boundary', 'passage', 'contract', 'swap', 'purse', 'map', 'agent', 'anchor', 'shield', 'swords', 'truce', 'keys', 'scales',
+  // the four things a war can be for, and a siege (src/ui/war.ts)
+  'aimTake', 'aimCoast', 'aimPay', 'aimRaiding', 'siege',
 ] as const
 
 export type IconName = GoodId | typeof OTHER_ICONS[number]

@@ -1290,9 +1290,15 @@ export function spoilsThisTurn(s: GameState, st: Settlement): Partial<Record<Goo
 
 /** A settlement's problems, as its screen shows them. */
 export function settlementProblems(s: GameState, st: Settlement): Problem[] {
-  if (st.owner !== 0 || st.occupied) return []
+  if (st.owner !== 0) return []
+  // what a war has left not working here comes first: no garrison over bitter people, held by
+  // another charter, or standing empty
+  const fromWar: Problem[] = []
+  war(s, fromWar)
+  const here = fromWar.filter(p => p.settlement === st.id)
+  if (st.occupied) return here
   const dumping = new Set(dumpedGoods(s).map(d => d.good))
-  return checks(s, look(s, st, dumping))
+  return [...here, ...checks(s, look(s, st, dumping))]
 }
 
 function checks(s: GameState, lk: Look): Problem[] {

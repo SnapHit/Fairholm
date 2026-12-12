@@ -18,6 +18,8 @@ import {
 } from '../sim/diplomacy'
 import { diplomacyOf, recordOf, agreementsWith, hasMet, partyOf, crewParty, AGREED, openMessage } from '../sim/ledger'
 import { termProblem } from '../sim/table'
+import { declareProblem } from '../sim/conquest'
+import { warSection, warLine } from './war'
 import { agreementLong, inForceSection, waitingWord, agentSection, betweenSection, draftFor } from './table'
 import { meetingScript, storyHeard, storyParts, storyLeft, storyOpen } from '../sim/meetings'
 import { sellPrice } from '../sim/market'
@@ -75,7 +77,8 @@ export function standingMeter(s: GameState, id: PartyId): HTMLElement {
 function stateChip(s: GameState, info: PartyInfo): HTMLElement {
   if (info.kind === 'charter') {
     const ch = s.charters[partyOf(info.id).n]
-    const word = ch.fell ? 'fell' : ch.relation
+    // a charter that has lost its last settlement here has gone home
+    const word = ch.fell ? 'fell' : recordOf(s, info.id).gone !== null ? 'gone' : ch.relation
     return h('span', { class: `state-chip ${word}` }, word.charAt(0).toUpperCase() + word.slice(1))
   }
   if (info.kind === 'crew') {
@@ -138,13 +141,19 @@ function knownCard(app: App, s: GameState, id: PartyId): HTMLElement | null {
         h('span', { class: 'kn-name' }, info.kind === 'crew' ? info.name : 'A charter not yet met'),
         h('span', { class: 'kn-sub' }, waiting ? 'They are waiting for your answer.' : 'Seen, and not yet met. They will speak when your people next see theirs.')))
   }
-  const sub = info.kind === 'charter' ? `${info.speaker}, director` : info.kind === 'crew' ? `${info.speaker}, speaker` : 'Its assessor for this coast'
+  const gone = info.kind === 'charter' && recordOf(s, id).gone !== null
+  const sub = gone ? 'It lost its last settlement here, and has gone home' : info.kind === 'charter' ? `${info.speaker}, director` : info.kind === 'crew' ? `${info.speaker}, speaker` : 'Its assessor for this coast'
+  if (gone) return h('button', { class: 'known gone', type: 'button', onClick: open },
+    partyBadge(s, id),
+    h('span', { class: 'kn-main' }, h('span', { class: 'kn-top' }, h('span', { class: 'kn-name' }, info.name), stateChip(s, info)), h('span', { class: 'kn-sub' }, sub)))
   return h('button', { class: 'known', type: 'button', onClick: open },
     partyBadge(s, id),
     h('span', { class: 'kn-main' },
       h('span', { class: 'kn-top' }, h('span', { class: 'kn-name' }, info.name), stateChip(s, info)),
       h('span', { class: 'kn-sub' }, sub),
       standingMeter(s, id),
+      // a war with them: what it is for, and how it stands
+      info.kind === 'charter' && C.flags.diplomacyWar ? warLine(s, id) : null,
       agreementsLine(s, id),
       openMessage(s, id) ? h('span', { class: 'kn-word' }, 'Word from them is waiting for your answer.') : null))
 }
@@ -234,7 +243,14 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
     if (waiting) panel.append(button('Hear them', () => app.open({ kind: 'meeting', party: id }), 'primary'))
     return panel
   }
+  if (info.kind === 'charter' && recordOf(s, id).gone !== null) {
+    panel.append(h('p', { class: 'muted' }, `${info.name} lost its last settlement on this coast on turn ${recordOf(s, id).gone}. Its ships and people have gone home, and there is no one here to deal with.`), ledgerSection(s, id))
+    return panel
+  }
   panel.append(standingMeter(s, id))
+  // a war with them stands at the head of the sheet: what it is for, how it goes, and how to end it
+  const war = info.kind === 'charter' && C.flags.diplomacyWar ? warSection(app, s, id) : null
+  if (war) panel.append(war)
   // a rival that has given warning says so here too, with what would hold it back
   if (info.kind === 'charter' && recordOf(s, id).warned !== null && s.charters[partyOf(id).n].relation !== 'war') {
     const certain = s.charters[partyOf(id).n].suspicion >= C.rivals.warAt
@@ -269,7 +285,9 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
     !C.flags.diplomacyTable || !C.flags.diplomacyAgents ? soon(app, 'Place an agent', 'Placing an agent with a charter')
       : hasAgent ? button('Call your agent home', () => { const a = agreementsWith(s, id).find(x => x.term === 'agent'); if (a) app.dispatch({ t: 'endAgreement', agreement: a.id }, 'Your agent is coming home') })
       : button('Place an agent', () => { if (agentWhy) app.toast(agentWhy); else app.openTable(id, { give: [...draftFor(id).give.filter(x => x.kind !== 'agent'), agentTerm], ask: draftFor(id).ask, both: draftFor(id).both }) }),
-    soon(app, 'Declare war', 'Declaring war with an aim', 'danger')))
+    !C.flags.diplomacyWar ? soon(app, 'Declare war', 'Declaring war with an aim', 'danger')
+      : s.charters[partyOf(id).n].relation === 'war' ? button('Offer peace', () => app.openTable(id, { give: [], ask: [], both: [{ kind: 'truce' }] }))
+      : button('Declare war', () => { const why = declareProblem(s, id); if (why) app.toast(why); else app.open({ kind: 'war', party: id }) }, 'danger')))
   return panel
 }
 

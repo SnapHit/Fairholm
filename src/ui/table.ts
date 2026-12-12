@@ -19,6 +19,9 @@ import {
   TERM_SIDES, type Side, type Weighing,
 } from '../sim/table'
 import { wordCard } from '../sim/word'
+import { handedBack } from '../sim/table'
+import { warOn, warWith, concedes, aimWords } from '../sim/war'
+import { warMeter } from './war'
 import { livingRivals, rivalView } from '../sim/between'
 import { livesBy } from '../sim/rivals'
 import { sellPrice } from '../sim/market'
@@ -76,8 +79,13 @@ export function termLines(s: GameState, id: PartyId, t: Term, side: Side): { tit
     case 'agent': { const from = agentFrom(s, t.settlement); return { title: 'An agent', sub: from ? `a colonist from ${from.st.name} lives with them and reports` : 'a colonist of yours lives with them and reports' } }
     case 'pact': return { title: 'A defence pact', sub: `each joins the war if the other is attacked, ${forTurns}` }
     case 'jointWar': return { title: `War on ${t.against !== undefined ? s.charters[t.against]?.name ?? 'them' : 'them'}, together`, sub: 'until there is peace' }
-    case 'truce': return { title: 'A truce', sub: `the war ends, each keeping what it holds, ${forTurns}` }
-    case 'cede': { const st = t.settlement !== undefined ? s.settlements[t.settlement] : undefined; return { title: st?.name ?? 'A settlement', sub: yours ? `handed over to them, with its ${plural(st?.colonists.length ?? 0, 'person', 'people')}` : 'handed over to you, with its people' } }
+    case 'truce': return { title: 'A truce', sub: warOn() ? `the war ends, ${forTurns}. What is held and not named here goes back` : `the war ends, each keeping what it holds, ${forTurns}` }
+    case 'cede': {
+      const st = t.settlement !== undefined ? s.settlements[t.settlement] : undefined
+      // one taken by force and held for the peace is kept as any kept settlement is
+      const taken = !yours && st?.occupied?.by === 0
+      return { title: st?.name ?? 'A settlement', sub: yours ? `handed over to them, with its ${plural(st?.colonists.length ?? 0, 'person', 'people')}` : taken ? `yours for good: you hold it already. Its people are bitter for ${C.war.fall.bitterTurns} turns` : 'handed over to you, with its people' }
+    }
     case 'pledge': return { title: 'Their pledge', sub: 'ships against the Company when you declare' }
   }
 }
@@ -190,6 +198,15 @@ export function tableSheet(app: App, s: GameState, id: PartyId): HTMLElement {
         h('div', { class: 'says' }, `“${reply(s, id, deal)}”`))))
   if (!C.flags.diplomacyTable) { panel.append(h('p', { class: 'muted' }, 'The table is not in this build yet. The game runs without it.')); return panel }
   if (!hasMet(s, id)) { panel.append(h('p', { class: 'muted' }, 'You have not met them yet, so there is no one to put an offer to.')); return panel }
+  // at war: how it stands, and whether they will make peace on the player's terms
+  const war = warOn() ? warWith(s, partyOf(id).n) : null
+  if (war) {
+    const won = concedes(s, partyOf(id).n)
+    panel.append(h('div', { class: 'war-box slim' },
+      h('div', { class: 'who' }, war.aim ? `At war, to ${aimWords(s, war.aim, 'you')}` : 'At war, with no aim named'),
+      warMeter(war),
+      h('p', { class: 'weighing' }, won ? 'They make peace on your terms: what you went to war for costs them nothing more.' : war.by === 'them' && war.theirAim && war.theirAim.kind !== 'stand' ? `They went to war to ${aimWords(s, war.theirAim, 'them')}. Give them that and they make peace; anything less costs more until the war turns.` : `A truce is worth ${C.diplomacy.table.trucePoint} gold to them for each point of the meter your way, and costs you as much for each point theirs.`)))
+  }
   panel.append(balanceMeter(w))
   panel.append(h('p', { class: 'weighing' }, w.empty ? `They take a deal when what they get is worth ${w.factor.toFixed(2)} times what they give. That falls as their standing with you rises.`
     : `Worth ${fmt(Math.round(w.gets))} gold to them, for ${fmt(Math.round(w.gives))} they give. They want ${w.factor.toFixed(2)} times what they give${w.gives > 0 ? `: ${fmt(Math.ceil(w.need))}` : ''}.`))
@@ -198,6 +215,15 @@ export function tableSheet(app: App, s: GameState, id: PartyId): HTMLElement {
     return section(title, ...rows, h('button', { class: 'add-term', type: 'button', onClick: () => app.open({ kind: 'term', party: id, side }) }, '+ Add a term'))
   }
   panel.append(group('You give', 'give'), group('You ask', 'ask'), group('Both agree', 'both'))
+  // what a truce hands back that the terms do not name: said, so nothing changes hands unseen
+  const back = handedBack(s, id, deal)
+  if (back.toThem.length || back.toYou.length) {
+    const row = (st: { name: string }, mine: boolean) => h('div', { class: 'term-row returns' },
+      h('span', { class: 'term-pic' }, icon('keys', 'tile')),
+      h('div', { class: 'term-main' }, h('div', { class: 'term-title' }, mine ? `${st.name} comes back to you` : `${st.name} goes back to them`),
+        h('div', { class: 'term-sub' }, mine ? 'They hold it for the peace. A truce returns it unless you hand it over.' : 'You hold it for the peace. A truce returns it unless you ask for it: add it under You ask.')))
+    panel.append(section('With the peace', ...back.toYou.map(st => row(st, true)), ...back.toThem.map(st => row(st, false))))
+  }
   const t = tip(s, id, deal)
   if (t && !w.problem) {
     panel.append(h('div', { class: 'tip' }, h('span', {}, /^Take out/.test(t.label) ? `They would say yes without ${t.label.replace(/^Take out /, '')}.` : `They would say yes with ${t.label.replace(/^Add /, '')} more from you.`),

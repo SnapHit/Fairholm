@@ -34,6 +34,7 @@ import { pick, tileUnderPoint } from '../render/picking'
 import { Input } from './input'
 import { MusicPlayer } from './audio'
 import { mountStackCounts, type StackCounts } from './stacks'
+import { mountSiegeMarks, type SiegeMarks } from './war'
 import { mountRouteLayer, type RouteLayer } from './route'
 import { unitCard, passengerCard, tileCard, type Card } from './card'
 import { h, clear, append, button, row, muted, fmt, plural } from './dom'
@@ -117,12 +118,17 @@ export class App {
   /** Turns that run on by themselves while nothing new needs the player (src/ui/turns.ts). */
   turns: TurnRunner
   private stacks: StackCounts
+  /** The marks over settlements besieged, fallen, held or bitter (src/ui/war.ts). */
+  private sieges: SiegeMarks
   private routeLayer: RouteLayer
   /** The ground marked for the chosen colonist, as a key, so the overlay is painted only when it changes. */
   private sitesKey = ''
   /** The first meeting whose sheet has been put in front of the player, so it comes up by itself
    *  once and can then be put away; the card at the top of the queue still carries its answers. */
   private meetingShown: PartyId | null = null
+  /** The fallen settlement whose sheet is up, and those whose sheet has come up by itself already. */
+  private fallShown: number | null = null
+  private fallsSeen = new Set<number>()
 
   constructor(root: HTMLElement, state: GameState, resumed: boolean, notice: string | null = null) {
     installTheme()
@@ -152,8 +158,9 @@ export class App {
     root.addEventListener('scroll', () => { if (root.scrollTop || root.scrollLeft) { root.scrollTop = 0; root.scrollLeft = 0 } })
     this.scene = new Scene(this.canvas)
     this.stacks = mountStackCounts(root, this.scene)
+    this.sieges = mountSiegeMarks(root, this.scene)
     this.routeLayer = mountRouteLayer(root, this.scene)
-    this.scene.onFrame = () => { this.stacks.place(); this.routeLayer.place(); this.placeCoach() }
+    this.scene.onFrame = () => { this.stacks.place(); this.sieges.place(); this.routeLayer.place(); this.placeCoach() }
     this.music = new MusicPlayer(state.settings.audio)
     this.music.onChange = (a) => { this.state.settings.audio = { ...this.state.settings.audio, ...a }; this.renderAudio() }
     this.input = new Input(this.canvas, this.scene.cam, {
@@ -513,6 +520,31 @@ export class App {
     if (again) this.toast('A first meeting is answered before the turn ends.')
   }
 
+  /** Put a settlement that has just fallen in front of the player: its sheet over the map, and the
+   *  camera gliding to frame the place above it (mockup 5). By itself this happens once a fall, the
+   *  moment it falls and the screen is free; put away, its card in the queue carries the same three
+   *  choices, and nothing is lost by leaving it: it is held until the player says otherwise. */
+  showFall() {
+    if (!C.flags.diplomacy || !C.flags.diplomacyWar) return
+    const falls = diplomacyOf(this.state).falls
+    if (this.fallShown !== null && !falls.includes(this.fallShown)) {
+      if (this.sheet.kind === 'fall' && this.sheet.settlement === this.fallShown) this.closeSheet()
+      this.fallShown = null
+    }
+    const next = falls.find(f => !this.fallsSeen.has(f))
+    for (const f of [...this.fallsSeen]) if (!falls.includes(f)) this.fallsSeen.delete(f)
+    if (next === undefined || this.meetingOpen() !== null) return
+    if (this.heldFor !== null || this.overlayEl.classList.contains('show') || this.opening?.showing) return
+    if (this.sheetShowing() && this.sheet.kind !== 'queue') return
+    const st = this.state.settlements[next]
+    if (!st) return
+    this.fallsSeen.add(next)
+    this.fallShown = next
+    this.turns.stop()
+    this.open({ kind: 'fall', settlement: next })
+    this.showAboveSheet(st.tile)
+  }
+
   /** Sit down at the table with a party: with a deal already on it where one is given (their own
    *  offer, to change; an agent, to place), or with whatever was being built there before. */
   openTable(party: PartyId, deal?: Deal) {
@@ -615,6 +647,8 @@ export class App {
     }
     if (p.settlement !== null) {
       const st = s.settlements.find(x => x.id === p.settlement)!
+      // one that has fallen and waits on the player opens its sheet
+      if (st.owner !== 0 && C.flags.diplomacyWar && diplomacyOf(s).falls.includes(st.id)) { this.deselect(false); this.open({ kind: 'fall', settlement: st.id }); this.showAboveSheet(st.tile); return }
       if (st.owner !== 0) { this.lookAt(st.tile); return }
       this.deselect(false)
       v.selectedTile = st.tile
@@ -1385,6 +1419,7 @@ export class App {
     this.renderSheet()
     // a meeting that opened behind the settlement screen comes up once the map is back
     this.showMeeting()
+    this.showFall()
   }
 
   /** Whether the sheet is showing at all. At rest it is not, and the map is the whole screen. */
@@ -1409,6 +1444,7 @@ export class App {
     switch (it.opens) {
       case 'meeting': if (it.party !== undefined) { this.open({ kind: 'meeting', party: it.party }); if (it.tile !== undefined) this.showAboveSheet(it.tile) } return
       case 'party': if (it.party !== undefined) this.open({ kind: 'party', party: it.party }); return
+      case 'fall': { const id = Number(it.key.split(':')[1]); this.open({ kind: 'fall', settlement: id }); if (it.tile !== undefined) this.showAboveSheet(it.tile); return }
       case 'table': {
         if (it.party === undefined) return
         // an offer of theirs opens the table with their deal on it, to change; a warning opens it bare
@@ -1574,12 +1610,14 @@ export class App {
     this.paintRoute()
     this.queue = deriveQueue(this.state, SYSTEMS)
     this.stacks.rebuild(this.state)
+    this.sieges.rebuild(this.state)
     this.renderHud()
     this.renderQueueBar()
     this.placeCoach()
     this.renderSheet()
     this.renderAudio()
     this.showMeeting()
+    this.showFall()
   }
 
   renderHud() {
@@ -1709,6 +1747,7 @@ export class App {
     this.renderSheet()
     // a meeting that opened while the move was being drawn comes up now that it has been
     this.showMeeting()
+    this.showFall()
   }
 
   private sheetHeld(): boolean {
@@ -1726,7 +1765,8 @@ export class App {
     this.scene.setCovered(full)
     this.sheetEl.classList.toggle('open', showing)
     this.sheetEl.classList.toggle('full', full)
-    this.sheetEl.classList.toggle('tall', showing && (this.sheet.kind === 'meeting' || this.sheet.kind === 'table' || this.sheet.kind === 'term'))
+    this.sheetEl.classList.toggle('tall', showing && (this.sheet.kind === 'meeting' || this.sheet.kind === 'table' || this.sheet.kind === 'term' || this.sheet.kind === 'war'))
+    this.sheetEl.classList.toggle('fallen', showing && this.sheet.kind === 'fall')
     // every sheet over the map, a unit's full detail included, goes away with a tap on the map: the
     // map is reached again with that one tap, and the card the detail grew from comes back
     this.scrim.classList.toggle('show', showing && !full)
@@ -1819,6 +1859,11 @@ export class App {
       // a first meeting's answers, each with its line of effect, the same as on its sheet
       actions.classList.add('answers')
       single.choices.forEach((c, i) => actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.answerMeeting(i)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null)))
+    } else if (single && (g.group === 'fall' || g.group === 'surrender')) {
+      // a settlement that has fallen, or asks for terms: its answers, each with what it does, as on its sheet
+      actions.classList.add('answers')
+      for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.dispatch(c.action as Action, c.label)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
+      actions.append(button(g.group === 'fall' ? 'Show it' : 'Open their sheet', () => this.openItem(single), 'small ghost'))
     } else if (single && single.key.startsWith('word:')) {
       // word with a deadline: its answers, each with what it does, and the table for an offer
       actions.classList.add('answers')

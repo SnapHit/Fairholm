@@ -202,6 +202,8 @@ const QUEUE_ICONS: Record<string, IconName> = {
   purposeLost: 'sprout', exploreDone: 'colonist', haulEmpty: 'crate',
   // diplomacy: a first meeting in the bar (in the queue's list it is led by the speaker's badge)
   firstMeeting: 'seal',
+  // war and conquest (in the queue's list a card about a charter is led by its badge)
+  fall: 'keys', surrender: 'siege', garrison: 'siege', held: 'keys', empty: 'colonist', siegeShort: 'siege',
 }
 
 /** The first good a sentence names, gold aside: in a sentence gold is as often money as the good. */
