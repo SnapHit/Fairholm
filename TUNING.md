@@ -107,6 +107,34 @@ table.
 | The machines never go to war | The window or the reach is too narrow | `autopilot.conquest.until`, `.reach`, `.base` | Raise, raise, lower | The pace table: rerun it, with more than one seed |
 | The machines lose outposts in their wars | They declare too far from a base | `autopilot.conquest.reach` | Lower | |
 
+## Taking from the Crew pays too much or too little; trading with them does; they join too soon or never
+
+Diplomacy, phase 4 (`DECISIONS.md` 239 to 248). `C.crew`, `C.diplomacy.ultimatum`, and
+`C.autopilot.crew` for the two machine players. The brief allows four knobs for section 9's test:
+the hoard, the bounty, the trade premium and the joining conditions. Rerun
+`npx vitest run tests/crew.test.ts -t "take or trade"` after touching any of them
+(`ROADS_SEEDS=roads1,roads2,roads3,roads4,roads5,roads6` for six worlds, `ROADS_SIZES=small` for
+one size) and read its table: the taker should lead at a fifth and the trader from half.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| A raid is not worth the trip | Hoard, bounty | `C.crew.hoard`, `C.crew.bounty` | Raise | The bounty also quiets grievance for `bountyTurns`; a joined settlement brings the whole hoard |
+| Raiding pays all game | A raid's share; how soon they regroup | `C.crew.raid.share`, `C.crew.wardens.regroup` | Lower the first, raise the second | |
+| Every raid wins | Wardens too few or too weak | `C.crew.wardens.base`, `perAlarm`, `mountedAt`, `beside`; `C.crew.raid.works` | Raise | Taking fights each of them |
+| Taking everything costs nothing | What the others remember | `C.crew.heard.weight`, `turns`, `alarm`, `struck` | Make more negative, lengthen | Two blows is hostile with all at -3; at -2 it takes three |
+| Riders ruin a young colony | How often and how far | `C.crew.outlying.every`, `reach`, `season` | Raise, lower, lower | A settlement hostile by crowding rides too |
+| Tribute is free gold | What they pay; how fast the fear fades | `C.crew.tribute.cores`, `fade`, `within` | Lower, raise, lower | `yieldAt` is the odds at which they pay at all |
+| A bounty kills grievance | | `C.crew.bountyGrievance`, `bountyTurns` | Raise toward 1, shorten | The declaration comes later for a raider |
+| Trade with them never matters | Premium, the purchase's size | `C.crew.premium.perPoint`, `most`; `C.crew.purchase.gold` | Raise | At 1.8 times the Company's price the trader led by turn 60 |
+| They join before the player has built anything | Agent's time | `C.crew.joining.agentShare` | Raise | A share of the game's length, so it holds across sizes |
+| They never join | Standing asked | `C.crew.joining.standing`, `alarm`, `quiet` | Lower, raise, shorten | Accepting a Company demand holds every one of them 2 down for 24 turns |
+| Joining is too large a prize | People, masters | `C.crew.joining.peoplePer`, `masters` | Raise the first, lower the second | `C.crew.pop` sets how many there are to come |
+| The Company's due is ignored | | `C.crew.joining.gold`, `charge` | Raise | |
+| A guide shows too much | | `C.crew.guide.sites`, `radius`, `reach`, `gold` | Lower | |
+| A warden makes a settlement untakeable | | `C.crew.protection.resist`, `turns`, `unpaid` | Lower | |
+| An ultimatum is always paid, or never | The price | `C.war.rival.payPerPerson`, `payMost`, shared with a war's price | | `deadline` is the six turns; `above` how far a break made good holds them over the mark; `lineTurns` how long the tiles are left |
+| The machine raider never rides, or rides at bad odds | | `C.autopilot.crew.after`, `gold`, `odds`, `gift` | | Only the `taker` and `trader` stances read these; the pace table does not |
+
 ## The voyage is too long, too short, or lands on someone else
 
 | Symptom | Likely cause | Constant | Direction | Also affects |
@@ -394,6 +422,7 @@ Found while writing this table. Each is a number a tuner will look for in `C` an
 | `src/sim/predecessors.ts` | `200`, `0.35`, `0.1`, `3`, `0.5` | Purse base, purse drawdown, purse gain, refill, haggle loss fraction |
 | `src/sim/military.ts` | `0.5`, `1.6`, `<= 12` | Sack fraction, signatory eight promotion bonus, the Company's landing preference radius |
 | `src/sim/naval.ts` | `0.5`, `>= 2`, `6`, `5` | Coin toss for a slower raider, go-home damage, raider path length, the sail card radius |
+| `src/sim/policy.ts` | `40` in the trader's `bestSites` | How many sites the trader weighs before it finds one clear of the Crew |
 | `src/sim/settlement.ts` | `2` in `fb * 2` | How far ahead the hunger card looks |
 | `src/ui/app.ts` | `0.58`, `0.75`, `8`, `5000` | Layout split, arrival zoom, undo depth, toast time |
 | `src/ui/sheets.ts` | `[20, 40, 60, 100, 150]`, `lotSize * 2` | Surplus threshold chips, default consignment |

@@ -4815,6 +4815,400 @@ gate are in decision 238.
   `8022715`), as 228 says of phase 2. Decisions 229 to 235 went in with the simulation's tests and
   the machine players, one commit after the simulation itself
 
+## Diplomacy and conquest, phase 4: the Crew, take or trade, and the ultimatum, 13 December 2026
+
+The fourth of six phases of `docs/builds/diplomacy-and-conquest.md`, on the branch `build/diplomacy`:
+the Crew's people and hoards, wardens, raids, taking, tribute, what the others hear, premiums, a
+guide, protection, joining, the two machine players of section 9's test, and the ultimatum before
+war that the owner settled on 13 December 2026. The 1994 game let a player sack a neighbouring
+people's settlement for a lump of treasure or live beside it for small gifts, with a hidden tension
+score between; here the hoard, the wardens, the odds, what every other settlement will hold against
+the player and for how long, and the four things a settlement needs before it will join, are all
+read before anything is done. Those are the brief's own departures (rules 2 and 4). The Crew are the
+first ship's crew, settled for generations: nothing in a word, a rule or a picture of this phase
+makes them anything else.
+
+### 239. Two more files, what a Crew settlement keeps, and a settlement that is one no longer
+
+**What.**
+
+- `src/sim/crew.ts` keeps the rules: people and hoards, wardens and what an attack meets, what a
+  blow costs, tribute, hostile settlements, a guide, protection, a standing purchase, joining, and
+  the Crew's part of the turn. The fight itself is in `src/sim/military.ts`, which has the dice.
+  `src/sim/ultimatum.ts` is the ultimatum's rule. `src/ui/crew.ts` is the interface's side
+- **No new system.** The Crew's turn is run from `predecessorsSystem`, after their own, so the turn
+  order is as it was. Two flags: `C.flags.diplomacyCrew` and `C.flags.diplomacyUltimatum`, both on.
+  With the first off a Crew settlement can be neither raided nor dealt with beyond the trade it
+  always had, no premium is paid for standing, nobody rides and nobody asks to join. With the
+  second off a break that takes a charter to its declaring mark is war after a turn's warning, as
+  phases 1 to 3 had it. Both are tested
+- **People and hoards are worked out, not stored.** `fraction` in `src/sim/rng.ts` turns a label
+  into a number in a fixed way, and a settlement's people (6 to 12), cores (40 to 80) and attar (20
+  to 40) come from its id and tile through it. Neither stream moves, `WORLDGEN_VERSION` is what it
+  was, and the schema 2 save from `main` reads the same numbers a new game on its seed would
+  (tested). A number is stored on the settlement only once something has changed it
+- **State.** A Crew settlement gained optional fields: `pop`, `hoard`, `works`, `hardened`,
+  `beaten`, `intent`, `agentSince`, `raids`, `last`, `gone`, `armedBy` and `rode`. A settlement of
+  the player's gained `warden` and `crewOf`, and `bitter` gained `crew`. The diplomacy block gained
+  `bounty` and `struck`, the turns of the last bounty and the last blow. Agreements gained two
+  terms, `protection` and `crewTribute`, and a `settlement`; messages gained a kind, `ultimatum`,
+  three things to be about (`ultimatum`, `join`, `joinDue`) and `gold`, `broke` and `aim`. All
+  optional or defaulted as decision 208 laid down; `SCHEMA_VERSION` is still 2
+- **A settlement taken, or joined, becomes a settlement of the player's on the same tile**, and the
+  Crew's record of it stays in its place in the list with `gone` set, so every index holds. The map
+  does not draw one that is gone, nor pick it; the rest of how settlements are drawn is untouched
+
+### 240. Wardens are counted, not stood on the map
+
+**What.** A settlement has one warden and three more for each whole point of alarm, rounded down,
+as the brief has it. They are a number, and an attack meets the best of them: of militia strength
+on foot, of an outrider's where they are mounted, two more for hardened, behind the wall as any
+defender is behind works, and a quarter stronger for each other warden still standing. One beaten
+is back on their feet in six turns.
+
+- **Which are mounted.** The brief says "mounted ones as outriders" and not which. A settlement
+  whose speaker leads the wardens (madder, by the meeting's own words) fields them mounted, and so
+  does any with three or more
+- **Nothing was added to the units sheet.** The brief says to add the wardens' figures "if wardens
+  stand on the map in this phase". They do not: a warden posted with the player is a mark on the
+  settlement's own screen, and phase 6, which draws every settlement afresh, draws them
+- **Else possible.** Wardens as units of an owner of their own. Every rule that asks whose a unit
+  is (hostility, sight, paths, sieges, the queue's threats) would have needed a third answer, in a
+  phase that changes none of them
+
+### 241. A raid or a taking is planned on the sheet and made by the hold
+
+**What.**
+
+- **Planned first.** Plan a raid, or Plan to take it, on the Crew settlement's sheet sets what the
+  player means to do there (`planCrew`, and Call it off). With something planned, a hold on the
+  settlement with an armed unit shows the odds and the release commits it, as rule 8 asks. With
+  nothing planned an armed unit holding the settlement only walks there, so nobody raids a
+  neighbour by a slip of the finger, and no gesture changed
+- **The odds shown are the odds fought.** The fight is reckoned before word of it goes round and
+  puts their alarm up
+- **A raid is one fight**, with the best of the wardens. Won, the raiders carry off half the hoard
+  that is left, rounded up, to the player's nearest settlement, the Company pays 8 gold a core at
+  once, and they leave. Lost, the unit is degraded as in any fight. With no warden standing a raid
+  meets nobody
+- **A taking is the wardens one at a time, and then the people**, each its own hold: a warden
+  beaten is out for six turns, and with none standing the people resist as a charter's do, behind
+  their wall. The settlement is then the player's, with the rest of the hoard, the bounty on its
+  cores, and one colonist for every two of its people, bitter for 48 turns as section 8 has it. The
+  rest walk out. The unit that took it stands in it, which is its garrison
+- **"What is left of its hoard is half what it was"** is read as the raid's own half, said twice in
+  the brief, and not a second halving: a first raid takes half, a second half of the rest
+- **The settlement raided fortifies**: a wall of one tier and hardened wardens, so an outrider that
+  had seven chances in ten has three or four
+
+### 242. What taking costs, where the brief leaves it open
+
+**What.**
+
+- **Every blow is heard**, once a turn however many fall: every other settlement remembers it at
+  -3 for 96 turns, one line for each settlement struck, and every settlement's alarm rises by 0.3.
+  Two settlements struck is hostile with all the rest
+- **The settlement struck** remembers it at -6 for 96 turns, which is hostile at once, and while it
+  does it will neither trade, teach, guide nor post a warden. An agent living there is sent home,
+  and a warden of theirs posted with the player leaves: that is an agreement broken, and counts
+  against good faith
+- **Charters and the Company hear of a settlement taken** as of any conquest (-2 for 48 turns), and
+  it counts toward the pact the charters sign against a player who takes too much. A raid and a
+  demand are the Crew's business only
+- **The Company takes no cut of a Crew settlement.** It pays its bounty on the cores. Section 8's
+  quarter is for a charter's store
+- **Tribute** is demanded from the sheet with an armed unit beside them, and paid where a raid by
+  that unit would win as often as not; otherwise they say no, and it was a declaration all the
+  same. A demand met puts their alarm to 0.7. Each turn they pay their crop at their store rate and
+  two cores, with the bounty on the cores. It lasts while their alarm stays above where they stop
+  trading; with no armed unit of the player's within two tiles the fear fades by 0.03 a turn, so
+  tribute is a unit kept standing there
+- **Hostile settlements ride** every eight turns against the nearest worked tile within three,
+  ploughed ground first: the ploughing undone and the tile unworkable for six turns, which is the
+  season. Nobody rides against a settlement with an armed unit standing in it or a warden posted
+  there. Hostile is the ledger, so a settlement made hostile by crowding alone rides too. A check,
+  `riders`, says so and offers militia where the store holds arms
+- **A charter that is tense or at war with the player** arms the nearest hostile settlement to its
+  own, one a turn: its wardens are hardened, and nothing is written in that charter's ledger
+
+### 243. A taken settlement whose people rise walk out
+
+**The brief** says a kept settlement of the Crew that rises "becomes their own again, hostile".
+
+**What.** Its people walk out to the nearest settlement of the Crew that still stands, which takes
+them in with what was left of the hoard and holds it against the player. The place stays the
+player's and stands empty, and the `empty` check offers to send someone.
+
+**Why not as written.** A settlement's place in the list is its id, and tiles, orders, routes,
+aims and saved games all name settlements by it. Nothing in the game removes one, and a settlement
+of the player's cannot become a Crew settlement again without removing it. The cost to the player
+is the same: the people and the hoard are gone. Say if it should be the other way and the removal
+built.
+
+### 244. Trade: premiums, a standing purchase, a guide and a warden, each a tap on their own sheet
+
+**What.**
+
+- **Premiums** are the brief's: 5 per cent for each point of standing above nought, to 40, on what
+  they pay at their gate
+- **A standing purchase with a Crew settlement** is one tap: they buy one good each turn for 24
+  turns, as much as 60 gold buys, filled from the stores before the Company is sold what is left,
+  as a charter's is. Its price is their plain price with the premium standing has earned and an
+  agent's tenth, and not what they pay for the good they happen to want most that season. The
+  first version signed at their full price that day, and a 24 turn contract at 1.8 times the
+  Company's price made a trader richer than a raider by turn 60. One purchase a settlement; left
+  unfilled it is a card at three turns and a break at four, as with a charter
+- **Why it is needed.** They never take the same good twice running at their gate, so a colony
+  that makes one good sells to each settlement once. The machine trader did exactly that and stopped
+- **A guide** lifts the fog two tiles round each of the three best stretches of ground to found on
+  within eight tiles of them, and along the way to each. It costs 60 gold, or nothing where a gift
+  is still remembered and has not already bought one. It is not offered where there is nothing
+  left to show
+- **Protection**: a settlement that trusts the player posts a warden at one of the player's within
+  six tiles for 24 turns, for three of their crop a turn from that settlement's store. Its people
+  resist twice as hard and nobody rides against its ground. It is an agreement in force, and counts with
+  them as any agreement kept does. Unpaid three turns running the warden goes home, with no break: a check, `wardenUnpaid`,
+  says so the turn after the first, and offers to buy the crop where the Company sells it
+- **The Crew do not sit at the charters' table.** Section 7 lists guide, protection, tribute and
+  joining as terms, and section 9 says standing purchases and swaps are "as with a rival". Here
+  each is one tap on the settlement's own sheet (Make an offer), priced there, and a swap is the
+  barter at their gate that was already there. The table weighs every term by what a charter is,
+  holds and can send, and a settlement of the Crew is none of those things; a second valuation for
+  five terms would have been a second table. Say if the table's own screen is wanted for them
+
+### 245. Joining
+
+**What.**
+
+- **Four things, counted on the sheet** ("3 of 4 met", and the first that is not): standing, an
+  agent in residence, alarm below 0.2, and nothing taken, raided or made to pay in 96 turns. All
+  four, and the settlement sends word, a card with three turns: Welcome them, or Not yet. Not yet,
+  or silence, and it asks again in 24 turns if it all still holds
+- **All of its people come**, one colonist for each, of free standing, two of them masters of its
+  crop, with the agent home among them, its hoard and its store. Taken, half walk out; joining,
+  nobody does. That is the long road's reward, and it is large: a small map's four settlements are
+  some thirty-six people
+- **Its teaching is kept**: any colonist brought to stand beside it can be taught its crop, and a
+  card says so
+- **The Company asks at once**: word from the assessor, 200 gold or 5 points on the charge, with
+  three turns, and silence is the charge. Where it already has word waiting it does not ask twice,
+  and takes the points
+- **Its wardens as the player's units at the declaration** are phase 5's, as that phase's list has
+  it
+
+### 246. The ultimatum before war
+
+**What.** Section 7 as the owner settled it.
+
+- **When.** A charter that has reached its declaring mark, and would stand above it without the
+  agreements the player broke, sends an ultimatum where it would have given its warning. Whatever
+  else it had waiting gives way: one card a party. A charter that would be at war whatever had been
+  broken, or holds the raids on its ships to be the player's, gives its warning as before
+- **What it asks.** Gold: what that charter would have asked to end the war, a sum for each of the
+  player's people to the nearest ten, between twice that sum and the most it asks
+  (`C.war.rival.payPerPerson`, `payMost`), so no second price was invented. For a
+  line crossed, also every tile the player's people work inside the line, left alone for 24 turns.
+  Six turns to answer. The card is in the director's voice, a line for each kind of break
+- **Paid**, the gold goes to them, the break still stands in their ledger at its full weight and
+  good faith is as it was. A line in their ledger, "You made good what you broke", then holds
+  their standing one point above the declaring mark for as long as they remember the break and
+  would stand above the mark without it. So a break made good never brings them to war by itself,
+  and anything else that would still does. For a line crossed the crowding also stops wearing on
+  them for those 24 turns. The first version lifted their standing once, at the paying, and a
+  settlement inside a line wore it back down to war in ten turns
+- **Refused, or six turns of silence**, and the war begins at once, with the aim the charter would
+  have named: the settlement nearest its own where ground is what it holds against the player,
+  otherwise the same sum. The card's Refuse says which
+- **Where the purse cannot pay**, the card offers no payment (decision 194) and says the table may
+  take goods for the rest
+- **At the table.** The card opens it. A deal struck while an ultimatum waits settles it in the
+  gold's place where it is worth as much more to them than it costs them as the gold they asked.
+  The table says how far a deal is from that
+- **This replaces** the war at once of decisions 219 and 228. The warning card, a turn's notice and
+  the gift that lifts a charter above its mark are unchanged for a war that comes of anything else
+
+### 247. The taker and the trader
+
+**What.** Two stances laid over the competent policy (`policyTurn(s, 'competent', { stance })`,
+`C.autopilot.crew`), for section 9's test.
+
+- **The taker** raises one outrider twelve turns after founding, buying arms and horses while gold
+  stays above 80, and sends it looking when no settlement of the Crew is known. At each it does
+  what its odds allow at six in ten: takes it where the whole of the taking, every warden and then
+  the people, comes to that; otherwise raids it where a raid does and hoard is left; otherwise
+  demands tribute where they would pay. A unit that takes a settlement stays as its garrison and
+  the next is raised
+- **The trader** answers the Crew "We'd like to trade", gives each a first gift worth two points of standing, walks
+  an agent to each from the nearest settlement that can spare one, signs a standing purchase with
+  each of the good it makes enough of, takes the guide the gift bought and a warden where a
+  settlement of its own grows their crop, founds nothing within three tiles of them, gives the one
+  further gift that would bring a settlement to ask, and welcomes it. While it has an agent among
+  them who has lived there long enough, or soon will have, it refuses the Company's demands: the
+  Crew weigh the Company double, and a demand accepted was holding every settlement two points down
+  for 24 turns in every 40
+- **What changed for every machine player.** Nothing: the three policies of the pace table play as
+  they did, to the turn (decision 248)
+
+### 248. The gate's test, what was tuned, and the pace table
+
+**The test** (`tests/crew.test.ts`): the taker and the trader on the same world, small and
+standard at standard terms, seeds `roads1` to `roads3`. Worth is gold, stores at the Company's
+price, and each colonist at what the table holds a person to be worth, read at a fifth of the game, at half, and at every tenth after.
+
+```
+size      seed    player  20%    50%    60%    70%    80%    90%    100%   declared  people  the Crew
+small     roads1  taker   3405   9183   11601  12807  15387  18644  18806  228       86      rrsr
+small     roads1  trader  2065   17211  18834  19723  21632  22990  25000  252       110     JJJJ
+small     roads2  taker   3399   9299   10215  11901  13400  16074  21813  252       83      r.sr
+small     roads2  trader  1932   16170  18119  21010  22028  24762  32371  244       106     J.JJ
+small     roads3  taker   4041   9817   11596  14986  18905  24312  22596  183       106     sssr
+small     roads3  trader  1933   13057  15033  16111  19412  26246  30000  237       96      .JJs
+small     mean    taker   3615   9433   11137  13231  15897  19677  21072
+small     mean    trader  1977   15479  17329  18948  21024  24666  29124
+standard  roads1  taker   6181   20245  24441  30833  33370  37403  40329  339       225     r.s.rr.r
+standard  roads1  trader  3930   36368  52950  62854  66003  72862  78285  331       354     JJJ.JJJJ
+standard  roads2  taker   7314   21676  27605  34445  37763  44288  49129  326       215     rrsssr.r
+standard  roads2  trader  8495   42449  52580  67070  78773  87065  94259  312       317     JJJJ.J.J
+standard  roads3  taker   2492   8479   10998  14957  15737  19667  19077  470       82      rr.rrrss
+standard  roads3  trader  1661   12399  24096  23722  30249  35396  37817  375       148     ...JJJJJ
+standard  mean    taker   5329   16800  21015  26745  28957  33786  36178
+standard  mean    trader  4695   30405  43209  51215  58342  65108  70120
+```
+
+In the last column each settlement of the Crew is a letter: r raided, J joined, s found and left
+alone, a dot never found. All twelve games reach the declaration.
+
+- **Over the three seeds** the taker's mean worth leads at a fifth on both sizes (3,615 against
+  1,977; 5,329 against 4,695) and the trader's leads at half and at every tenth after
+- **Seed by seed** the taker leads at a fifth on three of three small worlds and two of three
+  standard ones; the trader leads at half, and stays ahead to the end, on all six
+- **The one cell that goes the other way** is `roads2` on standard at a fifth: 7,314 against 8,495.
+  The taker raided on turn 33 and ended the fifth below the plain competent game (7,737): a colony
+  that young loses more to riders on its ground than one raid pays. The trader on that world had
+  no settlement join by then; it was ahead on the ground the guide showed its settlers
+- **What the test asserts** is the mean on each size, and each of the three claims on at least two
+  seeds in three. A single world moves by a tenth either way on luck, which is as much as one raid
+  is worth at a fifth of a standard game. Over six seeds the same holds: at a fifth six of six small
+  and four of six standard; at half five and six
+
+**What was tuned**, of the four the brief allows.
+
+| Knob | Brief | Now | Why |
+| --- | --- | --- | --- |
+| Hoard | cores 40 to 80, attar 20 to 40 | unchanged | Half as much again (60 to 100, 30 to 50) moved neither claim on any seed |
+| Bounty | 8 a core | unchanged | 12 moved nothing but the taker's last tenth |
+| Trade premium | 5 per cent a point, to 40 | unchanged | The standing purchase that carries it is decision 244 |
+| Joining: standing | close, 8 | 6 | At 8 the trader led at half on four of six small worlds and five of six standard, at 7 on five and five, at 6 on five and six. Six is an agent, a purchase and a gift of three, in a season the Company is not being paid |
+| Joining: the agent's time | 10 turns | an eighth of the game: 38 turns on small, 60 on standard, 83 on large | At ten turns a settlement met on turn 30 of a standard game joined on turn 66, and the trader led at a fifth. A share of the game keeps joining after the fifth and before the half on every size |
+| Joining: alarm, and quiet | below 0.2; 96 turns | unchanged | |
+
+**The pace table**, standard terms, the seed `pace`, before this phase and after. The three
+policies do nothing with the Crew, and on this seed no settlement of theirs turns hostile, so all
+nine games are the same to the turn.
+
+```
+before and after
+policy     size      +2nd  rival  open  declared  over  won  waves  fleet  pop  settl  rivals
+lazy       small     41    11%    -     -         -     -    0      0      19   2      9
+lazy       standard  100   -      25%   25%       28%   no   1      6      8    2      6
+lazy       large     46    5%     52%   52%       54%   no   1      9      22   2      12
+competent  small     27    -      74%   79%       88%   yes  4      17     72   5      9
+competent  standard  24    21%    64%   64%       76%   yes  4      19     101  9      12
+competent  large     49    -      78%   78%       84%   yes  5      37     165  14     12
+strong     small     29    34%    64%   72%       82%   yes  4      18     80   5      9
+strong     standard  23    13%    46%   59%       66%   yes  4      22     100  8      9
+strong     large     78    37%    12%   85%       91%   yes  6      42     193  12     15
+```
+
+Every window in `tests/pace.test.ts` holds and all six competent and strong games win.
+
+### 249. The Crew on a phone
+
+**What.**
+
+- **The Crew settlement's sheet is mockup 6.** The speaker's badge, name and standing word; the
+  meter; the story so far and the asking; They teach and They want side by side as chips; and Take
+  or trade, two cards. Trade is edged in the palette's green: what a standing purchase pays a turn,
+  now or if one were signed; what trading is; how near they are to asking to join, with the first
+  condition not yet met; and Make an offer. Take is edged in the danger line: their wardens and
+  wall; their hoard in gold, to the nearest hundred where an agent has counted it and as the
+  bounds every hoard lies between where nobody has; what taking sets going; and Demand tribute,
+  Plan a raid, Plan to take it. Under them, as before: what is in force, their alarm, what they
+  have, what the unit beside them can do, their ledger, and a gift. The copy says what each road
+  pays and what it costs, and leaves the choosing to the player
+- **Make an offer** opens a list, each row one tap with its price: a standing purchase of each
+  good the colony makes, a guide, a warden at each settlement in reach, a gift, and how an agent
+  is placed. A row that cannot be had says why in their words
+- **A raid planned** says on the sheet what it would carry off and what the chosen unit's odds are,
+  and that it is made by a hold on the map. On the map the route's end carries the odds, the card
+  reads "Raid Long Reach, 7 in 10", and More says what stands in its way and who will hear
+- **A raid's result** stands in the Take card for 24 turns: what was carried off, what the Company
+  paid, and that they have fortified and everyone has heard
+- **Marks.** A settlement of the Crew that is hostile, pays tribute or has something planned
+  against it carries a small mark under it, where a raid's odds above it do not cover it. A
+  settlement of the player's with a warden posted says so in its line of numbers
+- **Cards.** A settlement asking to join, the Company's due and an ultimatum are word like any
+  other, led by the speaker's badge with their answers one under the other. An ultimatum's card
+  opens the table. All three, and ground open to riders, stop turns that are running on
+- **Who you know** shows a settlement that joined, or was taken, as a faint card that says which
+- **Icons.** None drawn: the hoard is the cores' own, a guide the map, a warden the shield, tribute
+  the purse, a raid the crossed swords
+- **The glossary** has hoard, wardens, tribute, bounty and ultimatum
+
+### 250. The gate, and what did not work the way the brief assumed
+
+**The gate.**
+
+- Section 9's test: decision 248
+- The ultimatum: paid in one test and the war never starts in the forty turns after; refused in
+  another, and left to silence in the same, and the war begins with its aim. Also a broken contract
+  settled at the table, a charter that would be at war anyway giving its warning, the flag off, and
+  a machine that pays when it can
+- `npm run typecheck` is clean and `npm test` is green: 221 tests in 17 files, 34 of them new in
+  `tests/crew.test.ts` and one in `tests/problems.test.ts`. Hoards, a raid and its result, taking,
+  tribute, a guide, protection, joining and its four conditions, how the others answer, raids on
+  outlying ground, a charter arming a hostile settlement and the bounty's effect on grievance each
+  have their own
+- `tests/follower.test.ts` is green with the numbers it had, and the schema 2 save from `main`
+  loads, reads its hoards and plays
+- The pace table is the same before and after: decision 248
+- The smoke run, three times in a row after the last change to the code: 14 lines of 14 passed
+  each time, with no page errors. Boot 1,084, 1,228 and 1,185 milliseconds
+- `scripts/shots-diplomacy.mjs` shoots phase 4 by default, into `shots/diplomacy/phase-4/`: 46
+  pictures at 393 by 742, and the main ones again at 320 wide and with the phone held sideways, 80
+  in all. Nothing reaches past an edge at any size and nothing is cut at 393. At 320 wide the queue
+  bar shortens "Losing goods at 3 places", the older one decision 228 names, and "Riders threaten 2
+  places" beside it, and the card shortens "An outrider" while a route is shown; each ends in its
+  dots, and the full words are one tap away
+
+**What did not work the way the brief assumed.**
+
+- **A kept Crew settlement that rises cannot become theirs again.** Decision 243
+- **The Crew's terms are not terms at the table.** Decision 244
+- **"The existing trade" pays a colony that makes one good exactly once a settlement**, because
+  they never take the same good twice running. The trade that keeps paying is the standing
+  purchase the brief names in passing. Decision 244
+- **Joining at "close" came too late to lead by half, and the agent's ten turns too early to lose
+  at a fifth.** Both tuned, as the brief allows. Decision 248
+- **The test holds on the mean and on most seeds, not on every one.** Decision 248
+- **A trader who pays the Company cannot court the Crew.** The machine refuses the Company while
+  it courts them. A player will find the same, and it is the brief's own temperament for the Crew
+  at work. Decision 247
+- **Hostile by crowding rides too.** The brief ties riding to hostile, and hostile is the ledger,
+  where crowding counts double. A settlement founded three tiles from them and never raided can be
+  ridden against. It is left so, with the check that says it. Decision 242
+- **"Mounted ones as outriders"** does not say which are mounted. Decision 240
+- **Tribute never ends by itself** while a unit stands by them: each turn of it raises alarm as
+  much as a turn eases it. It ends when the unit leaves or the settlement is taken. Decision 242
+- **Wardens fighting for the player at the declaration** are phase 5's, though section 9 names
+  them. Decision 245
+- **The first settlement's site can make a Crew settlement hostile from the start.** On the seed
+  `roads3` a settlement of theirs stands three tiles from the best landing
+- **Nothing was added to the units sheet**, the wardens being a number. Decision 240
+- **Decisions 239 to 250 were written after the code they describe was committed**, as 228 and 238
+  say of phases 2 and 3: the simulation, the machine players and the interface each went in as
+  they were finished so that nothing would be lost, and these went in with the last of them
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

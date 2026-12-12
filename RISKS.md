@@ -363,6 +363,30 @@ Places where a change in one file breaks something in a distant file without the
   restates the filters of `buildable` in `src/sim/settlement.ts` to say why a line is gated. Change
   any of them and the tick moves to the wrong place, or a gated card gives the wrong reason; nothing
   fails. `centreYield` and `goodsShelf` were already this kind of mirror (decisions 169 and 173).
+- **A Crew settlement that is gone stays in the list (DECISIONS.md 239).** A settlement taken or
+  joined keeps its place in `s.predecessors` with `gone` set, so that indices and saved ids hold.
+  Every loop over the list has to skip it: trade, offers, the ledger's ground, the queue, the map,
+  picking, the machine players. Phase 4 found each by search, and nothing but a test of the one
+  loop would notice a new one that forgets. `stands(p)` in `src/sim/crew.ts` is the question to ask.
+- **Hoards and people come from a hash of the id and tile (239).** `fraction` in `src/sim/rng.ts`.
+  Change the label, the id or how worldgen places them and every hoard in every saved game changes
+  with it, silently, unless that settlement had already stored one.
+- **A break made good is a derived ledger line (246).** `settled` is worked out each time from the
+  break still remembered and the mark set when it was paid; it is not stored as a weight. Anything
+  that changes how standing is summed, or `warAt`, has to keep `breakBehind` in
+  `src/sim/ultimatum.ts` agreeing with it, or a paid ultimatum is asked again or leads to war.
+- **One card a party.** `rivalTurn` returns early while an ultimatum is open, so a charter with one
+  waiting proposes nothing and warns of nothing else. A deadline lengthened in `C` silences it for
+  as long.
+- **The machine players' stance is module state.** `policyTurn(s, kind, { stance })` sets a
+  variable in `src/sim/policy.ts` for the length of the call. Two games interleaved inside one call
+  would share it; nothing does that today.
+- **The fight with a warden is reckoned before word of it goes round (241).** `attackCrew` in
+  `src/sim/military.ts` works out both strengths and only then calls `strikeAt`, which raises their
+  alarm and so their wardens. Reorder them and the odds on screen are no longer the odds fought.
+- **Crew word expires in the charters' loop.** `src/sim/word.ts` handles `join`, `joinDue` and
+  `ultimatum` in the same expiry pass as a charter's proposals. A new kind of word from a party
+  that is not a charter needs its own silence there, or silence does nothing.
 - **The dispatch's leading icon reads its sentences.** `dispatchIcon` in `src/ui/pictures.ts` finds
   the first good a line names, and "passage", "Word", "signed" and "declar" in its words. A line the
   simulation rewords may lose its icon or take another's. The cost is an icon, never a fact.
@@ -469,6 +493,11 @@ Including the simplifications. Decisions with a number are explained in `DECISIO
 - **Overlays** are territory, yields and threat; the routes overlay named in `ViewState` is not
   drawn.
 
+- **The Crew do not sit at the table, and a kept settlement of theirs that rises is not theirs
+  again** (decisions 243 and 244). Both are where the diplomacy build's brief and the code part,
+  and both are said in the phase 4 report for the owner to rule on.
+- **Wardens are a number, not units** (240). Nothing of theirs stands on the map or on the units
+  sheet until phase 6 draws them.
 - **The settlement screen's far end shows land units only.** The brief names "a hull at the wharf"
   among the units standing there; hulls never stand on a settlement's tile (decision 101), so none
   is drawn. The brief carries a dated correction.
