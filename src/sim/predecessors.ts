@@ -44,6 +44,18 @@ export function predecessorPrice(s: GameState, p: PredecessorSettlement, g: Good
   return Math.max(1, Math.round(price))
 }
 
+/** What they would pay for each of a good under a standing purchase (build brief "diplomacy and
+ *  conquest", section 9): their plain price, without what they pay for the good they happen to want
+ *  most that season, since a purchase runs through many, and with the premium their standing with
+ *  the player has earned. */
+export function purchasePrice(s: GameState, p: PredecessorSettlement, g: GoodId): number {
+  if (!MANUFACTURED.includes(g)) return 0
+  let price = sellPrice(s, g) * C.predecessors.basePriceFraction
+  if (p.agent) price *= C.predecessors.agentTermsBonus
+  if (hasMet(s, crewParty(p.id))) price *= 1 + standingPremium(standing(s, crewParty(p.id)))
+  return Math.max(1, Math.round(price))
+}
+
 /** Their store of goods to give in kind, read safely from a save that predates it. */
 export function predecessorStore(p: PredecessorSettlement): Partial<Record<GoodId, number>> {
   if (!p.store) p.store = {}

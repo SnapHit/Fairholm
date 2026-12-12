@@ -927,6 +927,11 @@ export const C = {
     /** Trade premiums: this much more for each point of standing above nought, to at most `most`,
      *  on top of C.predecessors.wealthPriceCap. */
     premium: { perPoint: 0.05, most: 0.4 },
+    /** A standing purchase: they buy one good of the player's each turn for `turns`, at their plain
+     *  price with the premium standing has earned, filled from the stores like a charter's.
+     *  As much each turn as `gold` buys at that price, in steps of `step` and never fewer: one
+     *  purchase a settlement. About what the mockup's "60 gold a turn" has. */
+    purchase: { gold: 60, turns: 24, step: 1 },
     /** A guide lifts the fog `radius` tiles round each of the `sites` best stretches of ground to
      *  found on within `reach` tiles of them, and along the way there. It costs `gold`, a gift's
      *  price for a point, or nothing where a gift is still remembered. */
@@ -936,11 +941,11 @@ export const C = {
      *  as hard with a warden among them. Unpaid `unpaid` turns running, the warden goes home. */
     protection: { reach: 6, turns: 24, resist: 2, unpaid: 3 },
     /** Joining: asked when standing is `standing` or better, an agent has lived there
-     *  `agentTurns`, alarm is below `alarm`, and no Crew settlement has been taken, raided or made
+     *  `agentShare` of the game's length (the brief's ten turns, tuned at the gate: DECISIONS.md), alarm is below `alarm`, and no Crew settlement has been taken, raided or made
      *  to pay in the last `quiet` turns. Its people come as free colonists, one for every
      *  `peoplePer`, `masters` of them masters of its crop. Asked again `askEvery` turns after a
      *  "not yet". The Company then asks `gold`, or `charge` on its charge. */
-    joining: { standing: 8, agentTurns: 10, alarm: 0.2, quiet: 96, peoplePer: 1, masters: 2, askEvery: 24, gold: 200, charge: 0.05 },
+    joining: { standing: 6, agentShare: 0.125, alarm: 0.2, quiet: 96, peoplePer: 1, masters: 2, askEvery: 24, gold: 200, charge: 0.05 },
   },
 
   // -------------------------------------------------------------------------------------------

@@ -884,6 +884,27 @@ function takeForPurchase(s: GameState, g: GoodId, amount: number) {
  *  missed. A rival always fills its side; where the player's side cannot be filled three turns
  *  running there is a card, and on the fourth it is broken (section 7, keeping and breaking). */
 function runAgreement(s: GameState, a: Agreement, ctx: TurnContext) {
+  // a settlement of the Crew buys under a standing purchase as a charter does (section 9): what it
+  // takes goes to the store it trades in kind from
+  const crew = partyOf(a.party).kind === 'crew' ? s.predecessors[partyOf(a.party).n] : null
+  if (crew) {
+    if (a.term !== 'purchase' || a.by !== 'you' || crew.gone) return
+    const n = a.amount ?? 0, g = a.good!
+    if (held(s, g) >= n) {
+      takeForPurchase(s, g, n)
+      s.charters[0].gold += n * (a.price ?? 0)
+      const store = crew.store ?? (crew.store = {})
+      store[g] = Math.min(C.predecessors.storeCap, (store[g] ?? 0) + n)
+      a.missed = 0
+      return
+    }
+    a.missed = (a.missed ?? 0) + 1
+    if (a.missed >= T().missedBreak) {
+      breakAgreement(s, a, `You let ${agreementName(a)} go unfilled`)
+      ctx.log({ kind: 'predecessor', text: `${crew.name} went ${T().missedBreak} turns without the ${g} you promised them. The agreement is broken, and your good faith is the worse for it.`, why: `A standing purchase unfilled ${T().missedCard} turns running is a card with its fix; on the turn after, it is a break.`, tile: crew.tile })
+    }
+    return
+  }
   const ch = charterOf(s, a.party)
   if (!ch) return
   const you = s.charters[0]
@@ -917,7 +938,8 @@ function runAgreement(s: GameState, a: Agreement, ctx: TurnContext) {
  *  turns starts again. A problem's fix (src/sim/problems.ts). */
 export function makeGood(s: GameState, agreementId: number, ctx: TurnContext) {
   const a = diplomacyOf(s).agreements.find(x => x.id === agreementId)
-  const ch = a ? charterOf(s, a.party) : null
+  const crew = a && partyOf(a.party).kind === 'crew' ? s.predecessors[partyOf(a.party).n] : null
+  const ch = a ? charterOf(s, a.party) ?? (crew ? { name: crew.name, gold: 0 } as Charter : null) : null
   if (!a || !ch) throw new Error('That agreement is no longer in force.')
   const fix = makeGoodPlan(s, a)
   if (!fix) throw new Error('Nothing in the stores or the purse would fill it.')
@@ -926,7 +948,8 @@ export function makeGood(s: GameState, agreementId: number, ctx: TurnContext) {
   if (a.term === 'purchase' && a.by === 'you') {
     takeGoods(s, a.good!, n - fix.buy)
     you.gold += n * (a.price ?? 0) - fix.cost
-    ctx.log({ kind: 'rival', text: `You sent ${ch.name} the ${n} ${a.good} they were owed${fix.buy ? `, ${fix.buy} of it bought from the Company for ${fix.cost} gold` : ''}.` })
+    if (crew) { const store = crew.store ?? (crew.store = {}); store[a.good!] = Math.min(C.predecessors.storeCap, (store[a.good!] ?? 0) + n) }
+    ctx.log({ kind: crew ? 'predecessor' : 'rival', text: `You sent ${ch.name} the ${n} ${a.good} they were owed${fix.buy ? `, ${fix.buy} of it bought from the Company for ${fix.cost} gold` : ''}.` })
   } else if (a.term === 'purchase') {
     const to = receiving(s)
     you.gold -= fix.cost

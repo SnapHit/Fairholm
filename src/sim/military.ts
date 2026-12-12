@@ -263,12 +263,15 @@ function attackCrew(s: GameState, u: Unit, p: NonNullable<ReturnType<typeof crew
   if (!intent) throw new Error(`Nothing is planned against ${p.name}. Plan a raid, or to take it, from its sheet first.`)
   const name = plainLabel(u.kind)
   u.moves = 0
-  strikeAt(s, p, intent, ctx)
   s.charters[0].unlocked.military = true
+  // the fight is the one whose odds were shown: what they have standing now, before word of this
+  // has gone round and put their alarm up
   const A = unitAttack(u, 'settlement')
   const D = wardenDefence(s, p)
+  const w = wardensOf(s, p)
+  const resist = crewResist(p)
+  strikeAt(s, p, intent, ctx)
   if (D > 0) {
-    const w = wardensOf(s, p)
     let wins = 0, losses = 0
     for (let i = 0; i < C.military.exchanges; i++) { if (next(ctx.rngPlay) < A / (A + D)) wins++; else losses++ }
     const won = wins > losses
@@ -287,7 +290,6 @@ function attackCrew(s: GameState, u: Unit, p: NonNullable<ReturnType<typeof crew
   }
   if (intent === 'raid') { raidSucceeds(s, u, p, ctx, name); return }
   // no warden stands: its people, behind whatever wall they have
-  const resist = crewResist(p)
   if (next(ctx.rngPlay) < A / (A + resist)) crewTaken(s, u, p, ctx)
   else ctx.log({ kind: 'war', text: `${p.name} held behind its people.`, why: `With no warden standing a settlement still resists with its people: attack ${Math.round(A * 10) / 10} against ${Math.round(resist * 10) / 10}, a chance of ${Math.round(100 * A / (A + resist))} per cent.`, tile: p.tile })
 }

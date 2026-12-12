@@ -24,12 +24,12 @@ import { neighbours8, isLand } from './worldgen'
 import { declareIndependence } from './fleet'
 import { attackWith } from './military'
 import { reveal } from './fog'
-import { offerToPredecessor, learnFromPredecessor, stationAgent, scoutPredecessor } from './predecessors'
+import { offerToPredecessor, learnFromPredecessor, stationAgent, scoutPredecessor, purchasePrice } from './predecessors'
 import { buildHull, raidTarget } from './naval'
 import { signatoryList } from './grievance'
 import { emptyDiplomacy, inForce, breakAgreement, charterParty, lineCrossedAt, priceFloor } from './ledger'
 import { noteContact, giveGift, askStory, standing, type Gift } from './diplomacy'
-import { crewOn, demandTribute, takeGuide, takeProtection } from './crew'
+import { crewOn, demandTribute, takeGuide, takeProtection, crewPurchase } from './crew'
 import { crewParty } from './ledger'
 import { answerMeeting } from './meetings'
 import { strike, endAgreement, makeGood, attackedParty } from './table'
@@ -118,6 +118,8 @@ export type Action =
   | { t: 'planCrew'; crew: number; intent: 'raid' | 'take' | null }
   /** Demand tribute of a Crew settlement, with an armed unit beside it. */
   | { t: 'demandTribute'; unit: number; crew: number }
+  /** A Crew settlement signs to buy a good of the player's each turn, at what it pays for it today. */
+  | { t: 'crewPurchase'; crew: number; good: GoodId }
   /** Ask a Crew settlement for a guide to its country. */
   | { t: 'guide'; crew: number }
   /** Have a Crew settlement post a warden at one of the player's, paid in its crop. */
@@ -747,6 +749,13 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       const p = s.predecessors[a.crew]
       if (!p) throw new Error('There is no one there.')
       demandTribute(s, u, p, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'crewPurchase': {
+      const p = s.predecessors[a.crew]
+      if (!p) throw new Error('There is no one there.')
+      crewPurchase(s, a.crew, a.good, purchasePrice(s, p, a.good), ctx)
       s.actionsThisTurn++
       return s
     }

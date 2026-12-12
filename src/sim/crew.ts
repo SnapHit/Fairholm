@@ -546,6 +546,40 @@ export function standingPremium(value: number): number {
   return Math.min(P.most, P.perPoint * Math.max(0, value))
 }
 
+/** How much of a good a Crew settlement would buy each turn under a standing purchase at a price:
+ *  as much as its purse for one buys, in whole steps. */
+export function purchaseAmount(price: number): number {
+  const P = K().purchase
+  return Math.max(P.step, Math.floor(P.gold / Math.max(1, price) / P.step) * P.step)
+}
+
+/** Why a Crew settlement will not sign a standing purchase of a good, or null where it will. */
+export function purchaseProblem(s: GameState, p: PredecessorSettlement, g: GoodId): string | null {
+  if (!crewOn() || !C.flags.diplomacyTable) return 'Standing purchases with the Crew are not in this build yet.'
+  if (!hasMet(s, crewParty(p.id))) return 'You have not met them yet.'
+  const shut = crewShut(s, p)
+  if (shut) return shut
+  if (agreementsWith(s, crewParty(p.id)).some(a => a.term === 'purchase')) return 'They have a standing purchase with you already.'
+  if (!C.market.goods[g].predecessor && !['metal', 'tooling', 'arms', 'horses'].includes(g)) return 'They buy what is made, not what is grown.'
+  return null
+}
+
+/** They sign to buy a good of the player's each turn, at the price given, which the caller reads
+ *  from what they would pay for it today. */
+export function crewPurchase(s: GameState, crew: number, g: GoodId, price: number, ctx: TurnContext) {
+  const p = s.predecessors[crew]
+  if (!p) throw new Error('There is no one there to ask.')
+  const problem = purchaseProblem(s, p, g)
+  if (problem) throw new Error(problem)
+  const P = K().purchase
+  const amount = purchaseAmount(price)
+  agree(s, crewParty(p.id), 'purchase', P.turns, { by: 'you', good: g, amount, price, missed: 0 })
+  ctx.log({
+    kind: 'predecessor', text: `${p.name} will buy ${amount} ${g} a turn at ${price} gold each, for ${P.turns} turns.`,
+    why: `It is filled from your stores each turn, before the Company is sold what is left, with no charge and no fall in the price. Unfilled ${C.diplomacy.table.missedBreak} turns running, it is broken.`, tile: p.tile,
+  })
+}
+
 /** The stretches of good ground a guide would show: the best to found on within reach of them. */
 export function guideSites(s: GameState, p: PredecessorSettlement): number[] {
   const G = K().guide
@@ -719,16 +753,24 @@ export interface Joining {
   lines: { ok: boolean; text: string }[]
 }
 
+/** How long an agent must have lived with them before they would ask to join: a share of the
+ *  game's length, so it is the same part of a small game and a large one. */
+export function joiningAgentTurns(s: GameState): number {
+  const turns = s.settings.turns || C.session.sizes[s.settings.size].turns
+  return Math.round(turns * K().joining.agentShare)
+}
+
 /** The four things that must hold for a settlement to ask to join the player, each said as it
  *  stands, for its sheet to count ("3 of 4 met"). */
 export function joining(s: GameState, p: PredecessorSettlement, standing: number): Joining {
   const J = K().joining
+  const agentTurns = joiningAgentTurns(s)
   const lived = p.agent ? s.turn - (p.agentSince ?? s.turn) : 0
   const last = diplomacyOf(s).struck
   const since = last === null ? null : s.turn - last
   const lines = [
     { ok: standing >= J.standing, text: standing >= J.standing ? 'They are close to you' : `Their standing with you is ${standing}, and close is ${J.standing}` },
-    { ok: p.agent && lived >= J.agentTurns, text: !p.agent ? 'No agent of yours lives there' : lived >= J.agentTurns ? `Your agent has lived there ${lived} turns` : `Your agent has lived there ${lived} ${lived === 1 ? 'turn' : 'turns'} of ${J.agentTurns}` },
+    { ok: p.agent && lived >= agentTurns, text: !p.agent ? 'No agent of yours lives there' : lived >= agentTurns ? `Your agent has lived there ${lived} turns` : `Your agent has lived there ${lived} ${lived === 1 ? 'turn' : 'turns'} of ${agentTurns}` },
     { ok: p.alarm < J.alarm, text: p.alarm < J.alarm ? 'Their alarm is low' : 'Their alarm is too high: too much of their ground is worked or crowded' },
     { ok: since === null || since >= J.quiet, text: since === null ? 'You have taken nothing from the Crew' : since >= J.quiet ? `You have taken nothing from the Crew in ${J.quiet} turns` : `It is ${since} ${since === 1 ? 'turn' : 'turns'} since you last took from the Crew, and it wants ${J.quiet}` },
   ]

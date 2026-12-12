@@ -30,6 +30,20 @@ import { bindsYou } from './ledger'
 import { rivalTarget } from './military'
 import { warOn, warWith, concedes, holderOf, asksTerms, soldiersAt } from './war'
 import { yourTerms } from './conquest'
+import { worthPaying } from './ultimatum'
+import { crewOn, crewOdds, crewResist, wardenDefence, hoardOf, crewShut, guideProblem, guideCost, protectable, protectionProblem, wouldPay, joining, purchaseProblem, purchaseAmount, wardensOf, bestOf, joiningAgentTurns } from './crew'
+import { MANUFACTURED, purchasePrice } from './predecessors'
+import { standing, giftNeeded } from './diplomacy'
+import { crewParty, recordOf, agreementsWith } from './ledger'
+import { unitAttack } from './units'
+import type { PredecessorSettlement } from './state'
+
+/** A stance toward the Crew, laid over the competent policy for the test of the two roads (build
+ *  brief "diplomacy and conquest", section 9): the taker raids, takes and demands tribute where its
+ *  odds are good; the trader trades what they want, places agents, takes guides and protection, and
+ *  welcomes a settlement that asks to join. */
+export type Stance = 'taker' | 'trader'
+let stance: Stance | null = null
 
 export type Policy = 'lazy' | 'competent' | 'strong'
 export const POLICIES: Policy[] = ['lazy', 'competent', 'strong']
@@ -330,6 +344,9 @@ function sellLots(s: GameState, st: Settlement, policy: Policy) {
     const p = C.market.goods[g]
     if (!p.traded || g === 'tooling' || g === 'arms' || g === 'horses' || g === 'instruments') continue
     if (s.company.embargoed.includes(g)) continue
+    // what a rule offers to the Crew is kept for them, up to half the store
+    const own = st.orders.goods?.[g]?.destination.kind
+    if ((own === 'offer' || own === 'ship') && st.stock[g] < storageCapacity(st) / 2) continue
     const isInput = PRODUCTION.some(line => st.buildings[line] > 0 && (C.buildings.lines[line].input === g || C.buildings.lines[line].secondInput === g))
     // what a standing purchase is owed each turn is kept back, over what the surplus rule keeps: a
     // promise to another charter comes before the Company
@@ -351,11 +368,13 @@ function sellLots(s: GameState, st: Settlement, policy: Policy) {
  *  `bestSites` (src/sim/autopilot.ts), which the interface rings for the player's own settlers. */
 function bestSite(s: GameState, from: Settlement): number | null {
   // never inside a line agreed with another charter: a machine that makes agreements keeps them
-  return bestSites(s, from, 4).find(t => !lineCrossedAt(s, t)) ?? null
+  // and one that means to stand well with the Crew founds nothing hard against them
+  const crowds = (t: number) => stance === 'trader' && s.predecessors.some(p => !p.gone && dist(s.world.width, p.tile, t) <= C.predecessors.crowdingReach)
+  return bestSites(s, from, stance === 'trader' ? 40 : 4).find(t => !lineCrossedAt(s, t) && !crowds(t)) ?? null
 }
 
 /** Colonists out to found. One out scouting (below) is not a settler. */
-function settlers(s: GameState): Unit[] { return s.units.filter(u => u.owner === 0 && u.kind === 'colonist' && u.order?.kind !== 'explore' && !scoutBound(s, u)) }
+function settlers(s: GameState): Unit[] { return s.units.filter(u => u.owner === 0 && u.kind === 'colonist' && u.order?.kind !== 'explore' && !scoutBound(s, u) && !crewBound(s, u)) }
 
 function sendSettlers(s: GameState, k: Knobs) {
   const own = mine(s)
@@ -399,7 +418,11 @@ function sendSettlers(s: GameState, k: Knobs) {
 function answerDemands(s: GameState, k: Knobs, policy: Policy) {
   if (!s.company.demand) return
   if (policy === 'lazy') return   // silence is acceptance
-  tryAction(s, { t: 'answerDemand', accept: s.company.charge + s.company.demand.rise <= k.acceptChargeTo })
+  // the Crew weigh the Company double: a trader with an agent among them who has lived there long
+  // enough, or will have while the answer is remembered, refuses the Company to its face
+  const J = C.crew.joining
+  const courting = stance === 'trader' && crewOn() && s.predecessors.some(p => !p.gone && p.agent && s.turn - (p.agentSince ?? s.turn) + C.diplomacy.crewCompany.turns >= joiningAgentTurns(s) && standing(s, crewParty(p.id)) < J.standing)
+  tryAction(s, { t: 'answerDemand', accept: !courting && s.company.charge + s.company.demand.rise <= k.acceptChargeTo })
 }
 
 function armedUnits(s: GameState): Unit[] { return s.units.filter(u => u.owner === 0 && isArmed(u.kind) && !isHull(u.kind)) }
@@ -570,6 +593,7 @@ function answerMeetings(s: GameState, policy: Policy) {
     const want = policy === 'strong' ? ["Then let's trade.", "Let's keep our prices friends."] : ["Let's keep our prices friends."]
     // while a charter is still nowhere to be seen, Sable is asked who else is on this water
     if (s.charters.some(c => !c.player && !hasMet(s, charterParty(c.id)) && charterParty(c.id) !== id && !s.settlements.some(x => x.owner === c.id && x.seen))) want.push('Who else is on this water?')
+    if (stance === 'trader') want.push("We'd like to trade.")
     const at = script ? script.answers.findIndex(a => want.includes(a.label)) : -1
     if (at >= 0) choice = at
   }
@@ -652,6 +676,14 @@ function seekPeace(s: GameState, policy: Policy) {
 function answerWord(s: GameState, policy: Policy) {
   if (policy === 'lazy') return
   for (const m of [...diplomacyOf(s).messages]) {
+    // an ultimatum is paid when the purse can and the war would cost more; refused otherwise. The
+    // refusal is the card's last answer, and its only one where the purse cannot pay
+    if (m.kind === 'ultimatum') {
+      if (!worthPaying(s, m) || !tryAction(s, { t: 'answerWord', message: m.id, choice: 0 })) tryAction(s, { t: 'answerWord', message: m.id, choice: s.charters[0].gold >= (m.gold ?? 0) ? 1 : 0 })
+      continue
+    }
+    // a settlement of the Crew that asks to join is welcomed by whoever has stood well with them
+    if (m.what === 'join') { tryAction(s, { t: 'answerWord', message: m.id, choice: 0 }); continue }
     if (m.kind !== 'offer') { tryAction(s, { t: 'answerWord', message: m.id, choice: 0 }); continue }
     const deal = m.deal
     // word of peace: taken on the machine's own terms, or as a truce; on theirs where the purse can bear it
@@ -794,6 +826,8 @@ function wageWar(s: GameState, k: Knobs, policy: Policy) {
     })
   }
   if (foes.length || (s.declaration?.declared && !s.declaration.won)) return
+  // a taker's riders are in the field for the Crew, not for a charter: they are not stood down
+  if (stance === 'taker' && crewOn() && crewTargets(s).length) return
   // at peace: soldiers in the field walk home, and stand down there until the muster begins. One
   // stays in a settlement whose people are still bitter
   const mustering = s.turn >= gameTurns(s) * k.musterFrom || nationalResolve(s) >= C.grievance.declarationGate
@@ -829,7 +863,8 @@ function scout(s: GameState, k: Knobs, policy: Policy) {
   const D = C.autopilot.diplomacy
   const founded = s.telemetry.founded ?? s.turn
   const target = k.settlements[s.settings.size as MapSize]
-  const unmet = s.charters.some(c => !c.player && !c.fell && !hasMet(s, charterParty(c.id)))
+  // with a stance toward the Crew there is always someone still to find
+  const unmet = stance !== null || s.charters.some(c => !c.player && !c.fell && !hasMet(s, charterParty(c.id)))
   const looking = unmet && s.turn - founded >= D.scoutAfter && s.turn - founded < gameTurns(s) * D.scoutFor && !s.declaration?.declared
   // one standing somewhere with nothing to do, away from home, where it cannot found: it goes on looking
   if (looking) for (const u of s.units.filter(x => x.owner === 0 && x.kind === 'colonist' && !x.order && !x.path.length)) {
@@ -880,19 +915,238 @@ function scout(s: GameState, k: Knobs, policy: Policy) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The Crew: take or trade (build brief "diplomacy and conquest", section 9)
+// ---------------------------------------------------------------------------------------------
+
+/** A colonist walking to stand beside a settlement of the Crew, to live there as an agent. */
+function crewBound(s: GameState, u: Unit): boolean {
+  if (!u.order || u.order.kind !== 'goto') return false
+  const to = u.order.tile
+  return s.predecessors.some(p => !p.gone && dist(s.world.width, p.tile, to) <= 1)
+}
+
+/** The land tiles beside a tile a unit could stand on, the nearest to another tile first. */
+function besideTile(s: GameState, tile: number, from: number): number[] {
+  const w = s.world.width
+  return neighbours8(w, s.world.height, tile).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain' && !s.settlements.some(x => x.tile === n) && !s.units.some(u => u.owner !== 0 && u.tile === n))
+    .sort((a, b) => dist(w, a, from) - dist(w, b, from) || a - b)
+}
+
+/** A rider as the taker would send, for reckoning odds before one is raised. */
+function rider(s: GameState, tile: number): Unit {
+  return { id: -1, owner: 0, kind: 'outrider', tile, quality: 'raw', moves: 1, cargo: {}, colonist: null, order: null, path: [], damage: 0, progress: 0, since: {}, flagged: true, aboard: [] }
+}
+
+/** What the taker would do at a Crew settlement with a unit: take it where the whole of the taking,
+ *  each warden standing and then the people, can be won at its odds; raid it where a raid can and
+ *  there is hoard left; and otherwise nothing. */
+function takerPlan(s: GameState, u: Unit, p: PredecessorSettlement): 'take' | 'raid' | null {
+  const K = C.autopilot.crew
+  const A = unitAttack(u, 'settlement')
+  if (A <= 0) return null
+  const fight = crewOdds(s, u, p, 'raid')
+  const standingNow = wardenDefence(s, p) > 0 ? wardensOf(s, p).standing : 0
+  // the wardens one after another, the last of them alone, and then the people
+  let whole = A / (A + crewResist(p))
+  for (let i = 0; i < standingNow; i++) whole *= i === 0 ? fight : bestOf(A / (A + wardenDefence(s, p) / (1 + C.crew.wardens.beside * (standingNow - 1)) * (1 + C.crew.wardens.beside * Math.max(0, standingNow - 1 - i))))
+  if (whole >= K.odds) return 'take'
+  if (fight >= K.odds && hoardOf(p).cores > 0) return 'raid'
+  return null
+}
+
+/** The Crew settlements the taker could do something at, the nearest to its own first. */
+function crewTargets(s: GameState): PredecessorSettlement[] {
+  const own = mine(s)
+  if (!own.length) return []
+  const w = s.world.width
+  const near = (p: PredecessorSettlement) => Math.min(...own.map(m => dist(w, m.tile, p.tile)))
+  return s.predecessors.filter(p => !p.gone && p.scouted && takerPlan(s, rider(s, p.tile), p) !== null).sort((a, b) => near(a) - near(b))
+}
+
+/** Arm one colonist at a settlement as an outrider, buying the arms and the horses where it must and may. */
+function raiseRider(s: GameState, st: Settlement): boolean {
+  const K = C.autopilot.crew
+  const U = C.military.units
+  const arms = Math.max(0, U.militia.arms - st.stock.arms), horses = Math.max(0, U.outrider.horses - st.stock.horses)
+  const cost = arms * buyPrice(s, 'arms') + horses * buyPrice(s, 'horses')
+  if ((arms || horses) && (!isCoastalSettlement(s, st) && st.buildings.consignment === 0)) return false
+  if (cost > 0 && s.charters[0].gold < K.gold + cost) return false
+  if (st.colonists.length <= 3) return false
+  if (arms) tryAction(s, { t: 'buy', settlement: st.id, good: 'arms', amount: arms })
+  if (horses) tryAction(s, { t: 'buy', settlement: st.id, good: 'horses', amount: horses })
+  let pick = -1, pv = Infinity
+  for (let i = 0; i < st.colonists.length; i++) {
+    const c = st.colonists[i]
+    if (c.standing === 'master') continue
+    const v = c.job.kind === 'idle' ? 0 : c.job.kind === 'tile' ? tileYield(s, c.job.tile, c.job.good, c) * (c.job.good === 'food' ? 3 : 1) : 6
+    if (v < pv) { pv = v; pick = i }
+  }
+  return pick >= 0 && tryAction(s, { t: 'equip', settlement: st.id, colonist: pick, as: 'outrider' })
+}
+
+/** The taker: one rider in the field at a time, raised at the settlement nearest the Crew
+ *  settlement it means to strike, walked to stand beside it, and loosed where the odds are good.
+ *  A settlement taken keeps the rider that took it as its garrison, and the next is raised. Where
+ *  nothing can be taken or raided but they would pay, tribute is demanded. */
+function takeFromCrew(s: GameState) {
+  if (!crewOn() || s.declaration?.declared) return
+  const K = C.autopilot.crew
+  const w = s.world.width
+  const founded = s.telemetry.founded ?? s.turn
+  if (s.turn - founded < K.after) return
+  const own = mine(s).filter(x => !x.occupied)
+  if (!own.length) return
+  // a settlement taken from the Crew keeps one armed unit in it while its people are bitter
+  const garrisons = new Set<number>()
+  for (const st of own) if (st.bitter) { const g = soldiersAt(s, 0, st.tile)[0]; if (g) garrisons.add(g.id); else if (st.stock.arms >= C.military.units.militia.arms && st.colonists.length >= 2) raise(s, st) }
+  const targets = crewTargets(s)
+  const free = fieldUnits(s).filter(u => !garrisons.has(u.id))
+  const target = targets[0]
+  if (!target) {
+    // nothing left to strike: tribute where a unit is beside someone who would pay, and then home
+    for (const u of free) {
+      const p = s.predecessors.find(q => !q.gone && dist(w, q.tile, u.tile) <= 1 && !agreementsWith(s, crewParty(q.id)).some(a => a.term === 'crewTribute') && wouldPay(s, u, q) && crewOdds(s, u, q, 'raid') >= K.odds)
+      if (p) tryAction(s, { t: 'demandTribute', unit: u.id, crew: p.id })
+      // and a rider with nobody to strike goes looking for whoever has not been found yet
+      else if (!u.order && s.turn - founded < gameTurns(s) * C.autopilot.diplomacy.scoutFor && !own.some(st => st.tile === u.tile && st.bitter)) tryAction(s, { t: 'setUnitOrder', unit: u.id, order: { kind: 'explore' } })
+    }
+    if (!free.length && s.turn - founded < gameTurns(s) * C.autopilot.diplomacy.scoutFor && s.predecessors.every(p => p.gone || !p.scouted || takerPlan(s, rider(s, p.tile), p) === null) && fieldUnits(s).length === garrisons.size) {
+      // nobody in the field and nobody found worth striking: one rider is raised to go and look
+      const base = own.filter(x => x.colonists.length > 3).sort((a, b) => b.colonists.length - a.colonists.length)[0]
+      if (base && garrisons.size === 0) raiseRider(s, base)
+    }
+    return
+  }
+  const from = own.filter(x => x.colonists.length > 3).sort((a, b) => dist(w, a.tile, target.tile) - dist(w, b.tile, target.tile))[0]
+  if (!free.length) { if (from) raiseRider(s, from); return }
+  const u = free.slice().sort((a, b) => dist(w, a.tile, target.tile) - dist(w, b.tile, target.tile))[0]
+  if (dist(w, u.tile, target.tile) <= 1) {
+    const plan = takerPlan(s, u, target)
+    if (!plan) return
+    if (target.intent !== plan) tryAction(s, { t: 'planCrew', crew: target.id, intent: plan })
+    if (u.moves > 0) tryAction(s, { t: 'attack', unit: u.id, tile: target.tile })
+    return
+  }
+  const to = besideTile(s, target.tile, u.tile)[0]
+  if (to !== undefined && !(u.order?.kind === 'goto' && u.order.tile === to)) tryAction(s, { t: 'moveUnit', unit: u.id, path: [to] })
+}
+
+/** The trader: a gift to each settlement of the Crew it has met and does not yet stand close with,
+ *  an agent walked to live there, its surplus of what they take offered to any within reach, a
+ *  guide where one is to be had for the gift, and a warden posted where a settlement of its own
+ *  grows their crop. A settlement that asks to join is welcomed (answerWord). */
+function tradeWithCrew(s: GameState) {
+  if (!crewOn()) return
+  const K = C.autopilot.crew
+  const D = C.autopilot.diplomacy
+  const w = s.world.width
+  const own = mine(s).filter(x => !x.occupied)
+  if (!own.length) return
+  const gold = () => s.charters[0].gold
+  // an agent on the way who has arrived is stationed
+  for (const u of s.units.filter(x => x.owner === 0 && x.kind === 'colonist' && x.colonist)) {
+    const p = s.predecessors.find(q => !q.gone && !q.agent && dist(w, q.tile, u.tile) <= 1 && hasMet(s, crewParty(q.id)))
+    if (p && (crewBound(s, u) || !u.order)) tryAction(s, { t: 'stationAgent', unit: u.id, predecessor: p.id })
+  }
+  for (const p of s.predecessors) {
+    if (p.gone || !p.scouted) continue
+    const id = crewParty(p.id)
+    if (!hasMet(s, id) || crewShut(s, p)) continue
+    const st = standing(s, id)
+    // an agent: one colonist from the nearest settlement that can spare one, once one is not already walking there
+    const near = own.filter(x => x.colonists.length >= D.scoutAtPop + 1).sort((a, b) => dist(w, a.tile, p.tile) - dist(w, b.tile, p.tile))[0]
+    const walking = s.units.some(u => u.owner === 0 && u.kind === 'colonist' && u.order?.kind === 'goto' && dist(w, u.order.tile, p.tile) <= 1)
+    if (!p.agent && !walking && near && own.length >= D.scoutSettlements) {
+      const to = besideTile(s, p.tile, near.tile)[0]
+      let pick = -1, pv = Infinity
+      for (let i = 0; i < near.colonists.length; i++) {
+        const c = near.colonists[i]
+        if (c.standing === 'master') continue
+        const v = c.job.kind === 'idle' ? 0 : c.job.kind === 'tile' ? tileYield(s, c.job.tile, c.job.good, c) * (c.job.good === 'food' ? 3 : 1) : 6
+        if (v < pv) { pv = v; pick = i }
+      }
+      const walker: Unit = { ...rider(s, near.tile), kind: 'colonist' }
+      if (to !== undefined && pick >= 0 && findPath(s, walker, near.tile, to, 400, true) && tryAction(s, { t: 'equip', settlement: near.id, colonist: pick, as: 'colonist' })) {
+        const u = s.units.find(x => x.owner === 0 && x.kind === 'colonist' && x.tile === near.tile && !x.order)
+        if (u) tryAction(s, { t: 'moveUnit', unit: u.id, path: [to] })
+      }
+    }
+    // a gift when they are first met, which buys the guide; and after that only the one that
+    // would bring them to ask to join, once everything else for it holds
+    const gifts = recordOf(s, id).gifts.length
+    if (!gifts && p.gifts === 0) {
+      const need = giftNeeded(s, id, K.gift)
+      if (gold() >= K.gold + need) tryAction(s, { t: 'gift', party: id, gift: { gold: need } })
+    } else if (!gifts) {
+      const j = joining(s, p, st)
+      const short = C.crew.joining.standing - st
+      if (j.met === j.of - 1 && !j.lines[0].ok && short <= C.diplomacy.gift.most && gold() >= K.gold + giftNeeded(s, id, short)) tryAction(s, { t: 'gift', party: id, gift: { gold: giftNeeded(s, id, short) } })
+    }
+    // a guide, where the gift has bought one
+    if (guideProblem(s, p) === null && guideCost(s, p) === 0) tryAction(s, { t: 'guide', crew: p.id })
+    // a warden, at a settlement in reach that grows their crop
+    const crop = p.teaches as GoodId
+    const post = protectable(s, p).find(x => (x.lastProduced[crop] ?? 0) >= C.predecessors.storePerTurn && x.stock[crop] >= C.predecessors.storePerTurn * 2)
+    if (post && protectionProblem(s, p, post, st) === null) tryAction(s, { t: 'protection', crew: p.id, settlement: post.id })
+  }
+  // a standing purchase with each that will deal: the good they would pay most for, of those the
+  // colony makes enough of each turn to keep its word, over what it has already promised
+  for (const p of s.predecessors) {
+    if (p.gone || !p.scouted || !hasMet(s, crewParty(p.id)) || crewShut(s, p)) continue
+    if (agreementsWith(s, crewParty(p.id)).some(a => a.term === 'purchase')) continue
+    let best: GoodId | null = null, bv = 0
+    for (const g of MANUFACTURED) {
+      if (g === 'tooling' || g === 'arms' || g === 'horses') continue
+      if (purchaseProblem(s, p, g) !== null) continue
+      const price = purchasePrice(s, p, g)
+      const amount = purchaseAmount(price)
+      const made = own.reduce((a, x) => a + (x.lastProduced[g] ?? 0), 0)
+      if (own.some(x => isInputHere(x, g)) || made < (promised(s, g) + amount) * D.makesOver) continue
+      if (price * amount > bv) { bv = price * amount; best = g }
+    }
+    if (best) tryAction(s, { t: 'crewPurchase', crew: p.id, good: best })
+  }
+  // the Company's due for a settlement that joined: gold where the purse holds twice it, else the charge
+  for (const m of [...diplomacyOf(s).messages]) {
+    if (m.what !== 'joinDue') continue
+    const pay = gold() >= (m.gold ?? 0) * 2
+    tryAction(s, { t: 'answerWord', message: m.id, choice: pay ? 0 : gold() >= (m.gold ?? 0) ? 1 : 0 })
+  }
+}
+
+/** What a colony is worth, for the test of the two roads: gold, stores at the Company's price, and
+ *  so much for each colonist. */
+export function colonyWorth(s: GameState): number {
+  let v = s.charters[0].gold
+  for (const st of mine(s)) {
+    for (const g of Object.keys(st.stock) as GoodId[]) if (C.market.goods[g].traded && g !== 'gold') v += st.stock[g] * sellPrice(s, g)
+    v += st.colonists.length * C.diplomacy.table.worth.cedePerson
+  }
+  for (const u of s.units) if (u.owner === 0 && u.colonist) v += C.diplomacy.table.worth.cedePerson
+  return Math.round(v)
+}
+
+// ---------------------------------------------------------------------------------------------
 // The turn
 // ---------------------------------------------------------------------------------------------
 
 /** Everything the policy does in one turn, before the turn ends. The caller ends the turn. With
  *  `mute`, word from the other charters is left unanswered, so every deadline runs out in silence:
  *  for the test that the queue keeps under its ceiling whatever the rivals send. */
-export function policyTurn(s: GameState, policy: Policy, opts: { mute?: boolean } = {}) {
+export function policyTurn(s: GameState, policy: Policy, opts: { mute?: boolean; stance?: Stance } = {}) {
   const k: Knobs = C.autopilot.policies[policy] as Knobs
+  stance = opts.stance ?? null
+  try { turnOf(s, policy, k, opts) } finally { stance = null }
+}
+
+function turnOf(s: GameState, policy: Policy, k: Knobs, opts: { mute?: boolean; stance?: Stance }) {
   if (!playOpening(s)) return
   // a first meeting is answered before anything else, and word that is waiting after it
   answerMeetings(s, policy)
   if (!opts.mute) answerWord(s, policy)
   keepWord(s, policy)
+  if (opts.stance === 'taker') takeFromCrew(s)
+  if (opts.stance === 'trader') tradeWithCrew(s)
   wageWar(s, k, policy)
   declareWar(s, policy)
   seekPeace(s, policy)
