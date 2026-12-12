@@ -301,7 +301,7 @@ body {
   padding-bottom: calc(var(--bar-h) + var(--safe-bottom) + var(--space-6));
 }
 /* a first meeting stands taller, so its answers are all in view over the bar (DECISIONS.md 216) */
-#sheet.tall { max-height: var(--sheet-tall-h); }
+#sheet.tall, #sheet.fallen { max-height: var(--sheet-tall-h); }
 /* the settlement screen and anything else that wants the whole display */
 #sheet.full { top: 0; max-height: none; border-radius: 0; }
 #sheet.full .grip { display: none; }

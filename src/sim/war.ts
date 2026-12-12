@@ -110,22 +110,23 @@ export function concedes(s: GameState, id: number): boolean {
 }
 
 /** Whether a charter has what it went to war for and asks for peace on its own terms: its aim met
- *  on the ground, a settlement of the player's in its hands to bargain with, or the meter at the
- *  mark the other way. */
+ *  on the ground, or, where it means to be paid or to end the player's raiding, a settlement of the
+ *  player's in its hands to bargain with. */
 export function theyHaveWon(s: GameState, id: number): boolean {
   const w = warWith(s, id)
   if (!w || !w.theirAim) return false
-  if (aimMet(s, id, 'them') || w.meter <= M().truceAt) return true
+  if (aimMet(s, id, 'them')) return true
   return (w.theirAim.kind === 'pay' || w.theirAim.kind === 'raiding') && s.settlements.some(x => x.owner === 0 && x.occupied?.by === id)
 }
 
-/** Whether a charter offers a truce, each keeping what it holds: it has lost two settlements, the
- *  war has run long with nothing settled, or it began the war and the meter has turned on it. */
+/** Whether a charter offers a truce, each keeping what it holds (section 8): the meter is at the
+ *  mark their way; it has lost two settlements; the war has run long with nothing settled; or it
+ *  began the war and the meter has turned on it. */
 export function theyWantOut(s: GameState, id: number): boolean {
   const w = warWith(s, id)
   if (!w) return false
   const R = C.war.rival
-  return w.lost >= M().lostSettlements || s.turn - w.since >= R.weary || (w.by === 'them' && w.meter >= R.turnedAt)
+  return w.meter <= M().truceAt || w.lost >= M().lostSettlements || s.turn - w.since >= R.weary || (w.by === 'them' && w.meter >= R.turnedAt)
 }
 
 /** How many points of the war meter joining a war would add, which is what a joint war is worth at

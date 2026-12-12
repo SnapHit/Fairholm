@@ -104,7 +104,7 @@ export function warSection(app: App, s: GameState, id: PartyId): HTMLElement | n
     w.aim
       ? aimRow(AIM_ICON[w.aim.kind], 'Your aim', aimTitle(s, w.aim, 'you'), met ? 'Met. They will make peace on your terms.' : w.aim.kind === 'take' || w.aim.kind === 'coast' ? `Met on the ground, or won at ${mark(M.peaceAt)} on the meter.` : `Won at ${mark(M.peaceAt)} on the meter.`, met ? ' met' : '')
       : aimRow('swords', 'Your aim', 'None named yet', `Name one, and they make peace on your terms when it is met or the meter reaches ${mark(M.peaceAt)}.`),
-    w.theirAim ? aimRow(AIM_ICON[w.theirAim.kind], 'Their aim', aimTitle(s, w.theirAim, 'them'), w.theirAim.kind === 'stand' ? 'They make peace when their partner does.' : `They ask for peace when they have it, or at ${mark(M.truceAt)} on the meter.`) : null,
+    w.theirAim ? aimRow(AIM_ICON[w.theirAim.kind], 'Their aim', aimTitle(s, w.theirAim, 'them'), w.theirAim.kind === 'stand' ? 'They make peace when their partner does.' : `They ask for peace when they have it, and offer a truce at ${mark(M.truceAt)} on the meter.`) : null,
     warMeter(w),
     h('p', { class: 'weighing' }, won ? 'They will make peace on your terms now.' : `At ${mark(M.peaceAt)} they make peace on your terms. At ${mark(M.truceAt)}, or with ${M.lostSettlements} settlements lost, they offer a truce.`))
   const events = [...w.events].reverse()

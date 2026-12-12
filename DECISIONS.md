@@ -4528,12 +4528,14 @@ agreement left as it is (219, 228).
   for, it takes it and lets the people go: they walk to the player's nearest settlement and join
   it. Otherwise it holds the place for the peace: still the player's, working for no one, and back
   with the peace or when its soldiers are driven out. A check, `held`, says so
-- **It asks for peace the moment it has what it came for**: its aim met on the ground, a
-  settlement of the player's in its hands to bargain with, or the meter at minus five. The card is
-  peace on its terms, and names them. While that card waits for an answer its soldiers wait too
-- **It offers a truce, each keeping what it holds,** when it has lost two settlements, when a war
-  it began has gone three points the player's way, or after 36 turns with nothing settled. So a war
-  nobody can win still ends. It asks again every six turns while things stand as they do
+- **It asks for peace the moment it has what it came for**: its aim met on the ground, or, where
+  it means to be paid or to end the player's raiding, a settlement of the player's in its hands to
+  bargain with. The card is peace on its terms, and names them. While that card waits for an
+  answer its soldiers wait too
+- **It offers a truce, each keeping what it holds,** at minus five on the meter and when it has
+  lost two settlements, as the brief has it; and also when a war it began has gone three points
+  the player's way, or after 36 turns with nothing settled. So a war nobody can win still ends. It
+  asks again every six turns while things stand as they do
 - **It makes peace on the player's terms** when the player's aim is met or the meter reaches five,
   and sends word of that too
 - **A charter brought in by a defence pact** fights to stand with its partner, and goes home with
@@ -4676,6 +4678,142 @@ machine at war, competent on large (pace3): wars declared 2; sieges begun 2; set
 **In passing.** A rival's later settlements were named from the first word of its charter's name,
 so The Sable Company founded "The Cross". They are named as its first is now, "Sable Cross", and a
 name still in use is passed over.
+
+### 236. War on a phone
+
+**What.**
+
+- **Declare war opens a sheet that asks what it is for**, one row an aim: each settlement of theirs
+  the player's people have seen, each stretch of coast they crowd, a sum, and their raiding. A tap
+  on a row declares with that aim, and the toast carries Undo, as any action's does; the sum has a
+  dial and its own button, so dialling declares nothing. Above the rows the sheet says what
+  declaring breaks and who has a pact with them and will come in. In a war that began without an
+  aim the same sheet names one
+- **The war stands at the head of the party's sheet** while it lasts: what each side is fighting
+  for, with whether the player's aim is met; the meter, their way to yours, with a tick at each mark
+  where a rule acts (minus five, nought, five); the last things that moved it, each with what it was
+  worth and when; what is besieged, fallen or held, with the one tap where there is one; and Offer
+  peace, which opens the table with a truce on it, or with the player's own terms once they are
+  conceded. Declare war on that sheet becomes Offer peace
+- **Who you know** carries the war under a charter's standing: the aim in a line, and the meter. A
+  charter that has gone home is a faint card that says so
+- **A settlement that has fallen brings its sheet up by itself, once**, over the place, the camera
+  gliding to frame it above the sheet: mockup 5. A large round badge, the settlement's name, whose
+  it was, how many are inside, their question, and the three answers, each with one line of what it
+  does. Put away, nothing is lost: it is held, and its card in the queue carries the same three
+- **Who answers for a fallen settlement.** The mockup says "its factor speaks for them" under a
+  painted face. The only faces painted for a charter are its director's, and the brief says to
+  repaint nothing, so the badge is the director's and the line reads "Ines Varga answers for them".
+  The mockup's note says the Company takes a fifth; the brief says a quarter, and the brief's words
+  are the later
+- **The cards.** A settlement asking for terms and a settlement fallen are led by their charter's
+  badge and carry their answers one under the other with what each does, as word from a charter
+  does. Both, and a kept settlement with no garrison, stop turns that are running on
+- **Marks on the map.** A settlement besieged, asking for terms, fallen, held for the peace, held
+  by another charter, or bitter has a small mark over it that says so in words, with the turns
+  where there are turns and a bar for its hold. They are a strip of DOM over the map, as the counts
+  on stacked units are, because the map draws no text. Phase 6 draws the rivals' settlements;
+  until then a rival's is the grey blocks it was, and the mark is what says a siege is on
+- **The table at war** has the meter at its head and one line saying what peace will take; and
+  under the three lists, "With the peace", what a truce hands back that the terms do not name
+- **A kept settlement's own screen** has a mark in its line of numbers, "Bitter · 31 turns", and a
+  tap says what that means. The glossary has siege, besieged, bitter and truce
+- **A unit is walked into a settlement the player holds** by the ordinary hold and release: the
+  route treats a place the player's own side holds as somewhere to go, not something to attack. No
+  gesture changed
+- **Icons.** Five drawn into the set: a flag planted on a house (to take a settlement), a shore
+  with an arrow out to sea (to push them off a coast), a strongbox with coin going in (to make them
+  pay), a dark sail struck through (to end their raiding), and a stockade with tents before it (a
+  siege). The brief's "standing mark" was not drawn: standing is the meter and its word
+
+### 237. The smoke run, made reliable
+
+The acceptance checks failed now and then, a different one each time. Each had a cause in the test,
+and none was fixed by asking less of the game.
+
+- **1, the boot time.** It was timed by the script's own clock round `page.goto` and a poll. Measured
+  on five loads, the game was there and had drawn by 1.0 to 1.5 seconds on the page's clock while
+  the script's clock read 1.8 to 3.9: the difference is the page's load event and the driver's
+  round trips to a browser rendering in software. The check now reads the page's own clock at the
+  moment the game is there and has drawn a frame. The bound is what it was, 2.5 seconds
+- **2, the lander a tile past the plotted end.** The hold was made up to 24 pixels from the edge of
+  the screen, inside the 48 pixel band where a held finger scrolls the map. The map moved under the
+  still finger, the course followed it, and the end read when the hold engaged was not the end when
+  the finger lifted. The hold is now made clear of that band, with the map put so that the lander
+  and the end of its leg are both well inside
+- **2, no land sighted.** Found while fixing the first: the leg sailed was the first leg of the
+  machine's way to the best site, which on some worlds runs along the coast out of sight of it. The
+  comment said "toward the nearest coast"; the code now does that, straight at the nearest land for
+  one turn's sailing, as far as one move goes
+- **5, a quiet turn.** With a first meeting open the orange button reads Answer and ends nothing, by
+  design (210). The check now answers any meeting first, reads the button to be End turn, and then
+  asks that one tap moves the turn on by one. Every other turn the test ends by a tap does the same
+- **11, turns running on.** The lighter was sent to the farthest known water by a way planned
+  through fog, and on some worlds found a coast there after one turn and stopped to ask, which
+  stopped the run as it should, after one turn and not two. Its way is now known water for its
+  whole length and, where the sea allows, clear of anyone it might meet. And a run that something
+  new cuts short after one turn is followed by another, up to four: the check still asks for a run
+  of two turns or more that then stops with something new in the queue
+
+Five runs in a row passed all fourteen lines while this was being built. The three runs of the
+gate are in decision 238.
+
+### 238. The gate, and what did not work the way the brief assumed
+
+**The gate.**
+
+- `npm run typecheck` is clean and `npm test` is green: 186 tests in 16 files, 33 of them new in
+  `tests/conquest.test.ts` and one in `tests/problems.test.ts`
+- `tests/follower.test.ts` is green with the numbers it had: no tap left its card as it was, and
+  the top card led nowhere on two turns in 150 on each world. The schema 2 save from `main` loads
+  and plays
+- The pace table and the machine's wars are in decision 235
+- The smoke run, three times in a row after the last change to the code: 14 lines of 14 passed
+  each time, with no page errors. Boot 1,260, 1,694 and 1,695 milliseconds; the turns ran on for 4,
+  2 and 4 and stopped when the lighter arrived
+- `scripts/shots-diplomacy.mjs` shoots phase 3 by default, into `shots/diplomacy/phase-3/`: 36
+  pictures at 393 by 742, and the main ones again at 320 wide and with the phone held sideways.
+  Nothing reaches past an edge. One thing is cut short, at 320 wide only, and it is the older one
+  decision 228 names: the queue bar's "Losing goods at 2 places". At 320 by 640 the fall sheet's third choice is a short scroll away
+
+**What did not work the way the brief assumed.**
+
+- **A truce at nought on the meter cost nothing.** By the brief's worth a truce is the meter's, so
+  a rival that had just declared took a bare truce the same turn. A rival that began a war now
+  wants what its aim is worth until the meter and the turns have made it up. Decision 233
+- **Holding a place and signing for it was keeping it without the cost.** Decision 233: its people
+  come bitter
+- **Nothing in section 8 adds to the meter for a joint war**, though section 7 prices one by "the
+  war meter it adds". Decision 230 gives an ally a quarter of a point a turn
+- **"A raid of theirs on your ground"** has nothing on the ground to mean: raids here are at sea.
+  Decision 230
+- **Made to pay and ending their raiding cannot be "met".** Only the meter wins them. Decision 230
+- **Everyone hearing of a conquest at -2 would be -4 with Harrow** if it were weighed as ground, and
+  two conquests would be war with it by themselves. It is weighed as word. Decision 231
+- **The mockup's factor has no face,** and its fifth is the brief's quarter. Decision 236
+- **A break is still war at once** with the charter that weighs it double, as the owner asked it be
+  left. What has changed is what that war is: Vane and Marlow over a broken contract go to war to
+  be paid 30 gold a head, say so, take that sum at the table at any time, hold a settlement for
+  the peace and never the first, and offer a truce after 36 turns whatever has happened. Harrow
+  over a crossed line means to take the settlement nearest its own, lets its people go, and stops
+  there. The owner's decision on the break's arithmetic can be made knowing that
+- **The machines do not go to war on the pace table's own seed.** They need a settlement of five
+  people within eight tiles of a rival's second settlement, and that seed has none. Three other
+  seeds have seven wars between them. The table says the ability did not break the pace; the wars
+  are in `tests/conquest.test.ts`. Decision 235
+- **The machines meet the rivals late** (228), so their wars come between a third and a half of the
+  way through the window they are allowed
+- **One of phase 2's tests was changed**: the one that took a settlement with one attack and
+  expected it to be the player's at once. It now chooses to keep it, which is the new rule. Every
+  other test of phases 1 and 2 passes untouched
+- **Rivals take nothing from each other.** Decision 232
+- **The boot check does not fail in this sandbox.** The brief expects it to, before and after. It
+  failed because of how it was timed. Decision 237
+- **The rivals' settlements are still grey blocks on the map** until phase 6 draws them, so a
+  siege's picture is two militia, some blocks and the mark over them
+- **Decisions 236 to 238 were written after the interface they describe was committed** (commit
+  `8022715`), as 228 says of phase 2. Decisions 229 to 235 went in with the simulation's tests and
+  the machine players, one commit after the simulation itself
 
 ## Left out of version one
 

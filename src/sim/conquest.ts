@@ -335,7 +335,7 @@ export const conquestSystem: System = {
         if (!w) {
           const aim = rivalAim(s, ch)
           beginWar(s, ch.id, 'them', null, aim)
-          ctx.log({ kind: 'war', text: `${ch.name} mean to ${aimWords(s, aim, 'them')}.`, why: aim.kind === 'stand' ? 'A defence pact brought them in. They make peace when their partner does.' : `They will ask for peace when they have it, and offer a truce if the war turns on them or runs ${C.war.rival.weary} turns with nothing settled.` })
+          ctx.log({ kind: 'war', text: `${ch.name} mean to ${aimWords(s, aim, 'them')}.`, why: aim.kind === 'stand' ? 'A defence pact brought them in. They make peace when their partner does.' : `They will ask for peace when they have it, and offer a truce at ${C.war.meter.truceAt} on the war meter, if the war turns on them, or after ${C.war.rival.weary} turns with nothing settled.` })
         } else if (!w.theirAim) w.theirAim = rivalAim(s, ch)
       } else if (w) {
         settleOccupations(s, ch.id, ctx)

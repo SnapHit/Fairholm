@@ -218,9 +218,11 @@ describe('the war meter', () => {
     expect(concedes(s, 2)).toBe(false)
     w.meter = 5
     expect(concedes(s, 2)).toBe(true)
+    // at minus five they offer a truce, each keeping what it holds; their own terms wait on their aim
     w.meter = -5
     expect(concedes(s, 2)).toBe(false)
-    expect(theyHaveWon(s, 2)).toBe(true)
+    expect(theyHaveWon(s, 2)).toBe(false)
+    expect(theyWantOut(s, 2)).toBe(true)
     w.meter = 0
     expect(theyWantOut(s, 2)).toBe(false)
     w.lost = 2
