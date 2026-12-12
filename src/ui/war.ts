@@ -294,9 +294,10 @@ export function mountSiegeMarks(root: HTMLElement, scene: Scene): SiegeMarks {
     for (const p of s.predecessors) {
       const m = crewMark(s, p)
       if (!m) continue
-      const el = h('div', { class: `siege-mark ${m.cls}` }, h('span', {}, icon(m.text === 'Pays tribute' ? 'purse' : 'swords', 'inline'), m.text))
+      // under the settlement, where a raid's odds, shown above it, do not cover it
+      const el = h('div', { class: `siege-mark below ${m.cls}` }, h('span', {}, icon(m.text === 'Pays tribute' ? 'purse' : 'swords', 'inline'), m.text))
       layer.append(el)
-      marks.push({ x: (p.tile % w) + 0.5, z: Math.floor(p.tile / w) + 0.08, el })
+      marks.push({ x: (p.tile % w) + 0.5, z: Math.floor(p.tile / w) + 0.98, el })
     }
     place()
   }

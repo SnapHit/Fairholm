@@ -19,7 +19,7 @@ import {
   crewOn, wardensOf, hoardOf, hoardKnown, crewOdds, crewShut, struck, tributeProblem, wouldPay, tributeATurn, joining, guideProblem, guideCost, guideSites,
   protectable, protectionProblem, purchaseProblem, purchaseAmount, takenPeople, joiningPeople, crewPop,
 } from '../sim/crew'
-import { tradeATurn, purchasePrice, MANUFACTURED } from '../sim/predecessors'
+import { purchasePrice, MANUFACTURED } from '../sim/predecessors'
 import { isArmed, isAfloat } from '../sim/units'
 import { dist } from '../sim/worldgen'
 import { unitLabel } from '../sim/queue'
@@ -75,12 +75,16 @@ export function crewRoads(app: App, s: GameState, p: PredecessorSettlement): HTM
   const w = s.world.width
 
   // ---- trade ----
-  const worth = tradeATurn(s, p)
+  // what selling to them pays a turn: the standing purchase in force, or the best one they would sign
+  const has = agreementsWith(s, id).find(a => a.term === 'purchase')
+  const made = (g: GoodId) => s.settlements.reduce((a, st) => a + (st.owner === 0 ? st.lastProduced[g] ?? 0 : 0), 0)
+  const best = MANUFACTURED.filter(g => made(g) > 0).map(g => { const price = purchasePrice(s, p, g); return { g, gold: price * purchaseAmount(price) } }).sort((a, b) => b.gold - a.gold)[0]
+  const figure = shut ? 'closed to you' : has ? `now · ${fmt((has.amount ?? 0) * (has.price ?? 0))} gold a turn` : best ? `about ${fmt(best.gold)} gold a turn for your ${goodWord(best.g)}` : 'nothing of yours to sell them yet'
   const j = joining(s, p, value)
   const next = j.lines.find(l => !l.ok)
   const paying = agreementsWith(s, id).some(a => a.term === 'crewTribute')
   const trade = h('div', { class: 'road trade' + (shut ? ' shut' : '') },
-    h('div', { class: 'road-head' }, h('span', { class: 'road-name' }, 'Trade'), h('span', { class: 'road-fig' }, shut ? 'closed to you' : worth > 0 ? `now · about ${fmt(worth)} gold a turn` : 'nothing of yours to sell them yet')),
+    h('div', { class: 'road-head' }, h('span', { class: 'road-name' }, 'Trade'), h('span', { class: 'road-fig' }, figure)),
     h('p', { class: 'road-text' }, shut ? shut : 'Premiums that grow with standing, barter, their teaching and your agent. Add a standing purchase, a guide to their country, or protection paid in crop.'))
   if (met && !shut) {
     trade.append(h('p', { class: 'road-join' + (j.all ? ' all' : '') }, h('i', { class: 'dot' }),
@@ -149,7 +153,7 @@ export function crewOfferSheet(app: App, s: GameState, crew: number): HTMLElemen
     h('div', { class: 'sheet-head hero' },
       button('‹', () => app.back(), 'back'),
       partyBadge(s, id, 'large'),
-      h('div', { class: 'sheet-title' }, h('div', { class: 'h' }, `An offer to ${info.speaker} of ${p.name}`), h('div', { class: 'says' }, shut ? `“${shut}”` : '“Tell me what you have in mind.”'))))
+      h('div', { class: 'sheet-title' }, h('div', { class: 'h' }, `An offer to ${p.name}`), h('div', { class: 'says' }, shut ? `“${shut}”` : `“${info.speaker}. Tell me what you have in mind.”`))))
   if (!crewOn()) { panel.append(h('p', { class: 'muted' }, 'Dealing with the Crew beyond trade at their gate is not in this build yet.')); return panel }
   if (shut) return panel
   const row = (pic: Element, title: string, sub: string, problem: string | null, act: () => void) =>
@@ -160,8 +164,10 @@ export function crewOfferSheet(app: App, s: GameState, crew: number): HTMLElemen
   // a standing purchase: the goods the colony makes or holds that they take, the dearest first
   const mine = s.settlements.filter(x => x.owner === 0)
   const has = agreementsWith(s, id).find(a => a.term === 'purchase')
+  // what the colony makes first, then what it only holds; the dearest of each first
+  const makes = (g: GoodId) => mine.reduce((a, st) => a + (st.lastProduced[g] ?? 0), 0)
   const goods = MANUFACTURED.filter(g => mine.reduce((a, st) => a + (st.lastProduced[g] ?? 0) + st.stock[g], 0) > 0)
-    .map(g => ({ g, price: purchasePrice(s, p, g) })).sort((a, b) => b.price * purchaseAmount(b.price) - a.price * purchaseAmount(a.price)).slice(0, 4)
+    .map(g => ({ g, price: purchasePrice(s, p, g) })).sort((a, b) => Number(makes(b.g) > 0) - Number(makes(a.g) > 0) || b.price * purchaseAmount(b.price) - a.price * purchaseAmount(a.price)).slice(0, 4)
   const buys = has
     ? [h('p', { class: 'muted' }, `They buy ${has.amount} ${goodWord(has.good!)} a turn at ${has.price} gold each, for ${plural(Math.max(0, has.until - s.turn), 'more turn')}.`)]
     : goods.length ? goods.map(({ g, price }) => {

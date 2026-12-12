@@ -38,11 +38,11 @@ import { ringPixels } from './ring'
 import { RING_PICTURE } from '../render/look'
 import type { Action } from '../sim/actions'
 import { meetingSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection } from './diplomacy'
-import { tableSheet, termSheet } from './table'
+import { tableSheet, termSheet, waitingWord, inForceSection } from './table'
 import { aimSheet, fallSheet } from './war'
 import { hasMet, crewParty, charterParty, diplomacyOf } from '../sim/ledger'
 import { giftProblem } from '../sim/diplomacy'
-import { wardensOf, crewShut } from '../sim/crew'
+import { wardensOf, crewShut, struck } from '../sim/crew'
 import { crewRoads, crewOfferSheet, crewGoneSheet } from './crew'
 
 export type SheetSpec =
@@ -1311,14 +1311,20 @@ function predecessorSheet(app: App, s: GameState, id: number): HTMLElement {
   const panel = h('div', { class: 'panel crew-sheet' }, met
     ? crewHead(app, s, p, T(app, 'predecessor', p.name), null)
     : heroHeader(app, goodMark(p.teaches, 'hero'), [T(app, 'predecessor', p.name)], teaches))
-  if (met) panel.append(standingMeter(s, party), storySection(app, s, p))
+  if (met) panel.append(standingMeter(s, party))
+  // word from them that waits for an answer comes first: it has a deadline
+  const word = met ? waitingWord(app, s, party) : null
+  if (word) panel.append(word)
+  if (met) panel.append(storySection(app, s, p))
   else if (C.flags.diplomacy && diplomacyOf(s).meeting === party) panel.append(row(button('Hear their speaker', () => app.open({ kind: 'meeting', party }), 'primary')))
   const chip = (g: GoodId, word: string) => h('span', { class: 'chip good-chip' }, goodMark(g, 'pill'), h('span', { class: 'word' }, word))
   panel.append(h('div', { class: 'two crew-two' },
-    section('They teach', h('div', { class: 'chips' }, chip(p.teaches as GoodId, p.taught ? `${GOOD_NAMES[p.teaches]}, taught` : `${GOOD_NAMES[p.teaches]}, to one person`))),
+    section('They teach', h('div', { class: 'chips' }, chip(p.teaches as GoodId, crewShut(s, p) && struck(s, p) ? `${GOOD_NAMES[p.teaches]}, not to you now` : p.taught ? `${GOOD_NAMES[p.teaches]}, taught` : `${GOOD_NAMES[p.teaches]}, to one person`))),
     section('They want', h('div', { class: 'chips' }, chip(p.strong, `${GOOD_NAMES[p.strong].toLowerCase()} most`), ...p.minor.filter(g => g !== p.strong).map(g => chip(g, GOOD_NAMES[g].toLowerCase()))))))
   const roads = crewRoads(app, s, p)
   if (roads) panel.append(roads)
+  const terms = met ? inForceSection(app, s, party) : null
+  if (terms) panel.append(terms)
   const alarmWord = p.alarm > 0.66 ? 'high' : p.alarm > 0.33 ? 'rising' : 'low'
   panel.append(h('div', { class: 'meter' }, fillBar(Math.min(1, p.alarm), p.alarm > C.predecessors.alarmRefuse ? 'spoils' : p.alarm > 0.33 ? 'warm' : 'plain', C.predecessors.alarmRefuse, 'wide'),
     h('div', { class: 'meter-words' }, h('span', {}, T(app, 'alarm'), ' ', h('b', {}, alarmWord)), h('span', { class: 'rule-at' }, h('i', { class: 'tick-key' }), 'they stop trading'))))

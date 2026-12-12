@@ -14,11 +14,16 @@
 // PHASE=1 shoots phase 1's set (meetings, who you know, a party's sheet, gifts) into
 // shots/diplomacy/phase-1. PHASE=2 shoots phase 2's: the table, each kind of message card, an agent's
 // report on a rival's sheet and the rivals' agreements in who you know, into shots/diplomacy/phase-2,
-// the main ones again at 320 wide and with the phone held sideways. The default is phase 3's, war and
+// the main ones again at 320 wide and with the phone held sideways. PHASE=3 shoots phase 3's, war and
 // conquest, into shots/diplomacy/phase-3: declaring war with an aim, the war meter on a party's sheet
 // and in who you know, a siege on the map, the card of a settlement asking for terms, the sheet of
-// one that has fallen, peace terms at the table, a coalition in who you know, and a rising. Phase 6 adds the 20 pixel root
-// font and a device pixel ratio of three.
+// one that has fallen, peace terms at the table, a coalition in who you know, and a rising. The default
+// is phase 4's, the Crew's two roads and the ultimatum before war, into shots/diplomacy/phase-4: the
+// Crew settlement's sheet with take or trade, an offer to it, a guide, a warden posted, a settlement
+// asking to join and joined, a raid planned, its odds on the map and its result, the others
+// answering, a demand for tribute, a raid on outlying ground, a settlement taken and the story it
+// tells, and an ultimatum as a card, on its party's sheet and at the table. Phase 6 adds the 20 pixel
+// root font and a device pixel ratio of three.
 //
 // Run with:  CHROMIUM=/opt/pw-browsers/chromium node scripts/shots-diplomacy.mjs
 //            ONLY=meeting shoots only the pictures whose name contains that (or any of a list
@@ -32,7 +37,7 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
 
-const PHASE = process.env.PHASE || '3'
+const PHASE = process.env.PHASE || '4'
 const OUT = process.env.OUT || `shots/diplomacy/phase-${PHASE}`
 const SEED = process.env.SEED || 'fairholm-diplomacy'
 const ONLY = process.env.ONLY || ''
@@ -87,8 +92,9 @@ async function layout(page) {
     for (const el of document.querySelectorAll('#sheet.open .body *, #queuebar *')) {
       const r = el.getBoundingClientRect()
       if (r.width === 0 && r.height === 0) continue
-      // the portrait is cut at the waist by its band on purpose
-      if (el.closest('.mt-portrait')) continue
+      // the portrait is cut at the waist by its band on purpose; the settlement screen's street and shelf scroll
+      // sideways; and words said only to a screen reader are hidden on purpose
+      if (el.closest('.mt-portrait') || el.closest('.settlement') || el.classList?.contains('sr')) continue
       if (r.right > W + 1 || r.left < -1) past.push(`${el.className?.baseVal ?? el.className ?? el.tagName} ${Math.round(r.left)}..${Math.round(r.right)}`)
       const words = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
       if (!words) continue
@@ -835,6 +841,345 @@ for (const view of PHASE === '3' ? VIEWS : []) {
       await openSheet(page, { kind: 'table', party: 'charter:1' })
       await shoot(page, tag, '66b-table-their-war', true)
     }
+  }
+  await ctx.close()
+}
+
+// ---- phase 4: the Crew, take or trade, and the ultimatum before war -------------------------------
+
+for (const view of PHASE === '4' ? VIEWS : []) {
+  const tag = view.every ? '' : `${view.name}-`
+  const { ctx, page } = await open(view)
+  const g = await begin(page)
+  note(`${view.name}: turn ${g.turn}, ${g.home}, ${g.settlements} settlements, ${g.crew} settlements of the Crew`)
+  // Harrow by the answer that agrees a line, the other two bluntly, and each settlement of the Crew
+  // asked to trade
+  for (const id of g.targets) {
+    const open = await meet(page, id)
+    if (open !== id) { problems.push(`${view.name}: the meeting with ${id} did not open (${open})`); continue }
+    await answer(page, id === 'charter:1' ? 0 : 1)
+  }
+  const main = (name) => view.every || ['70', '71', '73', '74', '75', '76a', '78', '79a', '80a', '81a', '82a'].some(n => name.startsWith(n))
+  const queue = async (name, group) => {
+    if (!main(name)) return
+    await openSheet(page, { kind: 'queue' })
+    await page.evaluate((group) => {
+      const b = document.querySelector('#sheet.open .body')
+      const cards = [...b.querySelectorAll('.card')]
+      const c = cards.find(x => group && x.textContent.includes(group)) ?? cards.find(x => x.querySelector('.badge')) ?? cards[0]
+      if (c) b.scrollTop = Math.max(0, c.offsetTop - 8)
+    }, group)
+    await shoot(page, tag, name)
+  }
+  const sheet = async (name, spec, unit = null, more = false) => {
+    if (!main(name)) return
+    await page.evaluate(({ spec, unit }) => { const a = window.fairholm; a.closeSheet(); a.scene.cam.view.activeUnit = unit; a.open(spec) }, { spec, unit })
+    await shoot(page, tag, name, more && view.every)
+  }
+  // what play would have by the middle of a game, set by hand: stores, a purse, and what the colony
+  // makes; and four settlements of the Crew, calm, each for its own part in the pictures
+  const staged = await rig(page, async (R) => {
+    const { s } = R
+    R.autoAnswer = true
+    R.crew = R.crew || await import('/src/sim/crew.ts')
+    R.rng = R.rng || await import('/src/sim/rng.ts')
+    R.settlement = R.settlement || await import('/src/sim/settlement.ts')
+    R.labourM = R.labour
+    const w = s.world.width
+    const st = R.home()
+    st.buildings.storage = 3
+    Object.assign(st.stock, { linen: 140, cordage: 60, dye: 40, timber: 90, tooling: 22, horses: 40, arms: 60, flax: 40, hemp: 30, madder: 30, bloom: 30 })
+    st.lastProduced = { ...st.lastProduced, linen: 6, cordage: 3, dye: 2 }
+    s.charters[0].gold = 640
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    for (const p of s.predecessors) { p.alarm = 0; p.closed = false }
+    const crew = R.targets.filter(t => t.id.startsWith('crew:')).map(t => s.predecessors[Number(t.id.split(':')[1])])
+    R.land = (tile) => R.worldgen.neighbours8(w, s.world.height, tile).filter(n => R.worldgen.isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain' && !s.settlements.some(y => y.tile === n) && !s.predecessors.some(q => q.tile === n))
+    R.soldier = (kind, tile, quality = 'raw') => { const u = R.units.makeUnit(s, 0, kind, tile, R.labour.makeColonist(s, 'free')); u.order = { kind: 'reserve' }; u.quality = quality; s.units.push(u); return u }
+    /** A settlement of the player's founded by hand so many tiles from a place, with ground seen round it. */
+    R.outpost = (near, name, at = 4) => {
+      for (let r = at; r < at + 4; r++) for (let i = 0; i < s.world.tiles.length; i++) {
+        if (R.worldgen.dist(w, i, near) !== r || R.settlement.foundingProblem(s, i) !== null || R.land(i).length < 5) continue
+        const x = R.settlement.foundSettlement(s, i, 0, [R.labour.makeColonist(s, 'free'), R.labour.makeColonist(s, 'free'), R.labour.makeColonist(s, 'contracted')], name)
+        x.nameChosen = true
+        x.orders.reviewed = true
+        for (const n of [i, ...R.worldgen.neighbours8(w, s.world.height, i)]) for (const m of [n, ...R.worldgen.neighbours8(w, s.world.height, n)]) s.world.tiles[m].explored = true
+        R.settlement.syncWorkedTiles(s)
+        return x
+      }
+      return null
+    }
+    /** Take an action on the game with luck that makes it come out a given way: tried on copies first. */
+    R.lucky = (action, ok) => {
+      for (let k = 1; k < 300; k++) {
+        const t = structuredClone(s)
+        t.rng.play = R.rng.playRng(k * 7919)
+        try { R.actions.applyAction(t, action) } catch (e) { return String(e.message) }
+        if (ok(t)) { s.rng.play = R.rng.playRng(k * 7919); R.actions.applyAction(s, action); return 'done' }
+      }
+      return 'never came out that way'
+    }
+    // the settlement raided is one whose wardens are on foot; the one whose speaker leads them (madder,
+    // mounted) is the one made to pay and then taken
+    R.A = crew[0].id; R.B = crew[1].id; R.Cc = crew[3 % crew.length].id; R.D = crew[2].id
+    // A, courted: an agent four turns in, a gift they remember, and a standing purchase
+    const A = s.predecessors[R.A]
+    A.agent = true
+    A.agentSince = s.turn - 4
+    R.actions.applyAction(s, { t: 'gift', party: `crew:${R.A}`, gift: { gold: 120 } })
+    R.actions.applyAction(s, { t: 'crewPurchase', crew: R.A, good: 'linen' })
+    // B, trusted, with a settlement of the player's four tiles off that grows what they grow
+    const B = s.predecessors[R.B]
+    R.led.remember(s, `crew:${R.B}`, 'staged', 'A season of fair dealing', 3, 60)
+    const post = R.outpost(B.tile, 'Tarn', 4)
+    if (post) { post.stock[B.teaches] = 24; post.stock.food = 30; R.post = post.id }
+    s.charters[0].gold = 640
+    return `A ${A.name} (${A.teaches}), B ${B.name} (${B.teaches}), C ${s.predecessors[R.Cc].name}, D ${s.predecessors[R.D].name}; Tarn ${post ? 'founded' : 'NOT FOUNDED'}; standing A ${R.dip.standing(s, 'crew:' + R.A)}`
+  })
+  note(`${view.name}: ${staged}`)
+  if (/NOT FOUNDED/.test(staged)) problems.push('no ground for the outpost near B')
+  const ids = await page.evaluate(() => ({ A: window.rig.A, B: window.rig.B, C: window.rig.Cc, D: window.rig.D, post: window.rig.post }))
+
+  // 70: the Crew settlement's sheet, with take or trade (mockup 6)
+  await sheet('70-crew-take-or-trade', { kind: 'predecessor', id: ids.A }, null, true)
+  // the two roads themselves, at every size: on a small phone they are a scroll below the head
+  await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const r = b?.querySelector('.road.trade'); if (r) b.scrollTop = Math.max(0, r.offsetTop - 60) })
+  await shoot(page, tag, '70b-crew-take-or-trade-roads')
+  // 71: an offer to a settlement that trusts the player: a purchase, a guide, a warden, a gift
+  await sheet('71-crew-offer', { kind: 'crewOffer', crew: ids.B }, null, true)
+
+  // 77: a guide. The country round them put back under fog first, as it would be for a colony that
+  // had not walked it, then the guide taken through the game's own action
+  const guide = await rig(page, (R) => {
+    const { s } = R
+    const B = s.predecessors[R.B]
+    const w = s.world.width
+    const near = (i) => s.settlements.some(x => x.owner === 0 && R.worldgen.dist(w, x.tile, i) <= 2)
+    for (let i = 0; i < s.world.tiles.length; i++) if (R.worldgen.dist(w, i, B.tile) <= 10 && R.worldgen.dist(w, i, B.tile) > 1 && !near(i)) s.world.tiles[i].explored = false
+    R.actions.applyAction(s, { t: 'gift', party: `crew:${R.B}`, gift: { gold: 60 } })
+    return `sites ${R.crew.guideSites(s, B).join(',')}; cost ${R.crew.guideCost(s, B)}; ${R.crew.guideProblem(s, B) ?? 'can be had'}; tile ${B.tile}`
+  })
+  note(`${view.name}: the guide: ${guide}`)
+  const bTile = Number(/tile (\d+)/.exec(guide)[1])
+  if (main('77a')) { await mapAt(page, bTile, 26); await shoot(page, tag, '77a-guide-before') }
+  const guided = await rig(page, (R) => { try { R.actions.applyAction(R.s, { t: 'guide', crew: R.B }); return R.s.dispatch[R.s.dispatch.length - 1].text } catch (e) { return 'REFUSED: ' + e.message } })
+  note(`${view.name}: ${guided}`)
+  if (/REFUSED/.test(guided)) problems.push(`the guide: ${guided}`)
+  if (main('77b')) { await mapAt(page, bTile, 26); await shoot(page, tag, '77b-guide-after') }
+
+  // 78: protection. A warden posted at Tarn, through the game's own action, and Tarn's screen
+  if (ids.post !== undefined) {
+    const posted = await rig(page, (R) => { try { R.actions.applyAction(R.s, { t: 'protection', crew: R.B, settlement: R.post }); return R.s.dispatch[R.s.dispatch.length - 1].text } catch (e) { return 'REFUSED: ' + e.message } })
+    note(`${view.name}: ${posted}`)
+    if (/REFUSED/.test(posted)) problems.push(`protection: ${posted}`)
+    await sheet('78a-protection-warden-posted', { kind: 'settlement', id: ids.post })
+    await sheet('78b-crew-with-a-warden-out', { kind: 'predecessor', id: ids.B }, null, true)
+  }
+
+  // 79: joining. The agent's time and their standing brought to where they ask, and a turn ended
+  const asked = await rig(page, (R) => {
+    const { s } = R
+    const A = s.predecessors[R.A]
+    A.agentSince = s.turn - R.crew.joiningAgentTurns(s)
+    R.led.remember(s, `crew:${R.A}`, 'staged', 'Years of fair dealing', 3, 60)
+    R.actions.applyAction(s, { t: 'endTurn' })
+    const j = R.crew.joining(s, A, R.dip.standing(s, 'crew:' + R.A))
+    return `${j.met} of ${j.of}; word ${s.diplomacy.messages.map(m => `${m.party} ${m.what}`).join(', ') || 'none'}`
+  })
+  note(`${view.name}: joining: ${asked}`)
+  if (!/join/.test(asked)) problems.push('the settlement did not ask to join')
+  await queue('79a-card-asks-to-join', 'asks to join')
+  await sheet('79b-crew-asking', { kind: 'predecessor', id: ids.A })
+  const joined = await rig(page, (R) => {
+    const { s } = R
+    const m = s.diplomacy.messages.find(x => x.what === 'join')
+    if (!m) return 'NO WORD'
+    R.actions.applyAction(s, { t: 'answerWord', message: m.id, choice: 0 })
+    R.joined = s.predecessors[R.A].gone?.settlement
+    return `${s.dispatch.filter(d => /has joined you/.test(d.text)).pop()?.text}; settlement ${R.joined}`
+  })
+  note(`${view.name}: ${joined}`)
+  const joinedId = Number(/settlement (\d+)/.exec(joined)?.[1] ?? -1)
+  if (joinedId >= 0) {
+    await sheet('79c-joined-settlement', { kind: 'settlement', id: joinedId })
+    await queue('79d-card-company-due', 'wants its due')
+    await sheet('79e-crew-joined', { kind: 'predecessor', id: ids.A })
+    await rig(page, (R) => { const m = R.s.diplomacy.messages.find(x => x.what === 'joinDue'); if (m) R.actions.applyAction(R.s, { t: 'answerWord', message: m.id, choice: 0 }) })
+  }
+
+  // 72 to 74: a raid. An outrider beside the third settlement, the raid planned from its sheet, its
+  // odds on the map, and its result
+  const rider = await rig(page, (R) => {
+    const { s } = R
+    const p = s.predecessors[R.Cc]
+    for (const q of s.predecessors) { q.alarm = 0; q.closed = false }
+    const u = R.soldier('outrider', R.land(p.tile)[0])
+    R.rider = u.id
+    return `${u.id} tile ${p.tile}`
+  })
+  const riderId = Number(rider.split(' ')[0]), cTile = Number(/tile (\d+)/.exec(rider)[1])
+  await sheet('72a-take-with-a-unit-beside', { kind: 'predecessor', id: ids.C }, riderId, true)
+  await rig(page, (R) => { R.actions.applyAction(R.s, { t: 'planCrew', crew: R.Cc, intent: 'raid' }) })
+  if (view.every) {
+    await page.evaluate(({ id, unit }) => { const a = window.fairholm; a.closeSheet(); a.scene.cam.view.activeUnit = unit; a.open({ kind: 'predecessor', id }); const b = document.querySelector('#sheet.open .body'); const r = b.querySelector('.road.take'); if (r) b.scrollTop = Math.max(0, r.offsetTop - 60) }, { id: ids.C, unit: riderId })
+    await shoot(page, tag, '72b-raid-planned')
+  }
+  if (main('73')) {
+    await mapAt(page, cTile)
+    await page.evaluate(({ unit, tile }) => { const a = window.fairholm; const u = a.state.units.find(x => x.id === unit); a.select(unit); a.plot(u, tile) }, { unit: riderId, tile: cTile })
+    await shoot(page, tag, '73-raid-odds-on-the-map')
+    await page.evaluate(() => { const a = window.fairholm; a.open({ kind: 'unit', id: a.scene.cam.view.activeUnit }) })
+    if (view.every) await shoot(page, tag, '73b-raid-odds-on-the-unit-sheet')
+  }
+  const raided = await rig(page, (R) => {
+    const out = R.lucky({ t: 'attack', unit: R.rider, tile: R.s.predecessors[R.Cc].tile }, t => (t.predecessors[R.Cc].raids ?? 0) === 1)
+    return `${out}: ${R.s.dispatch.filter(d => /raided/.test(d.text)).pop()?.text ?? 'NO RAID'}`
+  })
+  note(`${view.name}: ${raided}`)
+  if (/NO RAID/.test(raided)) problems.push('the raid did not come off')
+  if (main('74')) {
+    await page.evaluate(({ id, unit }) => { const a = window.fairholm; a.closeSheet(); a.scene.cam.view.activeUnit = unit; a.open({ kind: 'predecessor', id }); const b = document.querySelector('#sheet.open .body'); const r = b.querySelector('.road.take'); if (r) b.scrollTop = Math.max(0, r.offsetTop - 60) }, { id: ids.C, unit: riderId })
+    await shoot(page, tag, '74-raid-result')
+  }
+  await sheet('74a-raided-settlement-head', { kind: 'predecessor', id: ids.C }, riderId)
+  await sheet('74b-raid-in-the-dispatch', { kind: 'dispatch' })
+  // 75: the others answering: what another settlement holds against the player now
+  await page.evaluate(({ id }) => { const a = window.fairholm; a.closeSheet(); a.scene.cam.view.activeUnit = null; a.open({ kind: 'predecessor', id }) }, { id: ids.B })
+  if (main('75')) {
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const l = [...b.querySelectorAll('.section-title')].find(x => /Why they feel/.test(x.textContent)); if (l) b.scrollTop = Math.max(0, l.offsetTop - 330) })
+    await shoot(page, tag, '75-the-others-answer')
+  }
+  await sheet('75b-the-others-answer-head', { kind: 'predecessor', id: ids.B })
+  await sheet('75c-who-you-know', { kind: 'known' }, null, true)
+
+  // 76: tribute. The rider beside the fourth settlement: the demand, and what they pay
+  const tribute = await rig(page, (R) => {
+    const { s } = R
+    const p = s.predecessors[R.D]
+    if (p.id === R.Cc) return 'ONLY THREE'
+    p.alarm = 0
+    const u = s.units.find(x => x.id === R.rider)
+    u.tile = R.land(p.tile)[0]
+    u.moves = 1
+    return `${R.crew.wouldPay(s, u, p) ? 'they would pay' : 'they would not'}; ${R.crew.tributeProblem(s, u, p) ?? 'can be demanded'}`
+  })
+  note(`${view.name}: tribute: ${tribute}`)
+  if (!/ONLY THREE/.test(tribute)) {
+    await page.evaluate(({ id, unit }) => { const a = window.fairholm; a.closeSheet(); a.scene.cam.view.activeUnit = unit; a.open({ kind: 'predecessor', id }); const b = document.querySelector('#sheet.open .body'); const r = b.querySelector('.road.take'); if (r) b.scrollTop = Math.max(0, r.offsetTop - 60) }, { id: ids.D, unit: riderId })
+    if (main('76a')) await shoot(page, tag, '76a-tribute-demand')
+    const paid = await rig(page, (R) => { try { R.actions.applyAction(R.s, { t: 'demandTribute', unit: R.rider, crew: R.D }); R.actions.applyAction(R.s, { t: 'endTurn' }); return R.s.dispatch.filter(d => /will pay|would not pay/.test(d.text)).pop()?.text } catch (e) { return 'REFUSED: ' + e.message } })
+    note(`${view.name}: ${paid}`)
+    if (view.every) {
+      await page.evaluate(({ id, unit }) => { const a = window.fairholm; a.closeSheet(); a.scene.cam.view.activeUnit = unit; a.open({ kind: 'predecessor', id }); const b = document.querySelector('#sheet.open .body'); const r = b.querySelector('.road.take'); if (r) b.scrollTop = Math.max(0, r.offsetTop - 60) }, { id: ids.D, unit: riderId })
+      await shoot(page, tag, '76b-tribute-paid')
+      const dTile = await page.evaluate(() => window.rig.s.predecessors[window.rig.D].tile)
+      await mapAt(page, dTile)
+      await shoot(page, tag, '76c-tribute-on-the-map')
+    }
+  }
+
+  // 80: a raid on outlying ground. A settlement of the player's three tiles from the one raided,
+  // which is hostile now, working ploughed ground with nobody under arms inside
+  const lying = await rig(page, (R) => {
+    const { s } = R
+    const p = s.predecessors[R.Cc]
+    const x = R.outpost(p.tile, 'Marsh End', 3)
+    if (!x) return 'NOT FOUNDED'
+    R.marsh = x.id
+    const w = s.world.width
+    const lab = R.labour
+    const tile = lab.workableTiles(s, x).find(t => t !== x.tile && R.worldgen.dist(w, t, p.tile) <= 3 && R.worldgen.isLand(s.world.tiles[t]))
+    for (const c of x.colonists) c.job = { kind: 'idle' }
+    if (tile !== undefined) { x.colonists[0].job = { kind: 'tile', tile, good: 'food' }; s.world.tiles[tile].improved = true }
+    R.settlement.syncWorkedTiles(s)
+    for (const c of x.colonists.slice(1)) { c.job = lab.defaultJob(s, x); R.settlement.syncWorkedTiles(s) }
+    x.stock.arms = 20
+    x.stock.food = 30
+    p.rode = s.turn - 7
+    return `${x.name} tile ${x.tile}, works ${tile}; ${p.name} ${R.dip.standingWord(s, 'crew:' + p.id)}; open ${R.crew.openGround(s, p).length}`
+  })
+  note(`${view.name}: outlying ground: ${lying}`)
+  if (!/NOT FOUNDED/.test(lying)) {
+    await queue('80a-card-ground-open-to-riders', 'lies open to')
+    const rode = await rig(page, (R) => { R.actions.applyAction(R.s, { t: 'endTurn' }); return R.s.dispatch.filter(d => /rode against/.test(d.text)).pop()?.text ?? 'NO RIDE' })
+    note(`${view.name}: ${rode}`)
+    if (/NO RIDE/.test(rode)) problems.push('the wardens did not ride')
+    await sheet('80b-riders-in-the-dispatch', { kind: 'dispatch' })
+    if (view.every) { await mapAt(page, Number(/tile (\d+)/.exec(lying)[1])); await shoot(page, tag, '80c-hostile-on-the-map') }
+  }
+
+  // 81: a settlement taken, and the story it tells now. The fourth settlement, its wardens beaten
+  // and then its people, by luck made to come out that way
+  const taken = await rig(page, (R) => {
+    const { s } = R
+    const p = s.predecessors[R.D].gone ? null : s.predecessors[R.D]
+    if (!p || p.id === R.Cc) return 'NOTHING TO TAKE'
+    const u = s.units.find(x => x.id === R.rider)
+    u.quality = 'sworn'
+    u.tile = R.land(p.tile)[0]
+    R.actions.applyAction(s, { t: 'planCrew', crew: p.id, intent: 'take' })
+    let out = ''
+    for (let k = 0; k < 12 && !p.gone; k++) {
+      u.moves = 1
+      const before = p.beaten?.n ?? 0
+      out = R.lucky({ t: 'attack', unit: u.id, tile: p.tile }, t => !!t.predecessors[p.id].gone || (t.predecessors[p.id].beaten?.n ?? 0) > before)
+    }
+    return `${out}: ${p.gone ? `taken, settlement ${p.gone.settlement}` : 'NOT TAKEN'}`
+  })
+  note(`${view.name}: ${taken}`)
+  if (/taken, settlement/.test(taken)) {
+    await sheet('81a-the-story-told', { kind: 'dispatch' })
+    await sheet('81b-crew-taken', { kind: 'predecessor', id: ids.D })
+    await sheet('81c-taken-settlement', { kind: 'settlement', id: Number(/settlement (\d+)/.exec(taken)[1]) })
+    await sheet('81d-who-you-know', { kind: 'known' }, null, true)
+  }
+
+  // 82: an ultimatum. A settlement founded inside the line agreed with Harrow, through the game's own
+  // action, and the turn ended: no war, and word with a price and six turns
+  const ult = await rig(page, async (R) => {
+    const { s } = R
+    R.ult = R.ult || await import('/src/sim/ultimatum.ts')
+    const w = s.world.width
+    const harrow = s.settlements.find(x => x.owner === 1)
+    const line = R.led.inForce(s, 'charter:1', 'line')
+    if (!line) return 'NO LINE'
+    const site = s.world.tiles.map((t, i) => i).find(i => R.worldgen.dist(w, i, harrow.tile) >= 4 && R.worldgen.dist(w, i, harrow.tile) <= 6 && R.settlement.foundingProblem(s, i) === null && R.land(i).length >= 4)
+    if (site === undefined) return 'NO SITE'
+    const u = R.units.makeUnit(s, 0, 'colonist', site, R.labour.makeColonist(s, 'free'))
+    s.units.push(u)
+    R.actions.applyAction(s, { t: 'found', unit: u.id, name: 'Overreach' })
+    const x = s.settlements.find(y => y.tile === site)
+    x.colonists.push(R.labour.makeColonist(s, 'free'), R.labour.makeColonist(s, 'free'))
+    for (const c of x.colonists) { c.job = R.labour.defaultJob(s, x); R.settlement.syncWorkedTiles(s) }
+    x.stock.food = 30
+    const r = R.led.record(s, 'charter:1')
+    r.lines = r.lines.filter(l => l.key !== 'meeting')
+    r.wear = {}
+    s.charters[0].gold = 420
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    R.actions.applyAction(s, { t: 'endTurn' })
+    const m = R.ult.openUltimatum(s, 'charter:1')
+    return m ? `${m.gold} gold, ${m.tiles.length} tiles, until ${m.until} (turn ${s.turn}); relation ${s.charters[1].relation}; standing ${R.dip.standing(s, 'charter:1')}` : `NO ULTIMATUM: standing ${R.dip.standing(s, 'charter:1')}, relation ${s.charters[1].relation}`
+  })
+  note(`${view.name}: the ultimatum: ${ult}`)
+  if (/^NO/.test(ult)) problems.push(`the ultimatum did not come: ${ult}`)
+  else {
+    await queue('82a-card-ultimatum', 'sends an ultimatum')
+    await sheet('82b-party-ultimatum', { kind: 'party', party: 'charter:1' }, null, true)
+    if (main('82c')) {
+      await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.openTable('charter:1', { give: [{ kind: 'goods', good: 'linen', amount: 20 }], ask: [], both: [] }) })
+      await shoot(page, tag, '82c-table-ultimatum', view.every)
+    }
+    const paid = await rig(page, (R) => {
+      const { s } = R
+      const m = R.ult.openUltimatum(s, 'charter:1')
+      R.actions.applyAction(s, { t: 'answerWord', message: m.id, choice: 0 })
+      for (let k = 0; k < 3; k++) R.actions.applyAction(s, { t: 'endTurn' })
+      return `${s.dispatch.filter(d => /stops short of war/.test(d.text)).pop()?.text}; relation ${s.charters[1].relation}; standing ${R.dip.standing(s, 'charter:1')}`
+    })
+    note(`${view.name}: ${paid}`)
+    if (/relation war/.test(paid)) problems.push('paying the ultimatum did not stop the war')
+    await sheet('82d-party-after-paying', { kind: 'party', party: 'charter:1' }, null, true)
   }
   await ctx.close()
 }

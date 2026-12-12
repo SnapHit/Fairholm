@@ -1431,3 +1431,8 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .crew-offer .temper { color: var(--ink-dim); font-size: var(--text-small); margin: var(--space-3) 0 0; }
 .war-box.ultimatum { border-left-color: var(--company); }
 .st-head .sub .bitter-mark.warden-mark { background: var(--surface-raised); border-color: var(--road-trade); }
+
+.siege-mark.below { justify-content: flex-start; }
+.siege-mark.below span { margin-bottom: 0; margin-top: var(--space-2); }
+.story-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.story-line .btn { margin-top: 0; }

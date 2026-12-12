@@ -320,10 +320,12 @@ export function storySection(app: App, s: GameState, p: PredecessorSettlement): 
   const left = storyLeft(s, p)
   const trusting = standing(s, id) >= C.diplomacy.crew.trustingAt
   const open = storyOpen(s, p, trusting)
+  const ask = open ? button(mine.length ? 'And then what happened?' : 'What happened here?', () => app.dispatch({ t: 'askStory', crew: p.id }, 'They told you their part'), 'small') : null
+  // with nothing told yet the count and the asking share a line, so the two roads sit higher (mockup 6)
   const box = h('div', { class: 'story' },
-    h('div', { class: 'faith' }, icon('word', 'pill'), h('span', {}, `Their story: ${heard.length} of ${plural(storyParts(s), 'part')} heard`)),
+    h('div', { class: 'story-line' }, h('div', { class: 'faith' }, icon('word', 'pill'), h('span', {}, `Their story: ${heard.length} of ${plural(storyParts(s), 'part')} heard`)), mine.length ? null : ask),
     mine.map(x => h('p', { class: 'told' }, `“${x.text}”`)))
-  if (open) box.append(button(mine.length ? 'And then what happened?' : 'What happened here?', () => app.dispatch({ t: 'askStory', crew: p.id }, 'They told you their part'), 'small'))
+  if (ask && mine.length) box.append(ask)
   else if (left > 0 && mine.length) box.append(muted('They will tell more to someone they trust.'))
   return box
 }

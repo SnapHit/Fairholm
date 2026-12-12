@@ -47,6 +47,11 @@ const GROUP_TITLES: Record<string, (n: number) => string> = {
   dumping: n => `Your orders dump ${n} goods`,
   exploreDone: n => `${n} explorers have seen it all`,
   haulEmpty: n => `${n} circuits carry nothing`,
+  // the Crew (src/sim/problems.ts, src/sim/word.ts)
+  riders: n => `Riders threaten ${n} places`,
+  wardenUnpaid: n => `${n} wardens unpaid`,
+  crewJoin: n => `${n} settlements ask to join`,
+  ultimatum: n => `${n} ultimatums`,
   // word from the other charters (src/sim/word.ts): one card a party, grouped by its kind
   offer: n => `${n} offers are waiting`,
   rivalDemand: n => `${n} charters make demands`,

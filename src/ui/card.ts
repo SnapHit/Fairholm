@@ -75,7 +75,7 @@ export function routeLine(s: GameState, u: Unit, r: UiRoute): string {
   const later = r.startsNextTurn ? ', starting next turn' : ''
   if (r.kind === 'attack') {
     const odds = r.odds === null ? 'odds unknown until in sight' : oddsWords(r.odds).toLowerCase()
-    if (r.crew) return `${r.crew.intent === 'raid' ? 'Raid' : 'Take'} ${s.predecessors[r.crew.id]?.name ?? 'them'}, ${odds}${r.arrives > 1 ? `, in ${turns}` : ''}${later}. Every Crew settlement hears`
+    if (r.crew) return `${r.crew.intent === 'raid' ? 'Raid' : 'Take'} ${s.predecessors[r.crew.id]?.name ?? 'them'}, ${odds}${r.arrives > 1 ? `, in ${turns}` : ''}${later}`
     return `Attack ${r.target}, ${odds}${r.arrives > 1 ? `, in ${turns}` : ''}${later}${r.declares !== null ? `. A declaration of war on ${s.charters[r.declares].name}` : ''}`
   }
   if (r.kind === 'board') return r.arrives <= 1 ? 'Back aboard the lander, this turn' : `Back aboard the lander in ${turns}${later}`

@@ -87,7 +87,7 @@ export function wordCard(s: GameState, m: Message): WordCard | null {
       const gold = m.gold ?? 0
       const n = m.tiles?.length ?? 0
       const k = (ch.id - 1) % C.rivals.count
-      const words = m.broke === 'line' ? `You founded inside our line. ${gold} gold, and your people off that ground, or we take it back ourselves.`
+      const words = m.broke === 'line' ? (n ? `You founded inside our line. ${gold} gold, and your people off that ground, or we take it back ourselves.` : `You founded inside our line. ${gold} gold, or we take that ground back ourselves.`)
         : m.broke === 'purchase' || m.broke === 'floor' || m.broke === 'tribute' ? `You signed, and then you stopped. ${gold} gold squares the books. Otherwise we collect it another way.`
         : m.broke === 'recall' ? `Your raider was in our waters after you gave your word. ${gold} gold, or our ships stop being polite.`
         : k === 0 ? `You broke what we agreed. ${gold} gold puts it right. Say nothing, and we come for it.`

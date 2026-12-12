@@ -769,7 +769,7 @@ export function joining(s: GameState, p: PredecessorSettlement, standing: number
   const last = diplomacyOf(s).struck
   const since = last === null ? null : s.turn - last
   const lines = [
-    { ok: standing >= J.standing, text: standing >= J.standing ? 'They are close to you' : `Their standing with you is ${standing}, and close is ${J.standing}` },
+    { ok: standing >= J.standing, text: standing >= J.standing ? 'They stand well with you' : `Their standing with you is ${standing}. They would ask at ${J.standing}` },
     { ok: p.agent && lived >= agentTurns, text: !p.agent ? 'No agent of yours lives there' : lived >= agentTurns ? `Your agent has lived there ${lived} turns` : `Your agent has lived there ${lived} ${lived === 1 ? 'turn' : 'turns'} of ${agentTurns}` },
     { ok: p.alarm < J.alarm, text: p.alarm < J.alarm ? 'Their alarm is low' : 'Their alarm is too high: too much of their ground is worked or crowded' },
     { ok: since === null || since >= J.quiet, text: since === null ? 'You have taken nothing from the Crew' : since >= J.quiet ? `You have taken nothing from the Crew in ${J.quiet} turns` : `It is ${since} ${since === 1 ? 'turn' : 'turns'} since you last took from the Crew, and it wants ${J.quiet}` },

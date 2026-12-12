@@ -291,21 +291,3 @@ export const predecessorsSystem: System = {
     return out
   },
 }
-
-/** What it would be worth, a turn, to sell a Crew settlement what the player's settlements make of
- *  the goods it takes: a turn's make at its price, as far as one sale to it goes. For its sheet's
- *  "about so much a turn" (build brief "diplomacy and conquest", mockup 6). */
-export function tradeATurn(s: GameState, p: PredecessorSettlement): number {
-  if (p.gone || p.closed || p.alarm > C.predecessors.alarmRefuse || (crewOn() && crewShut(s, p))) return 0
-  let best = 0, all = 0
-  for (const g of MANUFACTURED) {
-    let made = 0
-    for (const st of s.settlements) if (st.owner === 0) made += st.lastProduced[g] ?? 0
-    if (made <= 0) continue
-    const v = offerTerms(s, p, null, g, made, null).value
-    all += v
-    best = Math.max(best, v)
-  }
-  // they never take the same good twice running, so one good alone sells every other turn
-  return Math.round(all > best ? all : best / 2)
-}
