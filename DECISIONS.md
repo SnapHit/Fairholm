@@ -3996,6 +3996,97 @@ laid now and the table adds terms to them.
   (the hulls' attack is still left out); phase 2's accusations are where it bites
 - **Kept to its end,** an agreement adds one to good faith and says so in the dispatch
 
+### 216. The first meeting on a phone
+
+**What.**
+
+- **The speaker is half-length, in a band at the head of the sheet.** The brief's words ("painted
+  half-length at its top in their colour", "about 160 CSS pixels tall", "cut off at the waist by the
+  sheet's edge") and mockup 1, which shows a round badge, disagree; the words are the later and
+  the more exact, so the painting stands in a band 160 pixels tall, lit from behind in the party's
+  colour, drawn 248 tall so the band's foot cuts it at the waist. Beside it: the name in the title
+  face, a swatch of the party's colour with who they are, and where they were met. The round badge
+  is kept for lists and cards
+- **The sheet stands taller for a meeting**, 78 per cent of the screen where every other sheet has
+  72, and its words are set at 16 pixels where the mockup's are larger: with the painting at the
+  brief's size, three answers did not fit over the queue bar at 72, and an answer the player cannot
+  see is not a choice. At 78 the place met still shows in the strip of map above, under the top
+  strip's figures
+- **It comes up by itself once**, when the meeting opens and nothing else holds the screen (a move
+  being drawn, the settlement screen, a full screen): then, or as soon as that is over. Put away,
+  it stays away; the card at the top of the queue carries the same answers, each with its line of
+  effect, led by the speaker's badge
+- **End turn is refused** while it is open: the orange button reads Answer and brings the sheet back
+  with "A first meeting is answered before the turn ends." The turns that run on stop for it every
+  time (`firstMeeting` and `warning` join the groups that always stop a run)
+- **The camera glides** to put where they were met in the map left above the sheet
+  (`showAboveSheet`, as founding does)
+
+### 217. The portraits, packed
+
+**What.** `scripts/pack-portraits.py` writes each painting in `art/diplomacy` twice into
+`public/portraits`: the figure 512 pixels tall as `<name>.webp` (26 to 42 kB), and a square crop of
+the head, 168 pixels, as `<name>-badge.webp` (8 to 11 kB). 355 kB in all, none of it in the first
+payload: each is an `img` made only when a sheet or a card that shows it is drawn. The head is
+found, not listed: a square four tenths of the figure's height from its top, centred on what is
+painted in the rows where the face is. All eight were looked at as badges and as figures; none
+needed a hand. Nothing was regenerated or repainted.
+
+**Else possible.** One file, cropped by CSS for the badge: Who you know would then fetch eight
+figures, 286 kB, to draw eight 48 pixel circles.
+
+### 218. Who you know, a party's sheet, and the Crew's
+
+**What.**
+
+- **Who you know** takes the place of "The other charters" in the menu: a card for every party met
+  (badge, name, a chip for the relation or the standing word, who speaks for it, the meter, the
+  agreements in force with their turns), under Charters, The predecessors and The Company. A party
+  seen and not met is a hollow card with a blank banner; one never seen is not listed. "What the
+  others have agreed among themselves" has nothing to show until phase 2 and is left out until then
+  rather than shown empty
+- **The meter** runs from hostile to close with a knob where the party stands and the word under
+  its middle, and a tick where a rule acts (art direction brief section 11a, rule 2): where a rival
+  turns tense and where it declares; where a Crew settlement turns hostile, trusting and close
+- **A ledger line** is what they remember, its weight in the gain or the loss colour, and "fades in
+  14 turns" or "while it lasts". A line the party's temperament doubles says "They weigh this
+  double" under it, so the doubling is a reason that can be read and not a hidden factor
+- **The four actions** are there as the mockup has them. Send a gift works. Make an offer, Place an
+  agent and Declare war are drawn faint with "not yet" under them and say so when tapped, until
+  their phases switch them on (`C.flags.diplomacyTable`, `diplomacyAgents`, `diplomacyWar`)
+- **A rival that has given warning** says so on its sheet, with the mark its standing must rise
+  above
+- **A settlement of the Crew** keeps the predecessor sheet, now led by its speaker's badge once
+  met, with its standing, its story so far and the asking, and under the trade its ledger and Send
+  a gift. Until it is met the sheet is as it was. "Predecessors" stays the interface's word in the
+  menu, the section title and the glossary; "the Crew" is theirs, on the sheet and in what they say.
+  The glossary's entry now says who they are, and has one for the Crew
+- **A rival's settlement** tapped on the map opens its charter's sheet from the tile's
+- **Icons.** One new drawing, `treaty`, a sealed sheet, for an agreement in force. The ribboned
+  seal the signatories already have leads Who you know and the good faith line. The rest of the
+  set the brief asks for comes with the terms and the war aims it is for
+- The three step relation track of the old sheet is no longer drawn; its stylesheet rules for the
+  list are removed and `relationTrack` in `src/ui/meters.ts` is left for whoever wants it
+
+### 219. What did not work the way the brief assumed
+
+- **The story has eight parts and a small map has four settlements to tell it.** Decision 213
+- **Two first answers promise offers this phase cannot make.** Decision 210: left out until the table
+- **The half-length portrait and three answers do not fit the sheet's usual height.** Decision 216
+- **The machine players meet almost nobody.** They do not explore, so in the pace table's nine
+  games few meetings open. The follower test is where meetings are answered by play: ten across its
+  three worlds, each by its first choice, none left open at a turn's end. Phase 2's gate (a
+  machine-played game makes and keeps agreements) will need a policy that goes and looks
+- **A crossed line is war with Harrow at once.** A broken agreement is -4, Harrow weighs ground
+  double, and it declares at -8. That is the brief's arithmetic and is left as it is, with the
+  colonist's card warning before the founding and the queue never offering Found here inside a
+  line; say if it should be softer
+- **"Wants most" and "lives by"** are words on the sheet in this phase. Nothing yet values a deal
+  by them except a gift's quarter more
+- **The assessor has no meeting yet.** The Company is met at its first demand with his face in Who
+  you know; the meeting with counter-offers is phase 5's, as the phase list has it, though section 6
+  reads as if it were here
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`): being built as phase 2 of the

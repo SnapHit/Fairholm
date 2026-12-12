@@ -1,0 +1,341 @@
+// Diplomacy's sheets: the first meeting, who you know, a party's sheet and a gift. Build brief
+// "diplomacy and conquest" (docs/builds), section 6, and its mockups 1 to 3 and 6.
+//
+// Diplomacy is pulled, not pushed: these are sheets the player opens. Only a first meeting and a
+// rival's warning come to the queue. Every feeling has a reason that can be read: a party's sheet
+// is its standing as a meter and, under it, the ledger the meter is the sum of.
+//
+// The paintings are loaded only when a sheet first shows them (public/portraits, packed by
+// scripts/pack-portraits.py): the speaker half-length at the head of a meeting, and a round crop of
+// the head as the party's badge in lists and on cards.
+
+import type { GameState, PartyId, GoodId, PredecessorSettlement } from '../sim/state'
+import { C } from '../sim/constants'
+import {
+  partyInfo, allParties, knowledgeOf, ledger, standing, standingWord, giftProblem, giftNeeded, giftWorth, giftWeight,
+  type PartyInfo, type LedgerEntry,
+} from '../sim/diplomacy'
+import { diplomacyOf, recordOf, agreementsWith, hasMet, partyOf, crewParty } from '../sim/ledger'
+import { meetingScript, storyHeard, storyParts, storyLeft, storyOpen } from '../sim/meetings'
+import { sellPrice } from '../sim/market'
+import { BUILD } from '../render/look'
+import { h, button, muted, fmt, plural } from './dom'
+import { icon } from './icons'
+import { goodMark } from './pictures'
+import { GOOD_WORDS } from './selectors'
+import { section } from './sheets'
+import type { App } from './app'
+
+/** A party's colour, for the ring round its badge and the light behind its portrait: a charter's
+ *  own, the first ship's people's ring colour from the map, the Company's gold. */
+export function partyColour(info: PartyInfo): string {
+  return info.colour ?? (info.kind === 'crew' ? BUILD.predecessorRing : 'var(--company)')
+}
+
+/** The speaker, painted half-length: the head of a first meeting. Decorative; the name is beside it. */
+function portrait(info: PartyInfo): HTMLElement {
+  return h('img', { class: 'portrait', src: `portraits/${info.portrait}.webp`, alt: '', decoding: 'async', draggable: 'false' })
+}
+
+/** A party's badge: a round crop of its speaker's head, ringed in its colour. For a party seen and
+ *  not yet met, a blank banner. */
+export function partyBadge(s: GameState, id: PartyId, cls = '', speaking = false): HTMLElement {
+  const info = partyInfo(s, id)
+  // at a first meeting the speaker is in front of the player, so their face is shown before they are met
+  const met = info && (speaking || hasMet(s, id))
+  const el = h('span', { class: 'badge' + (cls ? ' ' + cls : '') + (met ? '' : ' blank'), 'aria-hidden': 'true' })
+  if (!info || !met) { el.append(icon('banner', 'pill')); return el }
+  el.style.setProperty('--party', partyColour(info))
+  el.append(h('img', { src: `portraits/${info.portrait}-badge.webp`, alt: '', decoding: 'async', draggable: 'false' }))
+  return el
+}
+
+/** Standing as a meter: a track from hostile to close with a knob where the party stands, and the
+ *  word for it under the middle. It says the same to a screen reader in one label. */
+export function standingMeter(s: GameState, id: PartyId): HTMLElement {
+  const value = standing(s, id)
+  const word = standingWord(s, id, value)
+  const M = C.diplomacy.meter
+  const at = (cls: string, v: number) => { const el = h('i', { class: cls }); el.style.setProperty('--at', ((Math.max(-M, Math.min(M, v)) + M) / (2 * M)).toFixed(4)); return el }
+  const knob = at('knob', value)
+  // a tick where a rule acts (art direction brief section 11a, rule 2): where a rival turns tense
+  // and where it declares; where a Crew settlement turns hostile, comes to trust, and is close
+  const kind = partyOf(id).kind
+  const marks = kind === 'charter' ? [C.diplomacy.rival.warAt, C.diplomacy.rival.tenseAt] : kind === 'crew' ? [C.diplomacy.crew.hostileAt, C.diplomacy.crew.trustingAt, C.diplomacy.crew.closeAt] : []
+  return h('div', { class: 'standing', role: 'img', 'aria-label': `Standing: ${word}, ${value > 0 ? 'plus ' : value < 0 ? 'minus ' : ''}${Math.abs(value)} on a scale from minus ${M} to plus ${M}.` },
+    h('span', { class: 'track' }, marks.map(m => at('tick', m)), knob),
+    h('span', { class: 'ends', 'aria-hidden': 'true' }, h('span', {}, 'hostile'), h('b', {}, word), h('span', {}, 'close')))
+}
+
+/** The chip beside a party's name: a charter's relation (peace, tense, war), the Crew's standing
+ *  word, and for the Company whether a demand is open. */
+function stateChip(s: GameState, info: PartyInfo): HTMLElement {
+  if (info.kind === 'charter') {
+    const ch = s.charters[partyOf(info.id).n]
+    const word = ch.fell ? 'fell' : ch.relation
+    return h('span', { class: `state-chip ${word}` }, word.charAt(0).toUpperCase() + word.slice(1))
+  }
+  if (info.kind === 'crew') {
+    const word = standingWord(s, info.id)
+    return h('span', { class: `state-chip ${word}` }, word.charAt(0).toUpperCase() + word.slice(1))
+  }
+  return h('span', { class: 'state-chip ' + (s.company.demand ? 'tense' : 'peace') }, s.company.demand ? 'A demand' : `${Math.round(s.company.charge * 100)}% charge`)
+}
+
+const TERM_WORDS = { line: 'a line', recall: 'raiders recalled' }
+const TERM_LONG = { line: `A line: neither founds within ${C.diplomacy.line.radius} tiles of the other`, recall: "No raiders in each other's waters" }
+
+const goodWord = (g: GoodId) => GOOD_WORDS[g].toLowerCase()
+
+// ---- the first meeting -----------------------------------------------------------------------------
+
+/** A first meeting, mockup 1: the speaker painted half-length in their colour, who they are and
+ *  where they were met, their words, and two or three answers, each with one line saying what it
+ *  does. It must be answered before the turn ends; the sheet can be put away, and the card at the
+ *  top of the queue carries the same answers. */
+export function meetingSheet(app: App, s: GameState, id: PartyId): HTMLElement {
+  const info = partyInfo(s, id)
+  const script = diplomacyOf(s).meeting === id ? meetingScript(s, id) : null
+  if (!info || !script) return app.renderQueue()
+  const band = h('div', { class: 'mt-band' },
+    h('span', { class: 'mt-portrait' }, portrait(info)),
+    h('div', { class: 'mt-who' },
+      h('div', { class: 'name' }, script.speaker),
+      h('div', { class: 'role' }, h('i', { class: 'swatch' }), script.who),
+      h('div', { class: 'where' }, script.where)))
+  band.style.setProperty('--party', partyColour(info))
+  return h('div', { class: 'panel meeting' },
+    band,
+    h('p', { class: 'mt-words' }, `“${script.words}”`),
+    h('div', { class: 'mt-answers' }, script.answers.map((a, i) =>
+      h('button', { class: 'answer', type: 'button', onClick: () => app.answerMeeting(i) }, h('b', {}, a.label), h('span', {}, a.effect)))),
+    h('p', { class: 'mt-note' }, 'A first meeting is answered before the turn ends.'))
+}
+
+// ---- who you know ------------------------------------------------------------------------------------
+
+function agreementsLine(s: GameState, id: PartyId): HTMLElement | null {
+  const list = agreementsWith(s, id)
+  if (!list.length) return null
+  return h('div', { class: 'kn-terms' }, list.map(a => h('span', {}, icon('treaty', 'pill'), `${TERM_WORDS[a.term]}, ${plural(Math.max(0, a.until - s.turn), 'turn')}`)))
+}
+
+function knownCard(app: App, s: GameState, id: PartyId): HTMLElement | null {
+  const info = partyInfo(s, id)
+  const known = knowledgeOf(s, id)
+  if (!info || known === 'unknown') return null
+  const open = () => app.open(info.kind === 'crew' ? { kind: 'predecessor', id: partyOf(id).n } : { kind: 'party', party: id })
+  if (known === 'glimpsed') {
+    const waiting = diplomacyOf(s).meeting === id
+    return h('button', { class: 'known blank', type: 'button', onClick: waiting ? () => app.open({ kind: 'meeting', party: id }) : open },
+      partyBadge(s, id),
+      h('span', { class: 'kn-main' },
+        h('span', { class: 'kn-name' }, info.kind === 'crew' ? info.name : 'A charter not yet met'),
+        h('span', { class: 'kn-sub' }, waiting ? 'They are waiting for your answer.' : 'Seen, and not yet met. They will speak when your people next see theirs.')))
+  }
+  const sub = info.kind === 'charter' ? `${info.speaker}, director` : info.kind === 'crew' ? `${info.speaker}, speaker` : 'Its assessor for this coast'
+  return h('button', { class: 'known', type: 'button', onClick: open },
+    partyBadge(s, id),
+    h('span', { class: 'kn-main' },
+      h('span', { class: 'kn-top' }, h('span', { class: 'kn-name' }, info.name), stateChip(s, info)),
+      h('span', { class: 'kn-sub' }, sub),
+      standingMeter(s, id),
+      agreementsLine(s, id)))
+}
+
+/** Who you know, mockup 2: every party met, as its badge, name, standing and agreements in force;
+ *  those seen and not yet met as blank banners. It takes the place of "The other charters". What the
+ *  others have agreed among themselves joins it with the table (phase 2). */
+export function knownSheet(app: App, s: GameState): HTMLElement {
+  const ids = allParties(s)
+  const of = (kind: PartyInfo['kind']) => ids.filter(id => partyOf(id).kind === kind).map(id => knownCard(app, s, id)).filter((x): x is HTMLElement => x !== null)
+  const charters = of('charter'), crew = of('crew'), company = of('company')
+  const met = ids.filter(id => hasMet(s, id)).length
+  const glimpsed = ids.filter(id => knowledgeOf(s, id) === 'glimpsed').length
+  const atWar = s.charters.filter(c => !c.player && !c.fell && c.relation === 'war').length
+  const count = ['No one', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+  const sub = [`${count[met] ?? met} met`, glimpsed ? `${(count[glimpsed] ?? String(glimpsed)).toLowerCase()} seen, not yet met` : '', atWar ? `${(count[atWar] ?? String(atWar)).toLowerCase()} at war` : ''].filter(Boolean).join(' · ')
+  const panel = h('div', { class: 'panel known-sheet' },
+    h('div', { class: 'sheet-head hero' },
+      button('‹', () => app.back(), 'back'),
+      h('span', { class: 'hero-pic' }, icon('seal', 'hero')),
+      h('div', { class: 'sheet-title' }, h('div', { class: 'h' }, 'Who you know'), h('div', { class: 'muted sub' }, sub))))
+  if (!C.flags.diplomacy) { panel.append(h('p', { class: 'muted' }, 'Meetings and standing are not in this build yet. The game runs without them.')); return panel }
+  if (!charters.length && !crew.length && !company.length) {
+    panel.append(h('p', { class: 'muted' }, 'No one yet. The first time your people see another settlement, a ship or someone on the road, they will speak, and you will answer.'))
+    return panel
+  }
+  if (charters.length) panel.append(section('Charters', ...charters))
+  if (crew.length) panel.append(section('The predecessors', ...crew))
+  if (company.length) panel.append(section('The Company', ...company))
+  return panel
+}
+
+// ---- a party's sheet -----------------------------------------------------------------------------------
+
+/** One line of a ledger: what they remember, what it is worth to them, and how long it lasts. */
+function ledgerRow(s: GameState, l: LedgerEntry): HTMLElement {
+  const sign = l.weight > 0 ? '+' : '−'
+  return h('div', { class: 'ledger-row' },
+    h('span', { class: 'what' }, l.text, l.doubled ? h('small', {}, 'They weigh this double') : null),
+    h('b', { class: l.weight > 0 ? 'gain' : 'loss', 'aria-label': `${l.weight > 0 ? 'plus' : 'minus'} ${Math.abs(l.weight)}` }, `${sign}${Math.abs(l.weight)}`),
+    h('span', { class: 'lasts' }, l.until === null ? 'while it lasts' : `fades in ${plural(Math.max(1, l.until - s.turn), 'turn')}`))
+}
+
+/** The ledger as a section, newest first, or a line saying there is nothing in it yet. */
+export function ledgerSection(s: GameState, id: PartyId): HTMLElement {
+  const lines = ledger(s, id)
+  return section('Why they feel this way', lines.length ? h('div', { class: 'ledger' }, lines.map(l => ledgerRow(s, l))) : muted('Nothing yet. They have no reason to feel one way or the other.'))
+}
+
+/** Good faith, one record across every party: agreements kept, of those that have ended. */
+export function goodFaithLine(s: GameState): HTMLElement {
+  const d = diplomacyOf(s)
+  const ended = d.kept + d.broken
+  const words = ended === 0 ? 'Good faith: no agreement has run its length yet' : `Good faith: you have kept ${d.kept} of ${plural(ended, 'agreement')}`
+  return h('div', { class: 'faith' }, icon('seal', 'pill'), h('span', {}, words))
+}
+
+function goodChips(goods: GoodId[]): HTMLElement {
+  return h('div', { class: 'chips' }, goods.map(g => h('span', { class: 'chip good-chip' }, goodMark(g, 'pill'), h('span', { class: 'word' }, goodWord(g)))))
+}
+
+/** An action that arrives with a later phase of the build: shown, and plainly not yet. */
+function soon(app: App, label: string, what: string, cls = ''): HTMLElement {
+  const b = h('button', { class: 'btn soon' + (cls ? ' ' + cls : ''), type: 'button', 'aria-disabled': 'true', onClick: () => app.toast(`${what} is not in this build yet.`) }, h('span', {}, label), h('small', {}, 'not yet'))
+  return b
+}
+
+/** A party's sheet, mockup 3: face, standing, the ledger, agreements in force, what it wants and
+ *  lives by, and four actions. Gifts are here now; offers, agents and war arrive with their phases
+ *  and show as not yet until then. A settlement of the Crew has its own sheet (the predecessor
+ *  sheet in src/ui/sheets.ts, which renderSheet sends a Crew party to), sharing the parts of this one. */
+export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
+  const info = partyInfo(s, id)
+  if (!info) return app.renderQueue()
+  const met = hasMet(s, id)
+  const sub = info.kind === 'charter' ? `${info.speaker}, director` : 'Its assessor for this coast'
+  const panel = h('div', { class: 'panel party' },
+    h('div', { class: 'sheet-head hero' },
+      button('‹', () => app.back(), 'back'),
+      partyBadge(s, id, 'large'),
+      h('div', { class: 'sheet-title' }, h('div', { class: 'h' }, met ? info.name : 'A charter not yet met'), h('div', { class: 'muted sub' }, met ? sub : 'Seen, and not yet met'), met ? stateChip(s, info) : null)))
+  if (!met) {
+    const waiting = diplomacyOf(s).meeting === id
+    panel.append(h('p', { class: 'muted' }, waiting ? 'They are waiting for your answer.' : 'They will speak when your people next see theirs. Until then there is no one to send word to.'))
+    if (waiting) panel.append(button('Hear them', () => app.open({ kind: 'meeting', party: id }), 'primary'))
+    return panel
+  }
+  panel.append(standingMeter(s, id))
+  // a rival that has given warning says so here too, with what would hold it back
+  if (info.kind === 'charter' && recordOf(s, id).warned !== null && s.charters[partyOf(id).n].relation !== 'war') {
+    const certain = s.charters[partyOf(id).n].suspicion >= C.rivals.warAt
+    panel.append(h('p', { class: 'warned' }, certain
+      ? 'They will be at war with you next turn. They hold the raids on their ships to be yours, and nothing sent now will change that.'
+      : `They will be at war with you next turn unless their standing rises above ${C.diplomacy.rival.warAt}, the first mark on the meter.`))
+  }
+  panel.append(goodFaithLine(s), ledgerSection(s, id))
+  const terms = agreementsWith(s, id)
+  if (terms.length) panel.append(section('In force', h('div', { class: 'ledger' }, terms.map(a =>
+    h('div', { class: 'ledger-row term' }, h('span', { class: 'what' }, icon('treaty', 'pill'), TERM_LONG[a.term]), h('span', { class: 'lasts' }, `${plural(Math.max(0, a.until - s.turn), 'turn')} left`))))))
+  panel.append(h('div', { class: 'two' },
+    section('They want', goodChips(info.wants), h('p', { class: 'temper' }, info.wantsMost)),
+    info.livesBy.length ? section('They live by', goodChips(info.livesBy), h('p', { class: 'temper' }, `Moved most by ${info.movedBy.charAt(0).toLowerCase()}${info.movedBy.slice(1)}`))
+      : section('Moved most by', h('p', { class: 'temper' }, info.movedBy))))
+  const problem = giftProblem(s, id)
+  if (info.kind === 'company') {
+    panel.append(h('p', { class: 'muted' }, problem ?? ''))
+    if (s.company.demand) panel.append(button('Its demand', () => app.open({ kind: 'demand' }), 'primary'))
+    return panel
+  }
+  panel.append(h('div', { class: 'party-acts' },
+    C.flags.diplomacyTable ? button('Make an offer', () => app.toast('The table is not in this build yet.'), 'primary') : soon(app, 'Make an offer', 'Making an offer'),
+    button('Send a gift', () => { if (problem) app.toast(problem); else app.open({ kind: 'gift', party: id }) }, C.flags.diplomacyTable ? '' : 'primary'),
+    soon(app, 'Place an agent', 'Placing an agent with a charter'),
+    soon(app, 'Declare war', 'Declaring war with an aim', 'danger')))
+  return panel
+}
+
+// ---- the Crew settlement's sheet: the parts it adds to the predecessor sheet --------------------
+
+/** The head of a Crew settlement's sheet once it has been met: the speaker's badge, the
+ *  settlement's name, who speaks for it, and its standing word. */
+export function crewHead(app: App, s: GameState, p: PredecessorSettlement, title: HTMLElement | string, aside: HTMLElement | null): HTMLElement {
+  const id = crewParty(p.id)
+  const info = partyInfo(s, id)!
+  return h('div', { class: 'sheet-head hero' },
+    button('‹', () => app.back(), 'back'),
+    partyBadge(s, id, 'large'),
+    h('div', { class: 'sheet-title' }, h('div', { class: 'h' }, title), h('div', { class: 'muted sub' }, `${info.speaker}, speaker · the Crew`), stateChip(s, info)),
+    aside ? h('div', { class: 'aside' }, aside) : null)
+}
+
+/** Their story so far: how much of the first ship's story has been heard from anyone, what this
+ *  settlement has told, and the asking. Mockup 6. */
+export function storySection(app: App, s: GameState, p: PredecessorSettlement): HTMLElement {
+  const id = crewParty(p.id)
+  const heard = storyHeard(s)
+  const mine = heard.filter(x => x.by.id === p.id)
+  const left = storyLeft(s, p)
+  const trusting = standing(s, id) >= C.diplomacy.crew.trustingAt
+  const open = storyOpen(s, p, trusting)
+  const box = h('div', { class: 'story' },
+    h('div', { class: 'faith' }, icon('word', 'pill'), h('span', {}, `Their story: ${heard.length} of ${plural(storyParts(s), 'part')} heard`)),
+    mine.map(x => h('p', { class: 'told' }, `“${x.text}”`)))
+  if (open) box.append(button(mine.length ? 'And then what happened?' : 'What happened here?', () => app.dispatch({ t: 'askStory', crew: p.id }, 'They told you their part'), 'small'))
+  else if (left > 0 && mine.length) box.append(muted('They will tell more to someone they trust.'))
+  return box
+}
+
+// ---- a gift ------------------------------------------------------------------------------------------
+
+/** Send a gift: gold from the purse, or goods from whichever store holds most of them. Each choice
+ *  says what it would be remembered as now, so nothing is sent that changes nothing. */
+export function giftSheet(app: App, s: GameState, id: PartyId): HTMLElement {
+  const info = partyInfo(s, id)
+  if (!info) return app.renderQueue()
+  const G = C.diplomacy.gift
+  const who = info.kind === 'crew' ? `${info.speaker} of ${info.name}` : info.name
+  const panel = h('div', { class: 'panel gift' },
+    h('div', { class: 'sheet-head hero' },
+      button('‹', () => app.back(), 'back'),
+      partyBadge(s, id, 'large'),
+      h('div', { class: 'sheet-title' }, h('div', { class: 'h' }, `A gift for ${who}`), h('div', { class: 'muted sub' }, `Remembered for ${G.turns} turns`))))
+  const problem = giftProblem(s, id)
+  if (problem) { panel.append(h('p', { class: 'muted' }, problem)); return panel }
+  const each = giftNeeded(s, id, 1)
+  panel.append(h('p', { class: 'muted' }, each === G.per
+    ? `Every ${G.per} gold's worth is one point of standing, up to ${G.most} in one gift. A second gift within ${G.turns} turns counts half.`
+    : `They have had a gift from you lately, so it now takes ${each} gold's worth for each point. That eases ${G.turns} turns after each gift.`))
+  const give = (gift: { gold?: number; good?: GoodId; amount?: number; settlement?: number }, label: string) => { if (app.dispatch({ t: 'gift', party: id, gift }, label)) app.back() }
+  const plus = (w: number) => h('b', { class: 'gain' }, `+${w}`)
+  const purse = s.charters[0].gold
+  const gold = G.offered.map(w => {
+    const need = giftNeeded(s, id, w)
+    const can = need <= purse
+    return h('div', { class: 'line gift-row' + (can ? ' tappable' : ' off'), onClick: can ? () => give({ gold: need }, `Sent ${need} gold`) : undefined },
+      h('span', { class: 'l' }, icon('coin', 'pill'), ` ${fmt(need)} gold`, can ? null : muted(' · not in the purse')), h('span', { class: 'r' }, plus(w)))
+  })
+  panel.append(section('Gold', ...gold))
+  // goods: for each good some store holds enough of to be remembered, the store that holds most
+  const rows: { g: GoodId; wanted: boolean; amount: number; weight: number; from: { id: number; name: string } }[] = []
+  for (const g of Object.keys(GOOD_WORDS) as GoodId[]) {
+    if (g === 'food' || g === 'gold') continue
+    const st = s.settlements.filter(x => x.owner === 0).sort((a, b) => b.stock[g] - a.stock[g])[0]
+    if (!st || st.stock[g] <= 0) continue
+    const unit = giftWorth(s, id, { good: g, amount: 1 })
+    if (unit <= 0) continue
+    // the most whole points the store could buy, and just enough of the good for that
+    const weight = giftWeight(s, id, unit * st.stock[g])
+    if (weight < 1) continue
+    const amount = Math.ceil(giftNeeded(s, id, weight) / unit)
+    rows.push({ g, wanted: info.wants.includes(g), amount, weight, from: { id: st.id, name: st.name } })
+  }
+  rows.sort((a, b) => Number(b.wanted) - Number(a.wanted) || sellPrice(s, b.g) - sellPrice(s, a.g))
+  panel.append(section('Goods', ...(rows.length ? rows.slice(0, 6).map(r =>
+    h('div', { class: 'line gift-row tappable', onClick: () => give({ good: r.g, amount: r.amount, settlement: r.from.id }, `Sent ${r.amount} ${goodWord(r.g)}`) },
+      h('span', { class: 'l' }, goodMark(r.g, 'pill'), ` ${fmt(r.amount)} ${goodWord(r.g)} `, muted(`from ${r.from.name}`), r.wanted ? h('small', { class: 'wanted' }, 'they want this') : null),
+      h('span', { class: 'r' }, plus(r.weight))))
+    : [muted(`No store holds ${each} gold's worth of any one good.`)])))
+  return panel
+}

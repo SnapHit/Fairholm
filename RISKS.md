@@ -177,6 +177,17 @@ Places where a change in one file breaks something in a distant file without the
   build wrote it. If `WORLDGEN_VERSION` ever moves, the fixture is turned away by design and the
   test that loads it must be retired with a note, not patched.
 
+- **A first meeting stops the turn in the interface, and so stops any rig that ends turns through
+  it.** `App.endTurn` returns without ending the turn while a meeting is open (DECISIONS.md 210,
+  216). The smoke test and the older shot rigs press End turn through the app and answer nothing;
+  they pass today because their seeds meet nobody in the turns they play. A rig whose game sights
+  someone must answer first (`app.answerMeeting(0)`), as `scripts/shots-diplomacy.mjs` does, or it
+  will sit on one turn. The simulation's own `endTurn` action is not refused, so tests are safe.
+- **The portraits are found by name.** A party's painting is `public/portraits/<name>.webp` and its
+  badge `<name>-badge.webp`, the names coming from `C.diplomacy.portraits`, the Crew's four crops and
+  `assessor`. Nothing checks the files exist; a missing one is a broken picture in a sheet.
+  `scripts/shots-diplomacy.mjs` fails on a picture that did not load.
+
 - **Signatory indices are hard-coded in seven files.** `SIGNATORIES` in `src/sim/grievance.ts` is
   the list; its effects are checked by bare integers elsewhere: 0 and 9 in `src/sim/settlement.ts`
   (`buildable`), 1 in `src/sim/market.ts` (`buyPrice`), 3 in `src/sim/orders.ts`, 4 in

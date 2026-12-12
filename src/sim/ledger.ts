@@ -7,7 +7,7 @@
 // making a circle. The functions that write are called only from inside applyAction: by an action,
 // or by a system in the turn.
 
-import type { GameState, Diplomacy, PartyRecord, PartyId, LedgerLine, LedgerKind, Agreement, AgreementTerm } from './state'
+import type { GameState, Diplomacy, PartyRecord, PartyId, LedgerLine, LedgerKind, Agreement, AgreementTerm, Charter } from './state'
 import { C } from './constants'
 
 export const COMPANY: PartyId = 'company'
@@ -99,6 +99,17 @@ export function agree(s: GameState, id: PartyId, term: AgreementTerm, turns: num
   const a: Agreement = { id: d.nextAgreement++, party: id, term, since: s.turn, until: s.turn + turns }
   d.agreements = [...d.agreements.filter(x => !(x.party === id && x.term === term)), a]
   return a
+}
+
+/** The charter whose line a settlement founded on a tile would cross: one with a line in force and
+ *  a settlement of its own within the line's reach of the tile. Null where it would cross none. */
+export function lineCrossedAt(s: GameState, tile: number): Charter | null {
+  const w = s.world.width, x = tile % w, z = Math.floor(tile / w)
+  for (const ch of s.charters) {
+    if (ch.player || !inForce(s, charterParty(ch.id), 'line')) continue
+    if (s.settlements.some(st => st.owner === ch.id && Math.max(Math.abs((st.tile % w) - x), Math.abs(Math.floor(st.tile / w) - z)) <= C.diplomacy.line.radius)) return ch
+  }
+  return null
 }
 
 function faith(s: GameState, by: number) {

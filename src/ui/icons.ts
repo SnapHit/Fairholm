@@ -24,6 +24,8 @@ const OTHER_ICONS = [
   'coin', 'word', 'resolve', 'colonist',
   'sprout', 'sun', 'leaf', 'frost',
   'crate', 'cannon', 'sail', 'seal', 'banner',
+  // diplomacy: an agreement in force
+  'treaty',
 ] as const
 
 export type IconName = GoodId | typeof OTHER_ICONS[number]

@@ -270,6 +270,7 @@ export const TOKENS: Record<string, string> = {
   '--splash-ms': '1600ms',
   '--hold-ring-hole': '22px',
   '--sheet-max-h': '72vh',
+  '--sheet-tall-h': '78vh',        // a first meeting: the speaker, their words and three answers over the bar
   '--runsum-max-h': '50vh',       // what the turns that ran on brought, at most half the screen
   '--bar-h': '56px',
   '--sheet-handle-h': '22px',
@@ -405,6 +406,26 @@ export const TOKENS: Record<string, string> = {
   '--fleet-person': '0.42rem',
   '--fleet-gap': '3px',
   '--wave-person': '1rem',
+  /** Diplomacy (src/ui/diplomacy.ts, DECISIONS.md 216). The speaker at the head of a first meeting:
+   *  the band they stand in, and the height the whole figure is drawn at, so the band's foot cuts
+   *  it at the waist. A party's badge, in a list and at the head of its sheet, and the ring round
+   *  it. The standing meter: its track from hostile to close, and the knob. A ledger's columns. */
+  '--portrait-band': '10rem',      // 160
+  '--portrait-figure': '15.5rem',  // 248: the head and shoulders to the waist fill the band
+  '--portrait-w': '10.25rem',
+  '--badge': '3rem',               // 48
+  '--badge-large': '3.75rem',      // 60
+  '--badge-ring': '2px',
+  '--badge-blank': 'rgba(233,226,204,0.08)',
+  '--standing-h': '6px',
+  '--standing-knob': '16px',
+  '--standing-track': 'linear-gradient(90deg, var(--loss) 0%, var(--warn) 42%, #a9ad7c 62%, var(--chance) 100%)',
+  '--ledger-weight-w': '2.25rem',
+  '--ledger-lasts-w': '6.75rem',
+  '--chip-peace': 'rgba(111,183,160,0.18)',
+  '--chip-tense': 'rgba(227,164,74,0.2)',
+  '--chip-war': 'rgba(216,85,62,0.24)',
+  '--answer-line': 'rgba(233,226,204,0.16)',
   /** The arrow between what goes into a building and what comes out: its width and its line. */
   '--into-w': '0.875rem',
   '--into-h': '0.625',

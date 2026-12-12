@@ -285,7 +285,7 @@ function matureShots(view, f) {
     ['19-tile', { kind: 'tile', tile: f.tile }],
     ['20-declaration', { kind: 'declaration' }],
     ['21-signatories', { kind: 'signatories' }],
-    ['22-rivals', { kind: 'rivals' }],
+    ['22-known', { kind: 'known' }],
     ['23-predecessor', { kind: 'predecessor', id: 0 }],
     ['24-orders', { kind: 'orders', settlement: f.st }],
     ['25-glossary-word', { kind: 'glossary', key: 'word' }],

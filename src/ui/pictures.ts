@@ -200,6 +200,8 @@ const QUEUE_ICONS: Record<string, IconName> = {
   buildStalled: 'frame', inputWasted: 'crate', workerWasted: 'colonist', masterMisplaced: 'colonist',
   schoolStalled: 'colonist', schoolFutile: 'colonist', schoolIdle: 'colonist', machineStarved: 'instruments',
   purposeLost: 'sprout', exploreDone: 'colonist', haulEmpty: 'crate',
+  // diplomacy: a first meeting in the bar (in the queue's list it is led by the speaker's badge)
+  firstMeeting: 'seal',
 }
 
 /** The first good a sentence names, gold aside: in a sentence gold is as often money as the good. */
@@ -220,7 +222,7 @@ function bannerFor(s: GameState, charter: number | null, size: IconSize): SVGSVG
  *  else the icon for its kind. */
 export function queueIcon(s: GameState, group: string, key: string, size: IconSize = 'tile'): SVGSVGElement | null {
   if (group === 'dumping') { const g = key.split(':')[1]; if (g && isGood(g)) return icon(g, size) }
-  if (group === 'tense') return bannerFor(s, Number(key.split(':')[1]), size)
+  if (group === 'tense' || group === 'warning') return bannerFor(s, Number(key.split(':')[1]), size)
   const name = QUEUE_ICONS[group]
   return name ? icon(name, size) : null
 }

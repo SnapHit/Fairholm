@@ -17,6 +17,7 @@ import { tileOffers, tileYield, foodBalance, clerksRequired } from './labour'
 import { neighbours8, isLand, isCoastal, sailingDistance, landingViable, dist } from './worldgen'
 import { findPath } from './units'
 import { sightOf } from './fog'
+import { lineCrossedAt } from './ledger'
 
 /** How good a settlement would be here: the best yield of each ring tile, food counting for more,
  *  plus a little for water beside it and a river through it. The settlement's own tile yields its
@@ -88,6 +89,8 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
     if (foundingProblem(s, i) !== null) continue
     if (s.settlements.some(st => st.owner > 0 && dist(w, st.tile, i) < C.autopilot.rivalClearance)) continue
     if (s.predecessors.some(p => p.territory.includes(i))) continue
+    // nor inside a line agreed with a charter, where founding would break it (DECISIONS.md 215)
+    if (lineCrossedAt(s, i)) continue
     // ground nobody has seen is a guess; a settler walking to it sees it on the way
     const score = siteScore(s, i) + (isCoastal(w, h, tiles, i) ? C.autopilot.coastalSiteBonus : 0) - d - (t.explored ? 0 : C.autopilot.unseenSitePenalty)
     found.push({ i, score })

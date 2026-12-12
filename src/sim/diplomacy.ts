@@ -194,7 +194,7 @@ export function standingWord(s: GameState, id: PartyId, value = standing(s, id))
  *  in sight for the first time is marked as sighted, and, once the first settlement stands and no
  *  meeting has opened this turn, the nearest one waiting opens its first meeting. A settlement is
  *  sighted on the turn it was last seen (so one passed on the way is not missed), a unit or a ship
- *  while it is in sight now. A game loaded from before diplomacy has nobody sighted, so each party
+ *  while it is in sight now; never a raider without colours, which nobody can put a name to. A game loaded from before diplomacy has nobody sighted, so each party
  *  already known is met at its next sighting. */
 export function noteContact(s: GameState, mask: Uint8Array) {
   if (!C.flags.diplomacy) return
@@ -209,7 +209,7 @@ export function noteContact(s: GameState, mask: Uint8Array) {
     const id = charterParty(ch.id)
     const r = recordOf(s, id)
     if (r.met !== null || r.sighted !== null) continue
-    sight(id, s.settlements.find(x => x.owner === ch.id && x.seen?.turn === s.turn)?.tile ?? s.units.find(u => u.owner === ch.id && mask[u.tile] === 1)?.tile)
+    sight(id, s.settlements.find(x => x.owner === ch.id && x.seen?.turn === s.turn)?.tile ?? s.units.find(u => u.owner === ch.id && mask[u.tile] === 1 && !(u.kind === 'raider' && !u.flagged))?.tile)
   }
   for (const p of s.predecessors) {
     const id = crewParty(p.id)
@@ -433,7 +433,7 @@ export const diplomacySystem: System = {
       if (script) {
         out.push({
           key: `meeting:${d.meeting}`, group: 'firstMeeting', type: 1, title: `${script.speaker} wants a word`, short: 'A first meeting',
-          body: `${script.who}. "${script.words}"`, party: d.meeting, tile: recordOf(s, d.meeting).at ?? undefined, magnitude: 50, since: d.meetingTurn,
+          body: `\u201c${script.words}\u201d`, party: d.meeting, tile: recordOf(s, d.meeting).at ?? undefined, magnitude: 50, since: d.meetingTurn,
           choices: script.answers.map((a, i) => ({ label: a.label, hint: a.effect, action: { t: 'answerMeeting', choice: i } })), opens: 'meeting',
         })
       }

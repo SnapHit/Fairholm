@@ -11,6 +11,7 @@ import { foundingProblem } from './settlement'
 import { unseenLandNear, bestSites, nearbyFrontier } from './autopilot'
 import { isHull } from './units'
 import { dist } from './worldgen'
+import { lineCrossedAt } from './ledger'
 
 /** Plural titles for grouped conditions. The group key is the condition, not the settlement. Each
  *  fits the queue bar on a phone beside End turn, about thirty characters (decision 196). */
@@ -65,7 +66,9 @@ function unitItems(s: GameState): QueueItem[] {
       const lander = u.kind === 'lander'
       // a colonist standing where it may found is offered Found here; elsewhere the card says where
       // the marked ground is, which shows on the map while it is chosen (DECISIONS.md 195)
-      const canFound = u.kind === 'colonist' && s.settlements.some(x => x.owner === 0) && !s.settlements.some(x => x.tile === u.tile) && foundingProblem(s, u.tile) === null
+      // (never where it would break a line agreed with a charter: its own card warns and still lets
+      // the player choose to; the queue does not offer it as a fix, DECISIONS.md 215)
+      const canFound = u.kind === 'colonist' && s.settlements.some(x => x.owner === 0) && !s.settlements.some(x => x.tile === u.tile) && foundingProblem(s, u.tile) === null && !lineCrossedAt(s, u.tile)
       const colonistBody = canFound ? 'It stands on ground it can found a settlement on. Found here, or hold where you want it to go and let go to set off.'
         : 'Tap it, and the best ground for a settlement within a walk is marked. Hold a marked place and let go to walk there, then found; or walk it home to rejoin.'
       // or it goes on looking by itself, and stops when it sees ground fit for a settlement

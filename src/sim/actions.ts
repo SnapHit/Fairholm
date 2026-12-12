@@ -27,10 +27,9 @@ import { reveal } from './fog'
 import { offerToPredecessor, learnFromPredecessor, stationAgent, scoutPredecessor } from './predecessors'
 import { buildHull, raidTarget } from './naval'
 import { signatoryList } from './grievance'
-import { emptyDiplomacy, inForce, breakAgreement, charterParty } from './ledger'
+import { emptyDiplomacy, inForce, breakAgreement, charterParty, lineCrossedAt } from './ledger'
 import { noteContact, giveGift, askStory, type Gift } from './diplomacy'
 import { answerMeeting } from './meetings'
-import { dist } from './worldgen'
 
 export type Action =
   | { t: 'assignWorker'; settlement: number; colonist: number; job: Job }
@@ -661,16 +660,6 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
   return s
 }
 
-/** The charter whose line a settlement founded on a tile would cross: one with a line in force and
- *  a settlement within its reach of the tile. Null where it crosses none. */
-export function lineCrossedAt(s: GameState, tile: number): Charter | null {
-  for (const ch of s.charters) {
-    if (ch.player || !inForce(s, charterParty(ch.id), 'line')) continue
-    if (s.settlements.some(x => x.owner === ch.id && dist(s.world.width, x.tile, tile) <= C.diplomacy.line.radius)) return ch
-  }
-  return null
-}
-
 /** Founding inside a line agreed with a charter breaks it: the agreement ends, the charter
  *  remembers, and good faith is the worse for it with everyone (build brief section 7). */
 function crossedLines(s: GameState, tile: number, name: string, ctx: TurnContext) {
@@ -712,4 +701,5 @@ export function updateIntent(s: GameState) {
   s.intent = C.session.intentDefault
 }
 
+export { lineCrossedAt }
 export { deriveQueue, SYSTEMS, next, fork, storageCapacity, isCoastalSettlement, isHull, maxMoves, GOODS, emptyStock, signatoryList, raidTarget, scoutPredecessor, type MapSize, type LandShape }

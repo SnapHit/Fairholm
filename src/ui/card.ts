@@ -14,6 +14,7 @@ import { maxMoves, unitAttack, unitDefence, isHull } from '../sim/units'
 import { neighbours8, isLand } from '../sim/worldgen'
 import { foundingProblem } from '../sim/settlement'
 import { siteReport } from '../sim/autopilot'
+import { lineCrossedAt } from '../sim/actions'
 import { tileOffers, tileYield } from '../sim/labour'
 import { sightMask, unitVisible, settlementKnown } from '../sim/fog'
 import { C } from '../sim/constants'
@@ -157,8 +158,10 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
     // a colonist founds where it stands, once the lander has founded the first settlement
     if (u.kind === 'colonist' && s.settlements.some(x => x.owner === 0) && !s.settlements.some(x => x.tile === u.tile) && foundingProblem(s, u.tile) === null) {
       const site = siteReport(s, u.tile)
-      bits.push(`here: ${site.words}`)
-      if (site.poor) card.warn = true
+      // inside a line agreed with a charter, founding breaks it: said before, not after (DECISIONS.md 215)
+      const crossed = lineCrossedAt(s, u.tile)
+      bits.push(crossed ? `here is inside the line agreed with ${crossed.name}: founding breaks it` : `here: ${site.words}`)
+      if (site.poor || crossed) card.warn = true
       actions.push(button('Found here', () => { void app.found(u.id, u.tile) }, 'go'))
     }
   }

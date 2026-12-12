@@ -300,6 +300,8 @@ body {
   /* the queue bar stays over every sheet, so the turn is always one tap away */
   padding-bottom: calc(var(--bar-h) + var(--safe-bottom) + var(--space-6));
 }
+/* a first meeting stands taller, so its answers are all in view over the bar (DECISIONS.md 216) */
+#sheet.tall { max-height: var(--sheet-tall-h); }
 /* the settlement screen and anything else that wants the whole display */
 #sheet.full { top: 0; max-height: none; border-radius: 0; }
 #sheet.full .grip { display: none; }
@@ -600,18 +602,6 @@ p { margin: var(--space-3) 0; }
 .signatory .what { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-small); color: var(--ink-dim); }
 .signatory.signed .r { color: var(--ink); }
 /* the other charters: each its banner, where it stands on the track, and how many settlements */
-.rivals { display: flex; flex-direction: column; gap: var(--board-gap); margin: var(--space-5) 0; }
-.rival {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "flag who count" "flag track count";
-  align-items: center; column-gap: var(--space-5); row-gap: var(--space-2);
-  padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--board-tile);
-}
-.rival > .ic { grid-area: flag; }
-.rival .who { grid-area: who; display: flex; flex-direction: column; min-width: 0; }
-.rival .relation { grid-area: track; }
-.rival .count { grid-area: count; display: flex; flex-direction: column; align-items: center; font-variant-numeric: lining-nums tabular-nums; }
-.rival .count b { font-size: var(--text-display); line-height: var(--leading-tight); }
-.rival .count small { font-size: var(--text-tiny); color: var(--ink-dim); }
 .relation { display: flex; flex-direction: column; gap: var(--space-1); width: 100%; max-width: var(--relation-w); }
 .relation .rail { position: relative; display: flex; justify-content: space-between; align-items: center; height: var(--relation-dot); }
 .relation .rail::before {
@@ -1160,3 +1150,123 @@ input[type=text] {
 /* a question with two answers, one under the other and the safe one first */
 .screen.ask .choices { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
 .screen .line { border: none; padding: var(--space-2) 0; min-height: 0; display: block; color: var(--ink-dim); }
+
+/* ---- diplomacy: the first meeting, who you know, a party's sheet, a gift (src/ui/diplomacy.ts) ---- */
+/* The speaker stands in a band at the head of the sheet, lit in their own colour, and the band's foot
+   cuts the painting at the waist. */
+.meeting { padding-top: 0; }
+.mt-band {
+  position: relative; display: flex; align-items: flex-end; gap: var(--space-6);
+  height: var(--portrait-band); margin: 0 calc(-1 * var(--space-6)); padding: 0 var(--space-6);
+  overflow: hidden; border-bottom: var(--line-hair) solid var(--line);
+  background:
+    radial-gradient(ellipse 70% 120% at 18% 70%, color-mix(in srgb, var(--party) 62%, var(--ink) 10%) 0%, transparent 72%),
+    linear-gradient(180deg, transparent, color-mix(in srgb, var(--party) 30%, transparent));
+}
+.mt-portrait { flex: none; align-self: flex-start; width: var(--portrait-w); height: 100%; display: flex; justify-content: center; }
+.mt-portrait .portrait { height: var(--portrait-figure); width: auto; max-width: none; margin-top: var(--space-4); user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45)); }
+.mt-who { flex: 1; min-width: 0; padding-bottom: var(--space-6); }
+.mt-who .name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: clamp(var(--text-head), 6.6cqw, var(--text-display)); line-height: var(--leading-tight); text-shadow: var(--shadow-text); }
+.mt-who .role { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-body); }
+.mt-who .swatch { flex: none; width: var(--space-4); height: 0.85em; border-radius: 2px; background: var(--party); box-shadow: 0 0 0 var(--line-hair) var(--answer-line); transform: translateY(1px); }
+.mt-who .where { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
+.mt-words { font-size: var(--text-lead); line-height: 1.4; margin: var(--space-5) 0 var(--space-5); }
+.mt-answers, .card-actions.answers { display: flex; flex-direction: column; gap: var(--space-3); }
+.answer {
+  display: flex; flex-direction: column; gap: var(--space-1); width: 100%; text-align: left;
+  font: inherit; color: var(--ink); background: var(--surface-raised); cursor: pointer;
+  border: var(--line-hair) solid var(--answer-line); border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-6); min-height: var(--tap-min);
+}
+.answer:active { transform: translateY(1px); filter: brightness(1.1); }
+.answer b { font-size: var(--text-body); font-weight: var(--weight-strong); }
+.answer span { color: var(--ink-dim); font-size: var(--text-small); }
+.card-actions.answers .answer { background: var(--surface-panel); padding: var(--space-4) var(--space-5); }
+.card-actions.answers .answer b { font-size: var(--text-body); }
+.mt-note { text-align: center; color: var(--ink-dim); font-size: var(--text-small); margin: var(--space-4) 0 0; }
+#app.landscape .mt-band { margin-top: calc(-1 * var(--space-6)); }
+
+/* A party's badge: a round crop of the speaker's head, ringed in the party's colour. Seen and not
+   yet met, a blank banner. */
+.badge {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--badge); height: var(--badge); border-radius: var(--radius-pill); overflow: hidden;
+  background: color-mix(in srgb, var(--party, var(--line)) 55%, var(--surface-sunk));
+  box-shadow: 0 0 0 var(--badge-ring) color-mix(in srgb, var(--party, var(--line)) 70%, var(--ink) 18%);
+}
+.badge img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.badge.large { width: var(--badge-large); height: var(--badge-large); }
+.badge.blank { background: var(--badge-blank); box-shadow: 0 0 0 var(--badge-ring) var(--line); color: var(--ink-faint); }
+.card-lead .badge { margin-top: var(--space-1); }
+
+/* Standing: a track from hostile to close, a knob where they stand, the word under the middle. */
+.standing { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) 0; }
+.standing .track { position: relative; display: block; height: var(--standing-h); border-radius: var(--radius-pill); background: var(--standing-track); margin: calc((var(--standing-knob) - var(--standing-h)) / 2) calc(var(--standing-knob) / 2); }
+.standing .knob {
+  position: absolute; top: 50%; left: calc(var(--at) * 100%); width: var(--standing-knob); height: var(--standing-knob);
+  border-radius: var(--radius-pill); background: var(--ink); transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px var(--surface-panel);
+}
+.standing .tick { position: absolute; top: calc(-1 * var(--tick-over)); bottom: calc(-1 * var(--tick-over)); left: calc(var(--at) * 100%); width: var(--tick-w); margin-left: calc(var(--tick-w) / -2); background: var(--ink-dim); border-radius: 1px; }
+.warned { color: var(--warn); margin: var(--space-3) 0; }
+.standing .ends { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--text-tiny); color: var(--ink-faint); }
+.standing .ends b { color: var(--ink); font-size: var(--text-small); font-weight: var(--weight-strong); }
+.known .standing .knob { box-shadow: 0 0 0 3px var(--surface-raised); }
+
+.state-chip { display: inline-block; flex: none; padding: var(--space-1) var(--space-5); border-radius: var(--radius-pill); font-size: var(--text-small); line-height: 1.5; white-space: nowrap; background: var(--chip-peace); }
+.state-chip.tense, .state-chip.wary { background: var(--chip-tense); }
+.state-chip.war, .state-chip.hostile, .state-chip.fell { background: var(--chip-war); box-shadow: inset 0 0 0 var(--line-hair) var(--loss); }
+.sheet-title .state-chip { margin-top: var(--space-3); }
+
+/* Who you know: a card a party, its badge beside its name, standing and agreements. */
+.known {
+  display: flex; align-items: flex-start; gap: var(--space-6); width: 100%; text-align: left;
+  font: inherit; color: var(--ink); background: var(--surface-raised); cursor: pointer;
+  border: none; border-radius: var(--radius-md); padding: var(--space-6); margin: var(--space-4) 0;
+}
+.known:active { filter: brightness(1.1); }
+.known .kn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.known .kn-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.known .kn-name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: var(--text-title); line-height: var(--leading-tight); min-width: 0; }
+.known .kn-sub { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
+.known .standing { margin: var(--space-4) 0 0; }
+.known .kn-terms { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin-top: var(--space-4); color: var(--ink-dim); font-size: var(--text-small); }
+.known .kn-terms span { display: inline-flex; align-items: center; gap: var(--space-3); }
+.known.blank { align-items: center; background: transparent; box-shadow: inset 0 0 0 var(--line-hair) var(--line); }
+.known.blank .kn-name { color: var(--ink-dim); }
+
+/* A party's sheet: good faith, the ledger, what is in force, what they want, and the four actions. */
+.faith { display: flex; align-items: center; gap: var(--space-4); color: var(--ink-dim); font-size: var(--text-body); margin: var(--space-4) 0; }
+.ledger { display: flex; flex-direction: column; }
+.ledger-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--ledger-weight-w) var(--ledger-lasts-w); align-items: center; column-gap: var(--space-4);
+  padding: var(--space-4) 0; border-bottom: var(--line-hair) solid var(--line-soft); min-height: var(--control-h-small);
+}
+.ledger-row:last-child { border-bottom: none; }
+.ledger-row .what { min-width: 0; display: flex; flex-direction: column; }
+.ledger-row .what small { color: var(--ink-faint); font-size: var(--text-tiny); }
+.ledger-row b { text-align: right; font-size: var(--text-lead); font-variant-numeric: lining-nums tabular-nums; }
+.ledger-row b.gain { color: var(--gain); }
+.ledger-row b.loss { color: var(--loss); }
+.ledger-row .lasts { text-align: right; color: var(--ink-dim); font-size: var(--text-small); }
+.ledger-row.term { grid-template-columns: minmax(0, 1fr) auto; }
+.ledger-row.term .what { flex-direction: row; align-items: center; gap: var(--space-4); }
+.party .two { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-6); }
+.party .two .section { margin: var(--space-5) 0; min-width: 0; }
+.party .temper { color: var(--ink-dim); font-size: var(--text-small); margin: var(--space-3) 0 0; }
+.party-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: var(--space-6); }
+.party-acts .btn { padding-left: var(--space-4); padding-right: var(--space-4); min-height: var(--tap-min); }
+.btn.soon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; opacity: var(--gated); line-height: 1.15; }
+.btn.soon small { font-size: var(--text-micro); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+
+/* The Crew settlement's sheet: their story so far, and what they teach. */
+.story { margin: var(--space-4) 0 var(--space-5); }
+.story .told { margin: var(--space-3) 0; padding-left: var(--space-6); border-left: var(--line-accent) solid var(--line); color: var(--ink); font-size: var(--text-body); }
+.story .btn { margin-top: var(--space-2); }
+.teaches { margin: var(--space-4) 0; color: var(--ink-dim); }
+
+/* A gift: each choice with what it would be remembered as. */
+.gift-row .l { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); white-space: pre-wrap; }
+.gift-row .r b { font-size: var(--text-lead); color: var(--gain); font-variant-numeric: lining-nums tabular-nums; }
+.gift-row.off { opacity: var(--gated); }
+.gift-row .wanted { color: var(--chance); font-size: var(--text-tiny); letter-spacing: var(--tracking-caps); text-transform: uppercase; }

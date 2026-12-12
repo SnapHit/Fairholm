@@ -23,7 +23,9 @@ import { AUTO_TURN_QUIET_MS, AUTO_TURN_PAUSE_MS } from './theme'
 /** The groups that stop a run every turn they stand, seen or not. */
 // The lander at sea with no orders is among them: before the first settlement nothing happens by
 // waiting, and three turns went by on a first game with the lander where it came down (decision 202)
-const ALWAYS_STOPS = new Set(['hunger', 'threat', 'wave', 'blockade', 'sail', 'demand', 'lander'])
+// A first meeting must be answered before the turn ends, and a rival's warning has a turn to run:
+// both stop a run every time they stand (build brief "diplomacy and conquest", section 6)
+const ALWAYS_STOPS = new Set(['hunger', 'threat', 'wave', 'blockade', 'sail', 'demand', 'lander', 'firstMeeting', 'warning'])
 
 /** What the runner needs of the app. */
 export interface RunnerHost {

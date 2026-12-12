@@ -1,6 +1,7 @@
 // The sheets. Each is a function of the app and a spec, returning DOM for the bottom third.
 // Everything that changes state goes through app.dispatch, so it is undoable and never a dialog.
 
+import type { PartyId } from '../sim/state'
 import type { GameState, Settlement, Unit, Colonist, GoodId, BuildId, BuildingLine, TileGood, LandKind, Purpose, HullKind, Difficulty, MapSize, LandShape, GoodRule, SurplusDestination, SignatoryCategory } from '../sim/state'
 import { GOODS, BUILDING_LINES } from '../sim/state'
 import { C } from '../sim/constants'
@@ -31,11 +32,14 @@ import { oddsWords } from './route'
 import { icon, isGood, SEASON_ICONS, type IconName } from './icons'
 import { season } from '../sim/turn'
 import { goodMark, buildingPicture, unitPicture, personPicture, intoArrow, dispatchIcon, queueIcon } from './pictures'
-import { priceGauge, fillBar, pips, sealRow, relationTrack } from './meters'
+import { priceGauge, fillBar, pips, sealRow } from './meters'
 import { STORE_WARM, PLACE_BOX_REM, PLACE_TILES_SHOWN, RING_PICTURES_KEPT } from './theme'
 import { ringPixels } from './ring'
 import { RING_PICTURE } from '../render/look'
 import type { Action } from '../sim/actions'
+import { meetingSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection } from './diplomacy'
+import { hasMet, crewParty, charterParty, diplomacyOf } from '../sim/ledger'
+import { giftProblem } from '../sim/diplomacy'
 
 export type SheetSpec =
   | { kind: 'queue' } | { kind: 'fold' } | { kind: 'group'; group: string }
@@ -52,7 +56,9 @@ export type SheetSpec =
   | { kind: 'educate'; settlement: number } | { kind: 'hulls'; settlement: number } | { kind: 'rename'; settlement: number }
   | { kind: 'unit'; id: number } | { kind: 'cargo'; id: number } | { kind: 'tile'; tile: number } | { kind: 'stack'; tile: number }
   | { kind: 'demand' } | { kind: 'glossary'; key: string } | { kind: 'dispatch' }
-  | { kind: 'signatories' } | { kind: 'predecessor'; id: number } | { kind: 'rivals' } | { kind: 'declaration' }
+  | { kind: 'signatories' } | { kind: 'predecessor'; id: number } | { kind: 'declaration' }
+  /** Diplomacy (src/ui/diplomacy.ts): the first meeting that is open, who you know, one party, a gift. */
+  | { kind: 'meeting'; party: PartyId } | { kind: 'known' } | { kind: 'party'; party: PartyId } | { kind: 'gift'; party: PartyId }
   | { kind: 'authoring' }
   | { kind: 'menu' } | { kind: 'newgame' } | { kind: 'intent' } | { kind: 'settings' }
 
@@ -64,7 +70,7 @@ const FOREST_NAMES: Record<string, string> = FOREST_WORDS
 const PRIME_NAMES: Record<string, string> = PRIME_WORDS
 const PURPOSES: Purpose[] = ['food', 'timber', 'ore', 'gold', 'horses', 'flax', 'hemp', 'madder', 'bloom', 'industry', 'civic']
 
-function header(app: App, title: (HTMLElement | string)[] | string, sub?: string): HTMLElement {
+export function header(app: App, title: (HTMLElement | string)[] | string, sub?: string): HTMLElement {
   return h('div', { class: 'sheet-head' },
     button('‹', () => app.back(), 'back'),
     h('div', { class: 'sheet-title' }, h('div', { class: 'h' }, title), sub ? muted(sub) : null),
@@ -95,11 +101,11 @@ function T(app: App, key: string, label?: string): HTMLElement {
 
 type Kids = HTMLElement | string | null | false | undefined | Kids[]
 
-function section(title: string, ...children: Kids[]): HTMLElement {
+export function section(title: string, ...children: Kids[]): HTMLElement {
   return h('div', { class: 'section' }, h('div', { class: 'section-title' }, title), ...children)
 }
 
-function line(left: Kids, right?: Kids, onTap?: () => void): HTMLElement {
+export function line(left: Kids, right?: Kids, onTap?: () => void): HTMLElement {
   return h('div', { class: 'line' + (onTap ? ' tappable' : ''), onClick: onTap }, h('span', { class: 'l' }, left), right !== undefined ? h('span', { class: 'r' }, right) : null)
 }
 
@@ -146,7 +152,10 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'signatories': return signatoriesSheet(app, s)
     case 'predecessor': return predecessorSheet(app, s, spec.id)
     case 'authoring': return app.authoring ? authoringSheet(app, s, app.authoring) : app.renderQueue()
-    case 'rivals': return rivalsSheet(app, s)
+    case 'known': return knownSheet(app, s)
+    case 'meeting': return meetingSheet(app, s, spec.party)
+    case 'party': return spec.party.startsWith('crew:') ? predecessorSheet(app, s, Number(spec.party.split(':')[1])) : partySheet(app, s, spec.party)
+    case 'gift': return giftSheet(app, s, spec.party)
     case 'declaration': return declarationSheet(app, s)
     case 'menu': return menuSheet(app, s)
     case 'newgame': return newGameSheet(app, s)
@@ -1123,7 +1132,7 @@ function tileSheet(app: App, s: GameState, tile: number): HTMLElement {
   if (owner) panel.append(muted(`${owner.player ? 'Your' : owner.name + "'s"} ground.`))
   if (pred) panel.append(line([T(app, 'predecessor', pred.name), muted(' ground')], 'open', () => app.open({ kind: 'predecessor', id: pred.id })))
   const st = s.settlements.find(x => x.tile === tile)
-  if (st) panel.append(line([st.owner === 0 ? st.name : `${st.name} (${s.charters[st.owner]?.name})`], st.owner === 0 ? 'open' : `${st.abstractPop} people`, st.owner === 0 ? () => app.open({ kind: 'settlement', id: st.id }) : undefined))
+  if (st) panel.append(line([st.owner === 0 ? st.name : `${st.name} (${s.charters[st.owner]?.name})`], st.owner === 0 ? 'open' : `${st.abstractPop} people`, st.owner === 0 ? () => app.open({ kind: 'settlement', id: st.id }) : C.flags.diplomacy && st.owner > 0 ? () => app.open({ kind: 'party', party: charterParty(st.owner) }) : undefined))
   const units = s.units.filter(u => u.tile === tile && app.scene.unitPositions.has(u.id))
   if (units.length) panel.append(section('Here', ...units.map(u => line([unitLabel(u.kind), muted(` · ${u.owner === 0 ? 'yours' : u.owner === -1 ? 'the Company' : s.charters[u.owner]?.name}`)], u.owner === 0 ? 'select' : `${unitAttack(u, 'open')}/${unitDefence(u, !!st)}`, u.owner === 0 ? () => app.select(u.id) : undefined))))
   // assign a worker from a settlement in reach
@@ -1269,9 +1278,16 @@ function predecessorSheet(app: App, s: GameState, id: number): HTMLElement {
   const u = s.units.find(x => x.id === app.scene.cam.view.activeUnit && x.owner === 0)
   const w = s.world.width
   const adjacent = u ? Math.abs((p.tile % w) - (u.tile % w)) <= 1 && Math.abs(Math.floor(p.tile / w) - Math.floor(u.tile / w)) <= 1 : false
-  // led by the crop they teach; what they want and what they have as icons (build brief phase 4)
-  const panel = h('div', { class: 'panel' }, heroHeader(app, goodMark(p.teaches, 'hero'), [T(app, 'predecessor', p.name)],
-    h('span', { class: 'figs' }, h('span', {}, 'teaches ', h('span', { class: 'ic-word' }, goodMark(p.teaches), GOOD_NAMES[p.teaches].toLowerCase())), p.taught ? muted('taught') : null)))
+  // Once met, the sheet is led by the speaker, with their standing and their story (build brief
+  // "diplomacy and conquest", section 6, mockup 6); until then by the crop they teach, as it was
+  const party = crewParty(p.id)
+  const met = C.flags.diplomacy && hasMet(s, party)
+  const teaches = h('span', { class: 'figs' }, h('span', {}, 'teaches ', h('span', { class: 'ic-word' }, goodMark(p.teaches), GOOD_NAMES[p.teaches].toLowerCase())), p.taught ? muted('taught') : null)
+  const panel = h('div', { class: 'panel' }, met
+    ? crewHead(app, s, p, T(app, 'predecessor', p.name), null)
+    : heroHeader(app, goodMark(p.teaches, 'hero'), [T(app, 'predecessor', p.name)], teaches))
+  if (met) panel.append(standingMeter(s, party), storySection(app, s, p), h('div', { class: 'teaches' }, teaches))
+  else if (C.flags.diplomacy && diplomacyOf(s).meeting === party) panel.append(row(button('Hear their speaker', () => app.open({ kind: 'meeting', party }), 'primary')))
   panel.append(section('They want', h('div', { class: 'wants' },
     h('span', { class: 'most' }, goodMark(p.strong, 'tile'), h('span', {}, h('b', {}, GOOD_NAMES[p.strong]), h('small', {}, 'most'))),
     ...p.minor.map(g => h('span', { class: 'also' }, goodMark(g, 'tile'), h('span', {}, GOOD_NAMES[g], h('small', {}, 'too')))))))
@@ -1305,25 +1321,13 @@ function predecessorSheet(app: App, s: GameState, id: number): HTMLElement {
       u.kind === 'colonist' && !p.agent ? button('Station as agent', () => app.dispatch({ t: 'stationAgent', unit: u.id, predecessor: p.id }, 'Stationed'), 'small ghost') : null,
     ))
   } else panel.append(muted('Bring a unit next to them to trade, learn or station an agent. A hauler or a hull can take goods in kind.'))
+  // why they feel as they do, line by line, and a gift, which needs no one beside them
+  if (met) {
+    panel.append(ledgerSection(s, party))
+    const problem = giftProblem(s, party)
+    panel.append(row(button('Send a gift', () => { if (problem) app.toast(problem); else app.open({ kind: 'gift', party }) }, 'small')))
+  }
   return panel
-}
-
-/** The other charters, build brief phase 4: each led by its banner in its own colour, its relation
- *  as a marker on a three step track, and its settlements as a number. */
-function rivalsSheet(app: App, s: GameState): HTMLElement {
-  return h('div', { class: 'panel' }, heroHeader(app, icon('banner', 'hero'), [T(app, 'rival', 'The other charters')], 'peace, tense or war with each'),
-    h('div', { class: 'rivals' }, s.charters.slice(1).map(c => {
-      const n = s.settlements.filter(x => x.owner === c.id).length
-      const banner = icon('banner', 'tile')
-      banner.style.color = c.colour
-      return h('div', { class: 'rival' },
-        banner,
-        h('span', { class: 'who' }, h('b', {}, c.name), c.fell ? muted('fell to its Company') : c.independent ? muted('independent') : null),
-        relationTrack(c.relation),
-        h('span', { class: 'count' }, h('b', {}, String(n)), h('small', {}, n === 1 ? 'settlement' : 'settlements')),
-      )
-    })),
-    C.flags.rivals ? null : notYet(app, 'Rival expansion and diplomacy'))
 }
 
 /** At most this many hulls stand for the recall fleet's strength, one each; past it, a number. */
@@ -1372,7 +1376,7 @@ function menuSheet(app: App, s: GameState): HTMLElement {
     section('Look at',
       line(['Signatories'], `${s.charters[0].signatories.length}/12`, () => app.open({ kind: 'signatories' })),
       line(['The declaration'], '', () => app.open({ kind: 'declaration' })),
-      line(['The other charters'], '', () => app.open({ kind: 'rivals' })),
+      line(['Who you know'], '', () => app.open({ kind: 'known' })),
       line(['The dispatch'], '', () => app.open({ kind: 'dispatch' })),
       line(['Glossary'], '', () => app.open({ kind: 'glossary', key: 'queue' })),
     ),

@@ -49,6 +49,9 @@ import { TurnRunner, queueKeys } from './turns'
 import * as Save from '../io/save'
 import * as Telemetry from '../io/telemetry'
 import { term } from './glossary'
+import { partyBadge } from './diplomacy'
+import { diplomacyOf, recordOf } from '../sim/ledger'
+import type { PartyId } from '../sim/state'
 
 /** A passenger's step from the lander onto the shore beside it, plotted as a route is and drawn as a
  *  boarding is, the other way: the disembark action, which puts the next one off on that tile. */
@@ -116,6 +119,9 @@ export class App {
   private routeLayer: RouteLayer
   /** The ground marked for the chosen colonist, as a key, so the overlay is painted only when it changes. */
   private sitesKey = ''
+  /** The first meeting whose sheet has been put in front of the player, so it comes up by itself
+   *  once and can then be put away; the card at the top of the queue still carries its answers. */
+  private meetingShown: PartyId | null = null
 
   constructor(root: HTMLElement, state: GameState, resumed: boolean, notice: string | null = null) {
     installTheme()
@@ -427,6 +433,9 @@ export class App {
    *  while nothing new needs them, or the runner doing it for them (src/ui/turns.ts). */
   endTurn(by: 'player' | 'runner' = 'player') {
     if (this.state.declaration?.won || this.state.declaration?.lost) return
+    // a first meeting is answered before the turn ends, the way the lander's course is set before
+    // it does (decision 203): the turn is refused with the reason, and the meeting comes back up
+    if (this.meetingOpen() !== null) { this.turns.stop(); this.showMeeting(true); return }
     const q = this.queue
     // what the player let stand when they let the turn go
     const seen = queueKeys(q)
@@ -471,6 +480,41 @@ export class App {
     else if (this.state.declaration?.lost) this.showEnd(false)
     else if (this.state.turn >= this.state.settings.turns) this.showEnd(null)
     if (by === 'player') this.turns.ended(seen)
+  }
+
+  // ---- first meetings ----------------------------------------------------------------------------
+  /** The party whose first meeting is open and waiting for an answer, or null. */
+  meetingOpen(): PartyId | null {
+    return C.flags.diplomacy ? diplomacyOf(this.state).meeting : null
+  }
+
+  /** Put the first meeting that is open in front of the player: its sheet over the map, and the
+   *  camera gliding to frame the place above it. By itself this happens once a meeting, when it
+   *  opens and the screen is free; `again` is the player asking (End turn refused, or the bar's
+   *  Answer), which brings it back and says why. A meeting answered or gone takes its sheet with it. */
+  showMeeting(again = false) {
+    const id = this.meetingOpen()
+    if (id === null) {
+      this.meetingShown = null
+      if (this.sheet.kind === 'meeting') this.closeSheet()
+      return
+    }
+    if (!again && this.meetingShown === id) return
+    // not over a move being drawn, a full screen, the opening or the settlement screen: it comes up
+    // when they are done
+    if (this.heldFor !== null || this.overlayEl.classList.contains('show') || this.opening?.showing) return
+    if (!again && this.sheetShowing() && isFullScreenSheet(this.sheet)) return
+    this.meetingShown = id
+    this.turns.stop()
+    this.open({ kind: 'meeting', party: id })
+    const at = recordOf(this.state, id).at
+    if (at !== null) this.showAboveSheet(at)
+    if (again) this.toast('A first meeting is answered before the turn ends.')
+  }
+
+  /** Answer the open meeting by one of its answers. One action, with Undo unless it showed new ground. */
+  answerMeeting(choice: number) {
+    if (this.dispatch({ t: 'answerMeeting', choice }, 'Answered') && this.sheet.kind === 'meeting') this.closeSheet()
   }
 
   /** Whether turns may run on by themselves: the player's setting, a game still going, and not a
@@ -1331,6 +1375,8 @@ export class App {
     if (lander) { this.aimFounding(); this.scene.requestDraw() }
     else if (this.foundTarget !== null) { this.foundTarget = null; this.scene.foundPreview = null; this.scene.updateOverlay(this.state); this.scene.requestDraw() }
     this.renderSheet()
+    // a meeting that opened behind the settlement screen comes up once the map is back
+    this.showMeeting()
   }
 
   /** Whether the sheet is showing at all. At rest it is not, and the map is the whole screen. */
@@ -1353,6 +1399,8 @@ export class App {
     if (it.tile !== undefined) this.focus(it.tile)
     else if (it.settlement !== undefined) this.focus(this.state.settlements[it.settlement].tile)
     switch (it.opens) {
+      case 'meeting': if (it.party !== undefined) { this.open({ kind: 'meeting', party: it.party }); if (it.tile !== undefined) this.showAboveSheet(it.tile) } return
+      case 'party': if (it.party !== undefined) this.open({ kind: 'party', party: it.party }); return
       case 'settlement': if (it.settlement !== undefined) this.open({ kind: 'settlement', id: it.settlement }); return
       case 'market': this.open({ kind: 'market', settlement: it.settlement ?? 0 }); return
       case 'demand': this.open({ kind: 'demand' }); return
@@ -1516,6 +1564,7 @@ export class App {
     this.placeCoach()
     this.renderSheet()
     this.renderAudio()
+    this.showMeeting()
   }
 
   renderHud() {
@@ -1565,6 +1614,10 @@ export class App {
       turn.setAttribute('aria-label', 'Turns are running on by themselves. Stop them.')
       // drawn again part way through, the bar carries on from where it had got to
       if (run.leftMs !== null) { turn.style.setProperty('--run-ms', `${run.waitMs}ms`); turn.style.setProperty('--run-from', `${Math.round(run.leftMs - run.waitMs)}ms`) }
+    } else if (this.meetingOpen() !== null) {
+      // a first meeting must be answered first: the orange button brings it back up (decision 210)
+      turn = button('Answer', () => this.showMeeting(true), 'primary end')
+      turn.setAttribute('aria-label', 'A first meeting is answered before the turn ends. Show it.')
     } else if (this.mustSail() !== null) {
       // nothing can happen until the lander sails, so the orange button shows how rather than
       // letting turns go by at sea (decision 203)
@@ -1639,6 +1692,8 @@ export class App {
     // picture of the lander gets there
     this.aimFounding()
     this.renderSheet()
+    // a meeting that opened while the move was being drawn comes up now that it has been
+    this.showMeeting()
   }
 
   private sheetHeld(): boolean {
@@ -1656,6 +1711,7 @@ export class App {
     this.scene.setCovered(full)
     this.sheetEl.classList.toggle('open', showing)
     this.sheetEl.classList.toggle('full', full)
+    this.sheetEl.classList.toggle('tall', showing && this.sheet.kind === 'meeting')
     // every sheet over the map, a unit's full detail included, goes away with a tap on the map: the
     // map is reached again with that one tap, and the card the detail grew from comes back
     this.scrim.classList.toggle('show', showing && !full)
@@ -1736,14 +1792,19 @@ export class App {
     const typeClass = ['', 'loss', 'company', 'stuck', 'idle', 'chance'][g.type]
     const single = g.items.length === 1 ? g.items[0] : null
     // led by an icon for its kind where one fits (build brief phase 4); the coloured edge stays
-    const lead = queueIcon(this.state, g.group, (single ?? g.items[0])?.key ?? '')
+    // a card about a party is led by its speaker's badge (build brief "diplomacy and conquest")
+    const lead = single?.party !== undefined && g.group === 'firstMeeting' ? partyBadge(this.state, single.party, '', true) : queueIcon(this.state, g.group, (single ?? g.items[0])?.key ?? '')
     const main = h('div', { class: 'card-main' })
     const card = h('div', { class: 'card ' + typeClass + (lead ? ' led' : '') }, lead ? h('span', { class: 'card-lead' }, lead) : null, main)
     main.append(h('div', { class: 'card-title' }, g.title))
     main.append(h('div', { class: 'card-body' }, this.withTerms(g.body)))
     if (g.explain) main.append(h('div', { class: 'explain' }, g.explain))
     const actions = h('div', { class: 'card-actions' })
-    if (single) {
+    if (single && g.group === 'firstMeeting') {
+      // a first meeting's answers, each with its line of effect, the same as on its sheet
+      actions.classList.add('answers')
+      single.choices.forEach((c, i) => actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.answerMeeting(i)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null)))
+    } else if (single) {
       for (const c of single.choices) actions.append(button(c.label, () => { this.resolved(() => this.dispatch(c.action as Action, c.label)) }, 'small'))
       actions.append(button(single.opens || single.settlement !== undefined || single.unit !== undefined || single.tile !== undefined ? 'Open' : 'Dismiss', () => {
         if (single.opens || single.settlement !== undefined || single.unit !== undefined || single.tile !== undefined) this.openItem(single)

@@ -24,8 +24,10 @@ export interface MeetingAnswer {
 export interface MeetingScript {
   party: PartyId
   speaker: string
-  /** "Director, Harrow Charter"; "Speaker for Ashby, the Crew". */
+  /** "Director, Harrow Charter"; "Speaker, the Crew". */
   who: string
+  /** How the dispatch says who was met: "Ruth Calder, director of Harrow Charter". */
+  met: string
   /** "Met at Harrow Landing". */
   where: string
   words: string
@@ -146,7 +148,7 @@ export function meetingScript(s: GameState, id: PartyId): MeetingScript | null {
     const home = s.settlements.find(x => x.owner === 0)
     const place = theirs[0]?.tile ?? at ?? ch.landing
     const direction = home ? bearing(s.world.width, home.tile, place) : 'north'
-    const base = { party: id, speaker, who: `Director, ${ch.name}`, where }
+    const base = { party: id, speaker, who: `Director, ${ch.name}`, met: `${speaker}, director of ${ch.name}`, where }
     if (k === 0) return {
       ...base,
       words: `Ruth Calder, Harrow Charter. We came down ${direction} of you, on the same terms and the same debt. This coast is big enough if we each keep to our side.`,
@@ -221,7 +223,7 @@ export function meetingScript(s: GameState, id: PartyId): MeetingScript | null {
   const cropWord = GOOD_WORD[crop] ?? crop
   const to = nearestOwn(s, p.tile)
   return {
-    party: id, speaker, who: `Speaker for ${p.name}, the Crew`, where: `Met at ${p.name}`, words: words[p.teaches],
+    party: id, speaker, who: 'Speaker, the Crew', met: `${speaker}, who speaks for ${p.name}`, where: `Met at ${p.name}`, words: words[p.teaches],
     answers: [
       {
         label: "We came on its charter. We're not here for it.", effect: `Their alarm from your ground nearby rises more slowly for ${A.crewCharter.calmTurns} turns. They start a little warm.`,
@@ -258,7 +260,7 @@ export function answerMeeting(s: GameState, choice: number, ctx: TurnContext) {
   r.met = s.turn
   r.answer = choice
   d.meeting = null
-  ctx.log({ kind: partyOf(id).kind === 'crew' ? 'predecessor' : 'rival', text: `You met ${script.speaker}, ${script.who.charAt(0).toLowerCase()}${script.who.slice(1)}. You answered: "${answer.label}"`, why: answer.effect, tile: r.at ?? undefined })
+  ctx.log({ kind: partyOf(id).kind === 'crew' ? 'predecessor' : 'rival', text: `You met ${script.met}. You answered: "${answer.label}"`, why: answer.effect, tile: r.at ?? undefined })
   answer.apply(s, ctx)
 }
 
