@@ -622,3 +622,54 @@ describe('what a war leaves not working', () => {
     }
   })
 })
+
+describe('what the Crew leave not working', () => {
+  it('ground a hostile settlement rides against is a card, and raising militia there ends it; a warden unpaid is a card until the store can pay', async () => {
+    const { neighbours8, isLand } = await import('../src/sim/worldgen')
+    const { remember, crewParty, inForce } = await import('../src/sim/ledger')
+    const { ashore, meet } = await import('./helpers')
+    const s = ashore('crew-problems')
+    const w = s.world.width
+    const home = s.settlements.find(x => x.owner === 0)!
+    // the settlement of the Crew farthest from home, so nothing else of the player's is near it
+    const p = s.predecessors.slice().sort((a, b) => dist(w, b.tile, home.tile) - dist(w, a.tile, home.tile))[0]
+    meet(s, crewParty(p.id), 1)
+    p.alarm = 0
+    const land = (i: number) => neighbours8(w, s.world.height, i).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain')
+    const site = s.world.tiles.map((_, i) => i).find(i => dist(w, i, p.tile) === 3 && foundingProblem(s, i) === null && land(i).length >= 4)!
+    const st = foundSettlement(s, site, 0, [makeColonist(s, 'free'), makeColonist(s, 'free'), makeColonist(s, 'free')], 'Outpost')
+    const tile = workableTiles(s, st).find(t => t !== st.tile && dist(w, t, p.tile) <= C.crew.outlying.reach && isLand(s.world.tiles[t]))!
+    for (const c of st.colonists) c.job = { kind: 'idle' }
+    st.colonists[0].job = { kind: 'tile', tile, good: 'food' }
+    syncWorkedTiles(s)
+    // wary, they leave it alone and nothing is said
+    expect(card(s, 'riders')).toBeUndefined()
+    remember(s, crewParty(p.id), 'test', 'Something unforgivable', -9, 400)
+    const c = card(s, 'riders', st.id)!
+    expect(c.type).toBe(1)
+    expect(c.title).toBe(`Outpost's ground lies open to ${p.name}`)
+    expect(c.choices).toEqual([])
+    expect(c.body).toMatch(/Bring an armed unit in/)
+    st.stock.arms = C.military.units.militia.arms
+    const fix = card(s, 'riders', st.id)!.choices[0]
+    expect(fix.label).toBe('Raise militia here')
+    applyAction(s, fix.action as never)
+    expect(card(s, 'riders')).toBeUndefined()
+    // a warden posted for their crop, and a store with none of it
+    s.diplomacy!.parties[crewParty(p.id)].lines = []
+    remember(s, crewParty(p.id), 'test', 'A good year', 4, 400)
+    s.units = s.units.filter(u => u.tile !== st.tile)
+    st.stock[p.teaches] = 0
+    applyAction(s, { t: 'protection', crew: p.id, settlement: st.id })
+    expect(card(s, 'wardenUnpaid')).toBeUndefined()
+    applyAction(s, { t: 'endTurn' })
+    expect(inForce(s, crewParty(p.id), 'protection')!.missed).toBe(1)
+    const unpaid = card(s, 'wardenUnpaid', st.id)!
+    expect(unpaid.type).toBe(3)
+    expect(unpaid.title).toBe('The warden at Outpost has not been paid')
+    // every fix it offers is an action the game takes, and once the store holds a turn of it the card is quiet
+    for (const ch of unpaid.choices) { const t = structuredClone(s); expect(() => applyAction(t, ch.action as never), ch.label).not.toThrow(); expect(card(t, 'wardenUnpaid')).toBeUndefined() }
+    st.stock[p.teaches] = C.predecessors.storePerTurn
+    expect(card(s, 'wardenUnpaid')).toBeUndefined()
+  })
+})

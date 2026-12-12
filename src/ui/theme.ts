@@ -158,6 +158,10 @@ export const TOKENS: Record<string, string> = {
   '--idle': '#7f8a6a',
   '--chance': '#6fb7a0',
   '--warn': '#e3a44a',
+  /** The Crew's two roads (build brief "diplomacy and conquest", mockup 6): the edge of the card
+   *  that trades, the palette's own green, and of the card that takes, the danger line. */
+  '--road-trade': 'var(--chance)',
+  '--road-take': 'var(--danger-line)',
   '--danger-surface': '#6a2a22',
   '--danger-line': '#8a3a2e',
 

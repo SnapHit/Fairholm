@@ -133,6 +133,12 @@ function knownCard(app: App, s: GameState, id: PartyId): HTMLElement | null {
   const known = knowledgeOf(s, id)
   if (!info || known === 'unknown') return null
   const open = () => app.open(info.kind === 'crew' ? { kind: 'predecessor', id: partyOf(id).n } : { kind: 'party', party: id })
+  // a settlement of the Crew that joined, or was taken, is one of the player's now
+  const was = info.kind === 'crew' ? s.predecessors[partyOf(id).n]?.gone : undefined
+  if (was) return h('button', { class: 'known gone', type: 'button', onClick: open },
+    partyBadge(s, id),
+    h('span', { class: 'kn-main' }, h('span', { class: 'kn-top' }, h('span', { class: 'kn-name' }, info.name), h('span', { class: 'state-chip gone' }, was.how === 'joined' ? 'Joined you' : 'Taken')),
+      h('span', { class: 'kn-sub' }, was.how === 'joined' ? `Its people chose to join you on turn ${was.turn}` : `You took it on turn ${was.turn}`)))
   if (known === 'glimpsed') {
     const waiting = diplomacyOf(s).meeting === id
     return h('button', { class: 'known blank', type: 'button', onClick: waiting ? () => app.open({ kind: 'meeting', party: id }) : open },

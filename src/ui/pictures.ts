@@ -200,6 +200,8 @@ const QUEUE_ICONS: Record<string, IconName> = {
   buildStalled: 'frame', inputWasted: 'crate', workerWasted: 'colonist', masterMisplaced: 'colonist',
   schoolStalled: 'colonist', schoolFutile: 'colonist', schoolIdle: 'colonist', machineStarved: 'instruments',
   purposeLost: 'sprout', exploreDone: 'colonist', haulEmpty: 'crate',
+  // the Crew: ground their wardens ride against, and a warden unpaid
+  riders: 'swords', wardenUnpaid: 'shield',
   // diplomacy: a first meeting in the bar (in the queue's list it is led by the speaker's badge)
   firstMeeting: 'seal',
   // war and conquest (in the queue's list a card about a charter is led by its badge)

@@ -1456,7 +1456,7 @@ export class App {
       case 'market': this.open({ kind: 'market', settlement: it.settlement ?? 0 }); return
       case 'demand': this.open({ kind: 'demand' }); return
       case 'signatories': this.open({ kind: 'signatories' }); return
-      case 'predecessor': this.open({ kind: 'predecessor', id: it.tile !== undefined ? (this.state.predecessors.find(p => p.tile === it.tile)?.id ?? 0) : 0 }); return
+      case 'predecessor': this.open({ kind: 'predecessor', id: it.party?.startsWith('crew:') ? Number(it.party.split(':')[1]) : it.tile !== undefined ? (this.state.predecessors.find(p => p.tile === it.tile)?.id ?? 0) : 0 }); return
       case 'declaration': this.open({ kind: 'declaration' }); return
       case 'orders': if (it.settlement !== undefined) this.open({ kind: 'orders', settlement: it.settlement }); return
       case 'build': if (it.settlement !== undefined) this.open({ kind: 'build', settlement: it.settlement }); return
@@ -1868,7 +1868,7 @@ export class App {
       // word with a deadline: its answers, each with what it does, and the table for an offer
       actions.classList.add('answers')
       for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.dispatch(c.action as Action, c.label)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
-      actions.append(button(single.opens === 'table' ? 'Change it at the table' : 'Open their sheet', () => this.openItem({ ...single, tile: undefined }), 'small ghost'))
+      actions.append(button(g.group === 'ultimatum' ? 'Offer something else at the table' : single.opens === 'table' ? 'Change it at the table' : 'Open their sheet', () => this.openItem({ ...single, tile: undefined }), 'small ghost'))
     } else if (single) {
       for (const c of single.choices) actions.append(button(c.label, () => { this.resolved(() => this.dispatch(c.action as Action, c.label)) }, 'small'))
       actions.append(button(single.opens || single.settlement !== undefined || single.unit !== undefined || single.tile !== undefined ? 'Open' : 'Dismiss', () => {

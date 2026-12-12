@@ -835,7 +835,7 @@ export class Scene {
         const t = s.world.tiles[i]
         if (t.owner !== null && s.charters[t.owner] && known(i)) setOverlayTile(tex, w, i, hex(s.charters[t.owner].colour), 0.28)
       }
-      for (const p of s.predecessors) if (!fog || p.scouted) for (const t of p.territory) if (known(t)) setOverlayTile(tex, w, t, [0.72, 0.6, 0.38], 0.22)
+      for (const p of s.predecessors) if (!p.gone && (!fog || p.scouted)) for (const t of p.territory) if (known(t)) setOverlayTile(tex, w, t, [0.72, 0.6, 0.38], 0.22)
     } else if (mode === 'yields') {
       const v = this.cam.view
       const st = v.selectedTile !== null ? s.settlements.find(x => x.owner === 0 && workableTiles(s, x).includes(v.selectedTile!)) : undefined

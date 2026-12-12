@@ -199,6 +199,14 @@ export function ledger(s: GameState, id: PartyId): LedgerEntry[] {
   }
   // good faith, with everyone who has met the player: half of it, rounded toward nought
   if (r.met !== null) add('faith', 'Your good faith', Math.trunc(diplomacyOf(s).goodFaith * D.goodFaith.share), 'faith', null, s.turn)
+  // a break made good, by paying what their ultimatum asked or its worth at the table: the break
+  // still counts, but it does not by itself bring them to war. While they would stand above their
+  // declaring mark without it, this holds them just above it (src/sim/ultimatum.ts)
+  if (info.kind === 'charter' && marked(s, id, 'settled')) {
+    const sum = out.reduce((a, l) => a + l.weight, 0)
+    const broken = out.filter(l => l.key.startsWith('broke:')).reduce((a, l) => a + l.weight, 0)
+    if (sum <= D.rival.warAt && sum - broken > D.rival.warAt) out.push({ key: 'settled', text: 'You made good what you broke', weight: D.rival.warAt + D.ultimatum.above - sum, kind: 'word', until: r.marks['settled'] ?? null, since: s.turn, doubled: false })
+  }
   return out
 }
 

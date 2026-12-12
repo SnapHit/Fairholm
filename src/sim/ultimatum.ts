@@ -17,8 +17,8 @@ import { C } from './constants'
 import { dist } from './worldgen'
 import { syncWorkedTiles } from './settlement'
 import { defaultJob } from './labour'
-import { charterParty, partyOf, recordOf, record, ensureDiplomacy, diplomacyOf, remember, mark, marked, sendMessage, closeMessage, openMessage } from './ledger'
-import { ledger, standing } from './diplomacy'
+import { charterParty, partyOf, recordOf, record, ensureDiplomacy, diplomacyOf, mark, marked, sendMessage, closeMessage, openMessage } from './ledger'
+import { ledger } from './diplomacy'
 import { rivalAim } from './conquest'
 import { warOn, beginWar, aimWords } from './war'
 import { warEnds } from './table'
@@ -102,17 +102,17 @@ export function leaveTiles(s: GameState, id: PartyId, tiles: number[], turns: nu
   }
 }
 
-/** The matter is closed: the break still counts, in the ledger and in good faith, but the charter's
- *  standing is put just above where it declares and stays there on that account for as long as it
- *  remembers the break. For a line crossed, the ground inside it is left alone as well. */
-function close(s: GameState, m: Message, text: string) {
+/** The matter is closed: the break still counts, in the ledger and in good faith, but for as long
+ *  as the charter remembers it, it does not by itself bring them to war: their ledger carries a line
+ *  that holds their standing just above where they declare, for as long as it would be above it
+ *  without the break (src/sim/diplomacy.ts). For a line crossed, the ground inside it is left alone
+ *  as well, and the crowding stops wearing on them while it is. */
+function close(s: GameState, m: Message) {
   const id = m.party
   const r = recordOf(s, id)
   const left = Math.max(1, ...r.lines.filter(l => l.key.startsWith('broke:')).map(l => l.until - s.turn))
-  const lift = Math.max(1, C.diplomacy.rival.warAt + U().above - standing(s, id))
-  remember(s, id, 'settled', text, lift, left)
   mark(s, id, 'settled', left)
-  if (m.tiles?.length) leaveTiles(s, id, m.tiles, U().lineTurns)
+  if (m.tiles?.length) { leaveTiles(s, id, m.tiles, U().lineTurns); mark(s, id, 'pulledBack', U().lineTurns) }
   record(s, id).warned = null
   closeMessage(s, m.id)
 }
@@ -126,7 +126,7 @@ export function payUltimatum(s: GameState, m: Message, ctx: TurnContext) {
   you.gold -= gold
   ch.gold += gold
   const tiles = m.tiles?.length ?? 0
-  close(s, m, `You paid ${gold} gold for what you broke`)
+  close(s, m)
   ctx.log({
     kind: 'rival', text: `You paid ${ch.name} the ${gold} gold they asked${tiles ? `, and pulled your people off ${tiles === 1 ? 'the tile' : `the ${tiles} tiles`} inside their line for ${U().lineTurns} turns` : ''}. It stops short of war.`,
     why: 'The break still counts with them and in your good faith. The matter is closed: they will not send another ultimatum over it.',
@@ -140,7 +140,7 @@ export function settleAtTable(s: GameState, id: PartyId, gets: number, gives: nu
   const m = openUltimatum(s, id)
   if (!m || gets - gives < (m.gold ?? 0) - 1e-9) return false
   const ch = s.charters[partyOf(id).n]
-  close(s, m, 'You made good what you broke, at the table')
+  close(s, m)
   ctx.log({ kind: 'rival', text: `${ch.name} took what you put on the table in place of the gold they asked. It stops short of war.`, why: 'A deal worth as much to them as the gold their ultimatum named settles it. The break still counts with them and in your good faith.' })
   return true
 }

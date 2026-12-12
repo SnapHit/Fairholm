@@ -108,7 +108,7 @@ export function pick(s: GameState, cam: MapCamera, px: number, py: number, unitP
     if (d < best) { best = d; settlement = st.id; predecessor = null }
   }
   for (const p of s.predecessors) {
-    if (fog && !p.scouted) continue
+    if (p.gone || (fog && !p.scouted)) continue
     const [sx, sy] = cam.worldToScreen((p.tile % w) + 0.5, Math.floor(p.tile / w) + 0.5)
     const d = Math.hypot(sx - px, sy - py)
     if (d < best) { best = d; predecessor = p.id; settlement = null }

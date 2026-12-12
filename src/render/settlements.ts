@@ -219,6 +219,8 @@ export function buildSettlements(s: GameState, heightAt: (x: number, z: number) 
   // predecessor settlements: round-set roofs in ochre inside a low ring
   const pRoof = hexRgb(BUILD.predecessorRoof), pRing = hexRgb(BUILD.predecessorRing)
   for (const p of s.predecessors) {
+    // one that was taken, or joined, is a settlement of the player's now, and drawn as one
+    if (p.gone) continue
     if (vis && !vis.predecessor(p)) continue
     const cx = (p.tile % w) + 0.5, cz = Math.floor(p.tile / w) + 0.5
     for (let k = 0; k < 7; k++) {

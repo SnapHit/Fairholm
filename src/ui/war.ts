@@ -20,6 +20,7 @@ import { icon, type IconName } from './icons'
 import { section } from './sheets'
 import { partyBadge, partyColour } from './diplomacy'
 import type { App } from './app'
+import { crewMark } from './crew'
 
 /** A mark on the meter as it is written: "+5", "−5", with a true minus. */
 const mark = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`
@@ -288,6 +289,14 @@ export function mountSiegeMarks(root: HTMLElement, scene: Scene): SiegeMarks {
       const el = h('div', { class: `siege-mark ${m.cls}` }, h('span', {}, icon(m.hold === null ? 'keys' : 'siege', 'inline'), m.text), bar)
       layer.append(el)
       marks.push({ x: (st.tile % w) + 0.5, z: Math.floor(st.tile / w) + 0.08, el })
+    }
+    // a settlement of the Crew: what is planned against it, that it pays, or that it is hostile
+    for (const p of s.predecessors) {
+      const m = crewMark(s, p)
+      if (!m) continue
+      const el = h('div', { class: `siege-mark ${m.cls}` }, h('span', {}, icon(m.text === 'Pays tribute' ? 'purse' : 'swords', 'inline'), m.text))
+      layer.append(el)
+      marks.push({ x: (p.tile % w) + 0.5, z: Math.floor(p.tile / w) + 0.08, el })
     }
     place()
   }

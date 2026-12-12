@@ -136,7 +136,7 @@ export function deriveQueue(s: GameState, systems: System[]): DerivedQueue {
   const items = [...collectQueueItems(s, systems), ...unitItems(s)]
     // opportunities that have appeared twice lapse, section 8
     // (an offer from another charter has its own deadline, and stays until that is up)
-    .filter(it => it.type !== 5 || it.group === 'offer' || (s.opportunitiesShown[it.key] ?? 0) <= C.queue.opportunityReturns)
+    .filter(it => it.type !== 5 || it.group === 'offer' || it.key.startsWith('word:') || (s.opportunitiesShown[it.key] ?? 0) <= C.queue.opportunityReturns)
   const groups = new Map<string, QueueGroup>()
   for (const it of items) {
     let g = groups.get(it.group)

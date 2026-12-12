@@ -57,6 +57,8 @@ export interface Route {
   declares: number | null
   /** For an attack: what is attacked, in words. */
   target: string | null
+  /** For a raid on a settlement of the Crew, or a step toward taking it: which, and what is planned. */
+  crew?: { id: number; intent: 'raid' | 'take' } | null
   /** The unit has no movement left this turn, so the walk begins next turn: the order is set now
    *  and the orders system carries it out (DECISIONS.md 161). */
   startsNextTurn: boolean
@@ -124,6 +126,7 @@ export function planRoute(s: GameState, u: Unit, end: number): RoutePlan {
       odds: !fog || canSee(s, end, mask ?? undefined) ? attackOdds(s, u, end) : null,
       declares: owner > 0 && s.charters[owner]?.relation !== 'war' ? owner : null,
       target: what,
+      crew: planned ? { id: planned.id, intent: planned.intent! } : null,
       startsNextTurn: later,
     }
   }

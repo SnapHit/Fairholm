@@ -27,7 +27,7 @@ import { AUTO_TURN_QUIET_MS, AUTO_TURN_PAUSE_MS } from './theme'
 // both stop a run every time they stand (build brief "diplomacy and conquest", section 6)
 // A settlement that asks for terms or has fallen, and one about to rise for want of a garrison, stop
 // a run every turn too (section 8)
-const ALWAYS_STOPS = new Set(['hunger', 'threat', 'wave', 'blockade', 'sail', 'demand', 'lander', 'firstMeeting', 'warning', 'fall', 'surrender', 'garrison'])
+const ALWAYS_STOPS = new Set(['hunger', 'threat', 'wave', 'blockade', 'sail', 'demand', 'lander', 'firstMeeting', 'warning', 'fall', 'surrender', 'garrison', 'ultimatum', 'crewJoin', 'companyDue', 'riders'])
 
 /** What the runner needs of the app. */
 export interface RunnerHost {

@@ -1397,3 +1397,37 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .siege-mark .hold { flex: none; position: relative; display: block; width: var(--siege-hold-w); height: var(--siege-hold-h); margin-bottom: var(--siege-mark-lift); border-radius: var(--radius-pill); background: rgba(0,0,0,0.55); overflow: hidden; }
 .siege-mark .hold::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--hold) * 100%); background: var(--ink); }
 .st-head .sub .bitter-mark { font: inherit; font-size: var(--text-small); color: var(--ink); background: var(--siege-mark-bitter); border: var(--line-hair) solid var(--warn); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-4); cursor: pointer; white-space: nowrap; }
+
+/* The Crew, take or trade (build brief "diplomacy and conquest", section 9, mockup 6): what they
+   teach and want side by side, and the two roads, each a card edged in its own colour with what it
+   pays at its head and what it costs beneath. */
+.crew-sheet .two.crew-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: var(--space-6); }
+.crew-sheet .two.crew-two .section { margin: var(--space-4) 0; min-width: 0; }
+.road { margin: var(--space-4) 0 var(--space-5); padding: var(--space-5) var(--space-6); border: var(--line-hair) solid var(--road-trade); border-radius: var(--radius-md); background: var(--surface-panel); }
+.road.take { border-color: var(--road-take); }
+.road.shut { border-color: var(--line); }
+.road-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-5); flex-wrap: wrap; }
+.road-name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: var(--text-title); line-height: var(--leading-tight); }
+.road-fig { color: var(--ink-dim); font-size: var(--text-small); text-align: right; }
+.road-text { margin: var(--space-3) 0 0; font-size: var(--text-body); line-height: 1.4; }
+.road.take .road-text { color: var(--ink-dim); }
+.road-join { margin: var(--space-4) 0 0; color: var(--ink-dim); font-size: var(--text-body); line-height: 1.4; }
+.road-join .dot { display: inline-block; width: 0.6em; height: 0.6em; margin-right: var(--space-3); border-radius: 50%; background: var(--line); vertical-align: 0.05em; }
+.road-join.all .dot, .road.trade .road-join .dot { background: var(--road-trade); }
+.road-plan { margin: var(--space-4) 0 0; padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--surface-raised); font-size: var(--text-body); line-height: 1.4; }
+.road-note { margin: var(--space-3) 0 0; color: var(--ink-dim); font-size: var(--text-small); }
+.road-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-5); }
+.road-acts .btn { min-height: var(--tap-min); }
+.road-acts .btn.wont { opacity: var(--gated); }
+.hoard-box, .struck-box { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-4); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--surface-raised); }
+.hoard-box svg, .struck-box svg { flex: none; }
+.hoard-box > div, .struck-box > div { display: flex; flex-direction: column; min-width: 0; }
+.hoard-box b { color: var(--company); font-size: var(--text-lead); line-height: var(--leading-tight); }
+.hoard-box span, .struck-box span { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
+.struck-box { border-left: var(--line-accent) solid var(--road-take); }
+.struck-box b { font-weight: var(--weight-medium); font-size: var(--text-body); line-height: 1.35; }
+.crew-offer .says { margin-top: var(--space-3); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--says-surface); font-size: var(--text-body); line-height: 1.35; }
+.crew-offer .section { margin: var(--space-5) 0 var(--space-4); }
+.crew-offer .temper { color: var(--ink-dim); font-size: var(--text-small); margin: var(--space-3) 0 0; }
+.war-box.ultimatum { border-left-color: var(--company); }
+.st-head .sub .bitter-mark.warden-mark { background: var(--surface-raised); border-color: var(--road-trade); }

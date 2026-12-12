@@ -43,6 +43,9 @@ import { diplomacyOf, priceFloor } from './ledger'
 import { partyInfo } from './diplomacy'
 import { makeGoodPlan } from './table'
 import { warOn, soldiersAt, about, besiegerOf, holderOf } from './war'
+import { crewOn, openGround, guarded } from './crew'
+import { standing } from './diplomacy'
+import { crewParty } from './ledger'
 
 /** A problem: a queue item before the queue's `since`, and where on the settlement screen it shows. */
 export interface Problem extends Omit<QueueItem, 'since'> {
@@ -63,6 +66,8 @@ export const SETTLEMENT_PROBLEMS = [
   'purposeLost', 'orderUnsat', 'orderBlocked',
   // war and conquest (build brief "diplomacy and conquest", section 8)
   'garrison', 'empty', 'held',
+  // the Crew (section 9): ground their wardens ride against, and a warden posted and not paid
+  'riders', 'wardenUnpaid',
 ] as const
 
 /** The groups a unit's problems come in, noted in the unit's `since`. */
@@ -1295,6 +1300,7 @@ export function settlementProblems(s: GameState, st: Settlement): Problem[] {
   // another charter, or standing empty
   const fromWar: Problem[] = []
   war(s, fromWar)
+  crew(s, fromWar)
   const here = fromWar.filter(p => p.settlement === st.id)
   if (st.occupied) return here
   const dumping = new Set(dumpedGoods(s).map(d => d.good))
@@ -1358,12 +1364,13 @@ function war(s: GameState, out: Problem[]) {
     // kept, bitter, and nobody under arms inside
     if (st.owner === 0 && st.bitter && st.bitter.until > s.turn && soldiersAt(s, 0, st.tile).length < F.garrison) {
       const left = Math.max(1, F.riseAfter - st.bitter.idle)
+      const crew = st.bitter.crew !== undefined
       const from = s.charters[st.bitter.from]?.name ?? 'its old charter'
       const arms = st.stock.arms >= C.military.units.militia.arms && st.colonists.length >= 2
       const who = arms ? Math.max(0, st.colonists.findIndex(c => c.standing !== 'master' && c.job.kind === 'idle')) || Math.max(0, st.colonists.findIndex(c => c.standing !== 'master')) : -1
       out.push({
         key: `garrison:${st.id}`, group: 'garrison', type: 1, title: `${st.name} has no garrison`, short: 'No garrison',
-        body: `Its people did not choose you, and are bitter for ${plural(st.bitter.until - s.turn, 'more turn')}. ${left === 1 ? 'One more turn' : `${left} more turns`} with no armed unit in it and it rises, and is ${from}'s again. ${arms ? 'Its store holds arms enough to raise militia from one of its own people.' : `Its store holds too few arms to raise militia here. Bring an armed unit in: tap one, hold ${st.name} and let go.`}`,
+        body: `Its people did not choose you, and are bitter for ${plural(st.bitter.until - s.turn, 'more turn')}. ${left === 1 ? 'One more turn' : `${left} more turns`} with no armed unit in it and ${crew ? 'they walk out, back to the Crew, with what is left of the hoard' : `it rises, and is ${from}'s again`}. ${arms ? 'Its store holds arms enough to raise militia from one of its own people.' : `Its store holds too few arms to raise militia here. Bring an armed unit in: tap one, hold ${st.name} and let go.`}`,
         settlement: st.id, tile: st.tile, magnitude: 8 + st.bitter.idle * 4, opens: 'settlement',
         choices: arms ? [{ label: 'Raise militia here', action: { t: 'equip', settlement: st.id, colonist: who, as: 'militia' } }] : [],
       })
@@ -1411,6 +1418,52 @@ function war(s: GameState, out: Problem[]) {
   }
 }
 
+/** What the Crew leave not working (build brief "diplomacy and conquest", section 9): ground a
+ *  hostile settlement's wardens ride against, with nobody under arms to keep them off; and a
+ *  warden posted for their crop whom the store has not paid. Each with its fix where one tap would
+ *  do it, and otherwise saying what would. */
+function crew(s: GameState, out: Problem[]) {
+  if (!crewOn()) return
+  const O = C.crew.outlying
+  const seen = new Set<number>()
+  for (const p of s.predecessors) {
+    if (p.gone || standing(s, crewParty(p.id)) > C.diplomacy.crew.hostileAt) continue
+    for (const { st } of openGround(s, p)) {
+      if (seen.has(st.id) || guarded(s, st)) continue
+      seen.add(st.id)
+      // quiet while someone under arms is on the way in
+      if (s.units.some(u => u.owner === 0 && u.order?.kind === 'goto' && u.order.tile === st.tile && (u.kind === 'militia' || u.kind === 'outrider'))) continue
+      const arms = st.stock.arms >= C.military.units.militia.arms && st.colonists.length >= 2
+      const idle = st.colonists.findIndex(c => c.standing !== 'master' && c.job.kind === 'idle')
+      const who = arms ? (idle >= 0 ? idle : Math.max(0, st.colonists.findIndex(c => c.standing !== 'master'))) : -1
+      out.push({
+        key: `riders:${st.id}`, group: 'riders', type: 1, title: `${st.name}'s ground lies open to ${p.name}`, short: 'Ground open to riders',
+        body: `${p.name} is hostile, and ${st.name} works ground within ${plural(O.reach, 'tile')} of it. Their wardens ride against it every ${O.every} turns: the ploughing undone, and a tile lost for ${O.season}. An armed unit standing in ${st.name} keeps them off. ${arms ? 'Its store holds arms enough to raise militia from one of its own people.' : `Its store holds too few arms to raise militia here. Bring an armed unit in: tap one, hold ${st.name} and let go.`}`,
+        settlement: st.id, tile: st.tile, party: crewParty(p.id), magnitude: 4, opens: 'settlement',
+        choices: arms ? [{ label: 'Raise militia here', action: { t: 'equip', settlement: st.id, colonist: who, as: 'militia' } }] : [],
+      })
+    }
+  }
+  for (const a of diplomacyOf(s).agreements) {
+    if (a.term !== 'protection' || (a.missed ?? 0) < 1) continue
+    const st = a.settlement !== undefined ? s.settlements[a.settlement] : undefined
+    const p = s.predecessors[Number(a.party.split(':')[1])]
+    if (!st || !p || st.owner !== 0) continue
+    const g = a.good as GoodId, n = a.amount ?? 0
+    // quiet once the store holds a turn of it: the warden is paid when the turn ends
+    if (st.stock[g] >= n) continue
+    const left = C.crew.protection.unpaid - (a.missed ?? 0)
+    const short = Math.max(0, n * Math.max(1, left) - st.stock[g])
+    const can = canConsign(s, st).ok && !isEmbargoed(s, g) && s.charters[0].gold >= short * buyPrice(s, g) && short > 0
+    out.push({
+      key: `wardenUnpaid:${st.id}`, group: 'wardenUnpaid', type: 3, title: `The warden at ${st.name} has not been paid`, short: 'A warden unpaid',
+      body: `${p.name} posted a warden at ${st.name} for ${n} ${g} a turn, and its store has had none for ${plural(a.missed ?? 0, 'turn')}. ${left <= 1 ? 'One more turn' : `${left} more turns`} and the warden goes home. ${can ? `The Company sells ${short} ${g} for ${short * buyPrice(s, g)} gold.` : `${st.name} grows no ${g} and cannot buy it now. Put someone on ${g} there, or let the warden go: it is not held against you.`}`,
+      settlement: st.id, tile: st.tile, party: a.party, magnitude: 3, opens: 'settlement', good: g,
+      choices: can ? [{ label: `Buy ${short} ${g}`, action: { t: 'buy', settlement: st.id, good: g, amount: short } }] : [],
+    })
+  }
+}
+
 /** Every problem in the game: each settlement's, the dumping the orders do, and the units'. */
 export function allProblems(s: GameState): Problem[] {
   const dumpingSet = new Set(dumpedGoods(s).map(d => d.good))
@@ -1421,6 +1474,7 @@ export function allProblems(s: GameState): Problem[] {
   unitProblems(s, out)
   contracts(s, out)
   war(s, out)
+  crew(s, out)
   return out
 }
 

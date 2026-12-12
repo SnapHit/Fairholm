@@ -22,6 +22,7 @@ import { wordCard } from '../sim/word'
 import { handedBack } from '../sim/table'
 import { warOn, warWith, concedes, aimWords } from '../sim/war'
 import { warMeter } from './war'
+import { tableSettles } from '../sim/ultimatum'
 import { livingRivals, rivalView } from '../sim/between'
 import { livesBy } from '../sim/rivals'
 import { sellPrice } from '../sim/market'
@@ -209,6 +210,12 @@ export function tableSheet(app: App, s: GameState, id: PartyId): HTMLElement {
       warMeter(war),
       h('p', { class: 'weighing' }, won ? 'They make peace on your terms: what you went to war for costs them nothing more.' : war.by === 'them' && war.theirAim && war.theirAim.kind !== 'stand' ? `They went to war to ${aimWords(s, war.theirAim, 'them')}. Give them that and they make peace; anything less costs more until the war turns.` : `A truce is worth ${C.diplomacy.table.trucePoint} gold to them for each point of the meter your way, and costs you as much for each point theirs.`)))
   }
+  // an ultimatum of theirs is waiting: what would settle it here in the gold's place
+  const settles = tableSettles(s, id, w.gets, w.gives)
+  if (settles) panel.append(h('div', { class: 'war-box slim ultimatum' },
+    h('div', { class: 'who' }, `Their ultimatum asks ${fmt(settles.asked)} gold`),
+    h('p', { class: 'weighing' }, settles.ok ? `This deal is worth ${fmt(settles.worth)} gold more to them than it costs them. It settles the matter in the gold's place.`
+      : `A deal worth that much more to them than it costs them settles it in the gold's place: goods they want, passage, a line. ${w.empty ? 'Nothing is on the table yet.' : `This one is worth ${fmt(Math.max(0, settles.worth))}.`}`)))
   panel.append(balanceMeter(w))
   panel.append(h('p', { class: 'weighing' }, w.empty ? `They take a deal when what they get is worth ${w.factor.toFixed(2)} times what they give. That falls as their standing with you rises.`
     : `Worth ${fmt(Math.round(w.gets))} gold to them, for ${fmt(Math.round(w.gives))} they give. They want ${w.factor.toFixed(2)} times what they give${w.gives > 0 ? `: ${fmt(Math.ceil(w.need))}` : ''}.`))
@@ -328,7 +335,8 @@ export function wordBox(app: App, s: GameState, m: Message): HTMLElement | null 
     h('p', { class: 'word-left' }, `${left === 1 ? 'This turn to answer.' : `${left} turns to answer.`} ${card.silence}`),
     h('div', { class: 'card-actions answers' }, card.choices.map((c, i) =>
       h('button', { class: 'answer', type: 'button', onClick: () => app.dispatch({ t: 'answerWord', message: m.id, choice: i }, c.label) }, h('b', {}, c.label), h('span', {}, c.hint))),
-      m.kind === 'offer' && m.deal ? button('Change it at the table', () => app.openTable(m.party, m.deal), 'small ghost') : null))
+      m.kind === 'offer' && m.deal ? button('Change it at the table', () => app.openTable(m.party, m.deal), 'small ghost') : null,
+      m.kind === 'ultimatum' ? button('Offer something else at the table', () => app.openTable(m.party), 'small ghost') : null))
 }
 
 /** The word waiting from a party, if any, for its sheet. */

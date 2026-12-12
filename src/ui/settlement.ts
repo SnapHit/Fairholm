@@ -101,6 +101,7 @@ function header(app: App, s: GameState, st: Settlement, multiple: boolean): HTML
     // kept when it fell: its people are bitter until the turns run out (build brief "diplomacy and
     // conquest", section 8). The mark says how long, and a tap says what it means
     st.bitter && st.bitter.until > s.turn ? h('button', { class: 'bitter-mark', type: 'button', onClick: () => app.toast(`Its people did not choose you. For ${plural(st.bitter!.until - s.turn, 'more turn')} they make half what they would, and rise if no armed unit stands here for ${C.war.fall.riseAfter} turns.`) }, `Bitter · ${plural(st.bitter.until - s.turn, 'turn')}`) : null,
+    st.warden ? h('button', { class: 'bitter-mark warden-mark', type: 'button', onClick: () => app.toast(`A warden from ${s.predecessors[st.warden!.crew]?.name ?? 'the Crew'} is posted here, paid in crop from this store. Its people resist twice as hard, and nobody rides against its ground.`) }, 'A warden posted') : null,
   ))
   if (open) head.append(moreMenu(app, st))
   return head

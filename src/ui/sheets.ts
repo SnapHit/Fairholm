@@ -42,6 +42,8 @@ import { tableSheet, termSheet } from './table'
 import { aimSheet, fallSheet } from './war'
 import { hasMet, crewParty, charterParty, diplomacyOf } from '../sim/ledger'
 import { giftProblem } from '../sim/diplomacy'
+import { wardensOf, crewShut } from '../sim/crew'
+import { crewRoads, crewOfferSheet, crewGoneSheet } from './crew'
 
 export type SheetSpec =
   | { kind: 'queue' } | { kind: 'fold' } | { kind: 'group'; group: string }
@@ -65,6 +67,8 @@ export type SheetSpec =
   | { kind: 'table'; party: PartyId } | { kind: 'term'; party: PartyId; side: 'give' | 'ask' | 'both' }
   /** War (src/ui/war.ts): naming what a war is for, and a settlement that has fallen. */
   | { kind: 'war'; party: PartyId } | { kind: 'fall'; settlement: number }
+  /** The Crew (src/ui/crew.ts): what a settlement of theirs takes, each term a tap. */
+  | { kind: 'crewOffer'; crew: number }
   | { kind: 'authoring' }
   | { kind: 'menu' } | { kind: 'newgame' } | { kind: 'intent' } | { kind: 'settings' }
 
@@ -166,6 +170,7 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'term': return termSheet(app, s, spec.party, spec.side)
     case 'war': return aimSheet(app, s, spec.party)
     case 'fall': return fallSheet(app, s, spec.settlement)
+    case 'crewOffer': return crewOfferSheet(app, s, spec.crew)
     case 'declaration': return declarationSheet(app, s)
     case 'menu': return menuSheet(app, s)
     case 'newgame': return newGameSheet(app, s)
@@ -945,7 +950,14 @@ function routeBlock(app: App, s: GameState, u: Unit, r: RoutePlan): HTMLElement 
   const lines: string[] = []
   let title: string
   if (r.kind === 'attack') {
-    title = `Attack ${r.target}`
+    const crew = r.crew ? s.predecessors[r.crew.id] : null
+    title = crew ? `${r.crew!.intent === 'raid' ? 'Raid' : 'Take'} ${crew.name}` : `Attack ${r.target}`
+    if (crew) {
+      const w = wardensOf(s, crew)
+      lines.push(w.standing ? `It meets their wardens first: ${w.standing === 1 ? 'one stands' : `${w.standing} stand`}${w.mounted ? ', mounted' : ''}${w.hardened ? ', hardened' : ''}${w.works ? ', behind their wall' : ''}.` : r.crew!.intent === 'raid' ? 'No warden stands in its way.' : 'No warden stands. It meets their people.')
+      lines.push(r.crew!.intent === 'raid' ? `A raid that wins carries off half the hoard that is left, and the Company pays its bounty on the cores.` : w.standing > 1 ? 'Each warden is a fight of its own, and then their people. One beaten is back in a few turns.' : w.standing === 1 ? 'Then their people, in a fight of their own.' : `If it wins, ${crew.name} is yours, its people bitter.`)
+      lines.push('Every Crew settlement will hear of it, and this one will neither trade with you nor teach you.')
+    }
     lines.push(r.odds === null ? 'The odds cannot be known until they are in sight.' : r.odds >= 0.995 ? 'Nothing there can stand against it.' : `It wins about ${oddsWords(r.odds).toLowerCase()} times.`)
     if (r.path.length) lines.push(r.arrives === 1 ? `It closes in ${plural(r.path.length, 'tile')} and attacks this turn.` : `It takes ${plural(r.arrives, 'turn')} to close in, then stops beside them: the attack waits for you to hold again.`)
     if (r.declares !== null) lines.push(`This is a declaration of war on ${s.charters[r.declares].name}.`)
@@ -1285,22 +1297,28 @@ const HAUL_ALL = 9999
 function predecessorSheet(app: App, s: GameState, id: number): HTMLElement {
   const p = s.predecessors[id]
   if (!p) return app.renderQueue()
+  // one that was taken, or joined, is a settlement of the player's now
+  if (p.gone) return crewGoneSheet(app, s, p)
   const u = s.units.find(x => x.id === app.scene.cam.view.activeUnit && x.owner === 0)
   const w = s.world.width
   const adjacent = u ? Math.abs((p.tile % w) - (u.tile % w)) <= 1 && Math.abs(Math.floor(p.tile / w) - Math.floor(u.tile / w)) <= 1 : false
-  // Once met, the sheet is led by the speaker, with their standing and their story (build brief
-  // "diplomacy and conquest", section 6, mockup 6); until then by the crop they teach, as it was
+  // Once met, the sheet is led by the speaker, with their standing and their story, what they teach
+  // and want, and the two roads, take or trade (build brief "diplomacy and conquest", sections 6 and
+  // 9, mockup 6); until then by the crop they teach, as it was
   const party = crewParty(p.id)
   const met = C.flags.diplomacy && hasMet(s, party)
   const teaches = h('span', { class: 'figs' }, h('span', {}, 'teaches ', h('span', { class: 'ic-word' }, goodMark(p.teaches), GOOD_NAMES[p.teaches].toLowerCase())), p.taught ? muted('taught') : null)
-  const panel = h('div', { class: 'panel' }, met
+  const panel = h('div', { class: 'panel crew-sheet' }, met
     ? crewHead(app, s, p, T(app, 'predecessor', p.name), null)
     : heroHeader(app, goodMark(p.teaches, 'hero'), [T(app, 'predecessor', p.name)], teaches))
-  if (met) panel.append(standingMeter(s, party), storySection(app, s, p), h('div', { class: 'teaches' }, teaches))
+  if (met) panel.append(standingMeter(s, party), storySection(app, s, p))
   else if (C.flags.diplomacy && diplomacyOf(s).meeting === party) panel.append(row(button('Hear their speaker', () => app.open({ kind: 'meeting', party }), 'primary')))
-  panel.append(section('They want', h('div', { class: 'wants' },
-    h('span', { class: 'most' }, goodMark(p.strong, 'tile'), h('span', {}, h('b', {}, GOOD_NAMES[p.strong]), h('small', {}, 'most'))),
-    ...p.minor.map(g => h('span', { class: 'also' }, goodMark(g, 'tile'), h('span', {}, GOOD_NAMES[g], h('small', {}, 'too')))))))
+  const chip = (g: GoodId, word: string) => h('span', { class: 'chip good-chip' }, goodMark(g, 'pill'), h('span', { class: 'word' }, word))
+  panel.append(h('div', { class: 'two crew-two' },
+    section('They teach', h('div', { class: 'chips' }, chip(p.teaches as GoodId, p.taught ? `${GOOD_NAMES[p.teaches]}, taught` : `${GOOD_NAMES[p.teaches]}, to one person`))),
+    section('They want', h('div', { class: 'chips' }, chip(p.strong, `${GOOD_NAMES[p.strong].toLowerCase()} most`), ...p.minor.filter(g => g !== p.strong).map(g => chip(g, GOOD_NAMES[g].toLowerCase()))))))
+  const roads = crewRoads(app, s, p)
+  if (roads) panel.append(roads)
   const alarmWord = p.alarm > 0.66 ? 'high' : p.alarm > 0.33 ? 'rising' : 'low'
   panel.append(h('div', { class: 'meter' }, fillBar(Math.min(1, p.alarm), p.alarm > C.predecessors.alarmRefuse ? 'spoils' : p.alarm > 0.33 ? 'warm' : 'plain', C.predecessors.alarmRefuse, 'wide'),
     h('div', { class: 'meter-words' }, h('span', {}, T(app, 'alarm'), ' ', h('b', {}, alarmWord)), h('span', { class: 'rule-at' }, h('i', { class: 'tick-key' }), 'they stop trading'))))
@@ -1309,7 +1327,8 @@ function predecessorSheet(app: App, s: GameState, id: number): HTMLElement {
   // what they have to give in kind, and what the unit beside them could offer, for gold or for goods
   const store = (Object.entries(predecessorStore(p)) as [GoodId, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
   if (store.length) panel.append(section('They have', h('div', { class: 'chips' }, store.map(([g, n]) => h('span', { class: 'chip good-chip' }, goodMark(g, 'pill'), h('b', {}, fmt(n)), h('span', { class: 'word' }, GOOD_NAMES[g].toLowerCase()))))))
-  if (u && adjacent) {
+  const shut = crewShut(s, p)
+  if (u && adjacent && !shut) {
     const goods = (Object.entries(u.cargo).filter(([, n]) => n) as [GoodId, number][]).filter(([g]) => C.market.goods[g].predecessor || g === 'metal' || g === 'tooling' || g === 'arms' || g === 'horses')
     const carries = cargoCapacity(u) > 0
     const rows: HTMLElement[] = []
@@ -1324,13 +1343,14 @@ function predecessorSheet(app: App, s: GameState, id: number): HTMLElement {
         rows.push(line([muted('  for '), fig(want, fmt(terms.inKind), GOOD_NAMES[want].toLowerCase()), terms.gold > 0 ? h('span', {}, muted(' and '), fig('coin', String(terms.gold), 'gold')) : ''], 'barter', () => app.dispatch({ t: 'offer', unit: u.id, predecessor: p.id, good: g, amount: n, haggle: false, want }, `Offered for ${GOOD_NAMES[want].toLowerCase()}`)))
       }
     }
-    panel.append(section(`With your ${unitLabel(u.kind)}`,
+    const trader = u.kind === 'colonist' || goods.length > 0 || carries
+    if (trader) panel.append(section(`With your ${unitLabel(u.kind).replace(/^(A|An|The) /, '').toLowerCase()}`,
       ...rows,
       goods.length && !carries ? muted('Goods in kind need something that carries: a hauler or a hull.') : '',
       u.kind === 'colonist' && !p.taught ? button(`Learn ${p.teaches}`, () => app.dispatch({ t: 'learn', unit: u.id, predecessor: p.id }, 'Learning'), 'small') : null,
       u.kind === 'colonist' && !p.agent ? button('Station as agent', () => app.dispatch({ t: 'stationAgent', unit: u.id, predecessor: p.id }, 'Stationed'), 'small ghost') : null,
     ))
-  } else panel.append(muted('Bring a unit next to them to trade, learn or station an agent. A hauler or a hull can take goods in kind.'))
+  } else if (!shut) panel.append(muted('Bring a unit next to them to trade, learn or station an agent. A hauler or a hull can take goods in kind.'))
   // why they feel as they do, line by line, and a gift, which needs no one beside them
   if (met) {
     panel.append(ledgerSection(s, party))
