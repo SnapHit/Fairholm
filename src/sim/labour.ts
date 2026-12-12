@@ -218,6 +218,13 @@ export const labourSystem: System = {
     if (due.length) {
       let gold = 0, word = 0
       for (const p of due) { gold += p.gold; word += p.word }
+      // what the Company is still owed of its cut of a conquest comes out of what it pays first
+      const owed = Math.min(gold, s.diplomacy?.owed ?? 0)
+      if (owed > 0 && s.diplomacy) {
+        s.diplomacy.owed -= owed
+        gold -= owed
+        ctx.log({ kind: 'company', text: `The Company kept ${Math.round(owed)} gold of your payment against its cut of what you took.`, why: 'Its cut of a conquest is charged against the next payment when the purse is short.' })
+      }
       ch.gold += gold
       ch.word += word
       s.company.payments = s.company.payments.filter(p => p.due > s.turn)

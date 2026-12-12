@@ -15,16 +15,12 @@ import { spawnHostile } from './military'
 import { isArmed, isHull, findPath, advance, maxMoves } from './units'
 import { bestLanding } from './autopilot'
 import { canSee } from './fog'
-import { inForce, charterParty, recordOf, record, priceFloor } from './ledger'
+import { inForce, charterParty, recordOf, record, priceFloor, livesBy, RIVAL_GOODS } from './ledger'
 
-const RIVAL_GOODS: GoodId[] = ['timber', 'ore', 'metal', 'linen', 'cordage', 'dye', 'attar', 'horses', 'flax', 'hemp', 'madder']
 
 function rivalSettlements(s: GameState, id: number): Settlement[] { return s.settlements.filter(x => x.owner === id) }
 
-/** The goods a rival lives by: a third of those the rivals trade, by its place among them. */
-export function livesBy(id: number): GoodId[] {
-  return RIVAL_GOODS.filter((_, i) => i % C.rivals.count === (id - 1) % C.rivals.count)
-}
+export { livesBy }
 
 /** What of the player's presses on a rival now: how many pairs of their settlements and the
  *  player's lie within the crowding radius, the nearest of theirs so crowded, and the goods it
@@ -176,6 +172,8 @@ export const rivalsSystem: System = {
       if (!own.length) continue
       // growth and strength, abstract
       for (const st of own) {
+        // one the player holds for the peace works for no one, and does not grow
+        if (st.occupied) { next(ctx.rngPlay); continue }
         st.abstractPop += C.rivals.popGrowthPerTurn * (0.6 + next(ctx.rngPlay) * 0.8)
         if (st.abstractPop > 6 && st.buildings.works === 0 && chance(ctx.rngPlay, 0.02)) st.buildings.works = 1
         if (st.abstractPop > 12 && st.buildings.works === 1 && chance(ctx.rngPlay, 0.01)) st.buildings.works = 2
@@ -216,9 +214,11 @@ export const rivalsSystem: System = {
       ch.suspicion = Math.max(0, ch.suspicion - 0.005)
       // war parties: at war, a rival sends a militia from its nearest settlement now and then
       if (ch.relation === 'war' && chance(ctx.rngPlay, 0.08) && mine.length) {
-        const from = own.reduce((a, b) => dist(w, a.tile, mine[0].tile) < dist(w, b.tile, mine[0].tile) ? a : b)
+        // from one of its own that nobody else holds
+        const free = own.filter(x => !x.occupied)
+        const from = (free.length ? free : own).reduce((a, b) => dist(w, a.tile, mine[0].tile) < dist(w, b.tile, mine[0].tile) ? a : b)
         const fielded = s.units.filter(u => u.owner === ch.id && isArmed(u.kind) && !isHull(u.kind)).length
-        if (fielded < Math.max(1, Math.floor(ch.strength / 4))) spawnHostile(s, ch.id, chance(ctx.rngPlay, 0.3) ? 'outrider' : 'militia', from.tile, ch.strength > 12 ? 'hardened' : 'raw')
+        if (free.length && fielded < Math.max(1, Math.floor(ch.strength / 4))) spawnHostile(s, ch.id, chance(ctx.rngPlay, 0.3) ? 'outrider' : 'militia', from.tile, ch.strength > 12 ? 'hardened' : 'raw')
       }
       // at hard and punitive a rival may tear up its own charter and either win or fall
       if (diff.rivalsMayDeclare && !ch.declared && pop > 20 && s.turn > 150 && chance(ctx.rngPlay, 0.004)) {

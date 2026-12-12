@@ -189,6 +189,16 @@ export interface Settlement {
   /** What the player last saw of a settlement that is not theirs, for the map to draw it as it was
    *  seen rather than as it is. Null until seen. The player's own are always in sight. */
   seen: { turn: number; pop: number; buildings: Record<BuildingLine, number> } | null
+  /** How much longer a settlement under siege will hold, from one down to nought, where it asks for
+   *  terms. Absent while it has never been besieged, which reads as one (src/sim/war.ts). */
+  hold?: number
+  /** Held for the peace: occupied by another charter (nought is the player) without being taken.
+   *  It stays its owner's, works for no one, and is settled in the terms. */
+  occupied?: { by: number; since: number }
+  /** Kept after it fell: its people did not choose their new charter. Half output and a garrison
+   *  needed until the turn it ends; `idle` counts the turns running it has had none. `from` is the
+   *  charter it was taken from and goes back to if it rises. */
+  bitter?: { until: number; from: number; idle: number }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -356,6 +366,8 @@ export interface PartyRecord {
   maps: number
   /** A rival: tiles of the player's it asked to be left alone, and until when. */
   pulled: { tiles: number[]; until: number } | null
+  /** A rival: the turn it lost its last settlement here and went home. */
+  gone: number | null
 }
 
 /** The terms that hold over time once agreed. A line and a recall can come from a first meeting;
@@ -420,7 +432,7 @@ export interface Message {
   kind: MessageKind
   /** Which of its kind: a demand to pull back or to keep a price up; an offer of a purchase, a
    *  swap, a truce, a pledge or a joint war; a call on a defence pact. */
-  what: 'pullBack' | 'floor' | 'raids' | 'purchase' | 'swap' | 'truce' | 'pledge' | 'jointWar' | 'pact'
+  what: 'pullBack' | 'floor' | 'raids' | 'purchase' | 'swap' | 'truce' | 'pledge' | 'jointWar' | 'pact' | 'peace'
   since: number
   /** The last turn it can be answered on. Silence then is the answer the card says it is. */
   until: number
@@ -429,6 +441,8 @@ export interface Message {
   price?: number
   tiles?: number[]
   against?: number
+  /** An offer of peace: whose terms it is on. */
+  terms?: 'yours' | 'theirs'
 }
 
 /** What two rivals have agreed between themselves, or that they are at war. */
@@ -440,6 +454,38 @@ export interface RivalDeal {
   until: number
   /** A pact signed because of what the player has taken. */
   againstYou?: boolean
+}
+
+/** What a war is for. The player names one when declaring, and a rival that declares names its own:
+ *  take a named settlement; push them off a stretch of coast (none of theirs within reach of a named
+ *  settlement of the declarer's); make them pay a sum; end their raiding; or stand with an ally,
+ *  which a charter brought in by a pact fights for. Build brief section 8. */
+export type WarAim =
+  | { kind: 'take'; settlement: number }
+  | { kind: 'coast'; settlement: number }
+  | { kind: 'pay'; gold: number }
+  | { kind: 'raiding' }
+  | { kind: 'stand'; with: number }
+
+/** One thing that moved a war's meter: what happened, and by how much, as the player reads it. */
+export interface WarEvent { turn: number; text: string; by: number }
+
+/** A war between the player and one charter. The meter runs from minus ten to ten and is the
+ *  player's side of it: up is the player's way. */
+export interface War {
+  since: number
+  by: 'you' | 'them'
+  /** The player's aim, once named, and theirs. */
+  aim: WarAim | null
+  theirAim: WarAim | null
+  meter: number
+  /** How much of the meter a blockade, and a charter fighting beside the player, have added. */
+  blockade: number
+  beside: number
+  /** Settlements of theirs that have fallen in this war. */
+  lost: number
+  /** The last things that moved the meter, newest last. */
+  events: WarEvent[]
 }
 
 export interface Diplomacy {
@@ -464,6 +510,12 @@ export interface Diplomacy {
   wears: Record<string, number>
   /** The turns on which the player took a settlement by force: what a pact against them counts. */
   captures: number[]
+  /** The wars the player is in, by the charter's index (section 8). */
+  wars: Record<string, War>
+  /** Settlements that have fallen to the player and wait for a choice about their people. */
+  falls: number[]
+  /** What the Company is still owed of its cut of a conquest, charged against the next payment. */
+  owed: number
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -661,7 +713,7 @@ export interface QueueItem {
   magnitude: number
   since: number                // turn the condition began
   choices: QueueChoice[]
-  opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school' | 'meeting' | 'party' | 'table'
+  opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school' | 'meeting' | 'party' | 'table' | 'fall'
   /** A few words for the queue bar where the title would not fit: a problem's short form. */
   short?: string
 }

@@ -7,7 +7,7 @@
 // and no offered site.
 
 import { C, SCHEMA_VERSION, WORLDGEN_VERSION, difficultyOf } from './constants'
-import type { PartyId, Deal } from './state'
+import type { PartyId, Deal, WarAim } from './state'
 import type { GameState, Settings, Job, BuildId, GoodId, UnitOrder, Charter, SignatoryCategory, Difficulty, Pace, LandKind, HullKind, Purpose, SurplusDestination, GrowthRule, MapSize, LandShape, Unit, TurnContext, GoodRule } from './state'
 import { GOODS, emptyStock } from './state'
 import { seedRng, playRng, fork, next } from './rng'
@@ -34,6 +34,8 @@ import { strike, endAgreement, makeGood, attackedParty } from './table'
 import { answerWord } from './word'
 import { noteCapture } from './between'
 import { mark } from './ledger'
+import { declareWar, nameAim, takeSurrender } from './conquest'
+import { chooseFall, warOn, type FallChoice } from './war'
 
 export type Action =
   | { t: 'assignWorker'; settlement: number; colonist: number; job: Job }
@@ -101,6 +103,14 @@ export type Action =
   | { t: 'endAgreement'; agreement: number }
   /** Make good a turn of a standing purchase or a payment that has gone unfilled. */
   | { t: 'makeGood'; agreement: number }
+  /** Declare war on a charter, naming what it is for. */
+  | { t: 'declareWar'; party: PartyId; aim: WarAim }
+  /** Name an aim in a war that began without one. */
+  | { t: 'nameAim'; party: PartyId; aim: WarAim }
+  /** Take a besieged settlement that has asked for terms, as it stands. */
+  | { t: 'takeSurrender'; settlement: number }
+  /** What happens to the people of a settlement that has fallen: kept, let go, or held for the peace. */
+  | { t: 'fall'; settlement: number; choice: FallChoice }
   | { t: 'endTurn' }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -536,7 +546,8 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       attackWith(s, u, a.tile, ctx)
       if (C.flags.diplomacy) {
         for (const id of peace) if (s.charters[id].relation === 'war') { attackedParty(s, charterParty(id), ctx); mark(s, charterParty(id), 'attacked', C.diplomacy.table.forever) }
-        for (const id of held) if (s.settlements[id].owner === 0) noteCapture(s)
+        // with conquest on, a settlement that falls is counted when the player takes it for good
+        if (!warOn()) for (const id of held) if (s.settlements[id].owner === 0) noteCapture(s)
       }
       s.actionsThisTurn++
       return s
@@ -688,6 +699,26 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     }
     case 'makeGood': {
       makeGood(s, a.agreement, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'declareWar': {
+      declareWar(s, a.party, a.aim, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'nameAim': {
+      nameAim(s, a.party, a.aim, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'takeSurrender': {
+      takeSurrender(s, a.settlement, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'fall': {
+      chooseFall(s, a.settlement, a.choice, ctx)
       s.actionsThisTurn++
       return s
     }

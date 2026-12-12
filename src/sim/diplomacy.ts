@@ -23,6 +23,8 @@ import {
   agreementsWith, keepAgreement, remember, agreementName, mark,
 } from './ledger'
 import { meetingScript, tellStory, storyLeft, storyOpen } from './meetings'
+import { warOn, aimWords } from './war'
+import { rivalAim } from './conquest'
 
 // ---- who the parties are ---------------------------------------------------------------------------
 
@@ -501,7 +503,7 @@ export const diplomacySystem: System = {
       const table = C.flags.diplomacyTable && hasMet(s, id)
       out.push({
         key: `warning:${ch.id}`, group: 'warning', type: 2, title: `${ch.name} will be at war with you ${when}`, short: notice > 1 ? `War in ${notice} turns` : 'War next turn',
-        body: `${grievances(s, id)} ${lift && !certain ? `A gift of ${lift.gold} gold would hold them back.` : certain ? 'They hold the raids on their ships to be yours, and nothing sent now will change that.' : table ? 'A deal at the table may still hold them back.' : hasMet(s, id) ? 'Their sheet says why, line by line.' : 'You have not met them, so there is no one to send word to.'}`,
+        body: `${grievances(s, id)} ${warOn() ? `They would go to war to ${aimWords(s, rivalAim(s, ch), 'them')}. ` : ''}${lift && !certain ? `A gift of ${lift.gold} gold would hold them back.` : certain ? 'They hold the raids on their ships to be yours, and nothing sent now will change that.' : table ? 'A deal at the table may still hold them back.' : hasMet(s, id) ? 'Their sheet says why, line by line.' : 'You have not met them, so there is no one to send word to.'}`,
         party: id, magnitude: 20, since: r.warned, opens: table && !certain ? 'table' : 'party',
         choices: lift && !certain ? [{ label: `Send ${lift.gold} gold`, action: { t: 'gift', party: id, gift: { gold: lift.gold } } }] : [],
       })

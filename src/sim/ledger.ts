@@ -7,10 +7,17 @@
 // making a circle. The functions that write are called only from inside applyAction: by an action,
 // or by a system in the turn.
 
-import type { GameState, Diplomacy, PartyRecord, PartyId, LedgerLine, LedgerKind, Agreement, AgreementTerm, Charter, Message } from './state'
+import type { GameState, Diplomacy, PartyRecord, PartyId, LedgerLine, LedgerKind, Agreement, AgreementTerm, Charter, Message, GoodId } from './state'
 import { C } from './constants'
 
 export const COMPANY: PartyId = 'company'
+
+/** The goods the rival charters trade in, and the third of them each lives by, by its place among
+ *  the charters. Kept here, where anything can read it without a circle of imports. */
+export const RIVAL_GOODS: GoodId[] = ['timber', 'ore', 'metal', 'linen', 'cordage', 'dye', 'attar', 'horses', 'flax', 'hemp', 'madder']
+export function livesBy(id: number): GoodId[] {
+  return RIVAL_GOODS.filter((_, i) => i % C.rivals.count === (id - 1) % C.rivals.count)
+}
 export const charterParty = (id: number): PartyId => `charter:${id}`
 export const crewParty = (id: number): PartyId => `crew:${id}`
 
@@ -22,11 +29,11 @@ export function partyOf(id: PartyId): { kind: 'charter' | 'crew' | 'company'; n:
 }
 
 export function emptyDiplomacy(): Diplomacy {
-  return { parties: {}, goodFaith: 0, kept: 0, broken: 0, meeting: null, meetingTurn: 0, agreements: [], nextAgreement: 1, story: 0, messages: [], nextMessage: 1, between: [], wears: {}, captures: [] }
+  return { parties: {}, goodFaith: 0, kept: 0, broken: 0, meeting: null, meetingTurn: 0, agreements: [], nextAgreement: 1, story: 0, messages: [], nextMessage: 1, between: [], wears: {}, captures: [], wars: {}, falls: [], owed: 0 }
 }
 
 function emptyRecord(): PartyRecord {
-  return { sighted: null, at: null, met: null, answer: null, lines: [], wear: {}, marks: {}, gifts: [], warned: null, told: [], agent: null, raiderSeen: null, offers: 0, plan: null, maps: 0, pulled: null }
+  return { sighted: null, at: null, met: null, answer: null, lines: [], wear: {}, marks: {}, gifts: [], warned: null, told: [], agent: null, raiderSeen: null, offers: 0, plan: null, maps: 0, pulled: null, gone: null }
 }
 
 /** The diplomacy block, made if the state has none and every field a later build added filled in:
@@ -163,7 +170,10 @@ export function openMessage(s: GameState, id: PartyId): Message | undefined {
  *  At most one a party (build brief section 3, rule 1). */
 export function hasCard(s: GameState, id: PartyId): boolean {
   const d = diplomacyOf(s)
-  return d.meeting === id || recordOf(s, id).warned !== null || d.messages.some(m => m.party === id)
+  if (d.meeting === id || recordOf(s, id).warned !== null || d.messages.some(m => m.party === id)) return true
+  // a settlement of theirs that has fallen and waits for the player's choice is their card too
+  const { kind, n } = partyOf(id)
+  return kind === 'charter' && d.falls.some(f => s.settlements[f]?.owner === n)
 }
 
 /** Send word that waits for an answer, with its deadline. Null, and nothing sent, where the party

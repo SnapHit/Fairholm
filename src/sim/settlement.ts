@@ -25,6 +25,12 @@ export function outputModifier(s: GameState, st: Settlement): number {
   return m
 }
 
+/** The share of their output a settlement's people make: half while they are bitter, having been
+ *  kept when the place fell (build brief "diplomacy and conquest", section 8). */
+export function outputShare(s: GameState, st: Settlement): number {
+  return st.bitter && st.bitter.until > s.turn ? C.war.fall.bitterOutput : 1
+}
+
 /** Bodies that are neither on a tile nor in a building because the ledger needs them. */
 export function clerkShortfall(st: Settlement): number {
   const needed = clerksRequired(st.colonists.length)
@@ -42,17 +48,18 @@ export function effectiveTier(st: Settlement, line: BuildingLine): number {
 export function previewProduction(s: GameState, st: Settlement): Partial<Record<GoodId | 'frame' | 'grievance', number>> {
   const out: Partial<Record<GoodId | 'frame' | 'grievance', number>> = {}
   const mod = outputModifier(s, st)
+  const share = outputShare(s, st)
   const add = (g: GoodId | 'frame' | 'grievance', v: number) => { out[g] = (out[g] ?? 0) + v }
   add('food', tileYield(s, st.tile, 'food', null))
   for (const c of st.colonists) {
-    if (c.job.kind === 'tile') add(c.job.good, Math.max(0, tileYield(s, c.job.tile, c.job.good, c) + mod))
+    if (c.job.kind === 'tile') add(c.job.good, Math.round(Math.max(0, tileYield(s, c.job.tile, c.job.good, c) + mod) * share))
   }
   for (const line of Object.keys(C.buildings.lines) as BuildingLine[]) {
     const def = C.buildings.lines[line]
     if (!def.output || st.buildings[line] === 0) continue
     const tier = effectiveTier(st, line)
     let cap = 0
-    for (const c of st.colonists) if (c.job.kind === 'building' && c.job.line === line) cap += Math.max(0, workerOutput(c, line) + mod) * C.labour.tierMultiplier[tier]
+    for (const c of st.colonists) if (c.job.kind === 'building' && c.job.line === line) cap += Math.max(0, workerOutput(c, line) + mod) * C.labour.tierMultiplier[tier] * share
     let possible = Math.min(cap, st.stock[def.input!] + (out[def.input!] ?? 0))
     if (def.secondInput) possible = Math.min(possible, st.stock[def.secondInput] + (out[def.secondInput] ?? 0))
     if (possible > 0) add(def.output, possible)
@@ -74,6 +81,7 @@ export interface Flows {
 
 export function previewFlows(s: GameState, st: Settlement): Flows {
   const mod = outputModifier(s, st)
+  const share = outputShare(s, st)
   const made: Flows['made'] = {}, used: Flows['used'] = {}, byLine: Flows['byLine'] = {}
   const add = (g: GoodId | 'frame', v: number) => { if (v > 0) made[g] = (made[g] ?? 0) + v }
   let food = tileYield(s, st.tile, 'food', null)
@@ -83,7 +91,7 @@ export function previewFlows(s: GameState, st: Settlement): Flows {
   if (bestG) add(bestG, Math.floor(bestV / 2))
   for (const c of st.colonists) {
     if (c.job.kind !== 'tile') continue
-    let v = Math.max(0, tileYield(s, c.job.tile, c.job.good, c) + mod)
+    let v = Math.round(Math.max(0, tileYield(s, c.job.tile, c.job.good, c) + mod) * share)
     if (c.job.good === 'gold') v = Math.min(v, s.world.tiles[c.job.tile].goldReserve)
     if (c.job.good === 'food') food += v
     else add(c.job.good, v)
@@ -93,7 +101,7 @@ export function previewFlows(s: GameState, st: Settlement): Flows {
     if (!def.output || st.buildings[line] === 0) continue
     const tier = effectiveTier(st, line)
     let cap = 0
-    for (const c of st.colonists) if (c.job.kind === 'building' && c.job.line === line) cap += Math.max(0, workerOutput(c, line) + mod) * C.labour.tierMultiplier[tier]
+    for (const c of st.colonists) if (c.job.kind === 'building' && c.job.line === line) cap += Math.max(0, workerOutput(c, line) + mod) * C.labour.tierMultiplier[tier] * share
     if (cap <= 0) continue
     // the stock as the production step finds it: the tiles' yield is added before the buildings work
     let amount = Math.min(cap, st.stock[def.input!] + (made[def.input!] ?? 0) - (used[def.input!] ?? 0))
@@ -269,6 +277,7 @@ export function syncWorkedTiles(s: GameState) {
 
 function produce(s: GameState, st: Settlement, ctx: TurnContext) {
   const mod = outputModifier(s, st)
+  const share = outputShare(s, st)
   const produced: Partial<Record<GoodId, number>> = {}
   let food = tileYield(s, st.tile, 'food', null)
   // the settlement tile also gives half of its best non-food yield for free
@@ -279,7 +288,7 @@ function produce(s: GameState, st: Settlement, ctx: TurnContext) {
   // tiles
   for (const c of st.colonists) {
     if (c.job.kind !== 'tile') continue
-    let v = Math.max(0, tileYield(s, c.job.tile, c.job.good, c) + mod)
+    let v = Math.round(Math.max(0, tileYield(s, c.job.tile, c.job.good, c) + mod) * share)
     const good = c.job.good, tileIdx = c.job.tile
     if (good === 'gold') {
       const tile = s.world.tiles[tileIdx]
@@ -302,7 +311,7 @@ function produce(s: GameState, st: Settlement, ctx: TurnContext) {
     if (!def.output || st.buildings[line] === 0) continue
     const tier = effectiveTier(st, line)
     let cap = 0
-    for (const c of st.colonists) if (c.job.kind === 'building' && c.job.line === line) cap += Math.max(0, workerOutput(c, line) + mod) * C.labour.tierMultiplier[tier]
+    for (const c of st.colonists) if (c.job.kind === 'building' && c.job.line === line) cap += Math.max(0, workerOutput(c, line) + mod) * C.labour.tierMultiplier[tier] * share
     if (cap <= 0) continue
     let amount = Math.min(cap, st.stock[def.input!])
     if (def.secondInput) amount = Math.min(amount, st.stock[def.secondInput])
@@ -441,7 +450,8 @@ export const settlementSystem: System = {
   resolve(s: GameState, ctx: TurnContext) {
     syncWorkedTiles(s)
     for (const st of s.settlements) {
-      if (st.owner !== 0) continue
+      // one held for the peace by another charter works for no one
+      if (st.owner !== 0 || st.occupied) continue
       // a new colonist to place is news for the turn they arrive, and only that turn
       delete st.conditions['growthAsk']
       const food = produce(s, st, ctx)
@@ -479,7 +489,7 @@ export const spoilageSystem: System = {
   id: 'spoilage',
   enabled: c => c.flags.settlement,
   resolve(s: GameState, ctx: TurnContext) {
-    for (const st of s.settlements) if (st.owner === 0) spoil(s, st, ctx)
+    for (const st of s.settlements) if (st.owner === 0 && !st.occupied) spoil(s, st, ctx)
   },
   queueItems: () => [],
 }

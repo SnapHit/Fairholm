@@ -29,6 +29,7 @@ import {
 } from './ledger'
 import { partyInfo, standing } from './diplomacy'
 import { goToWar, livingRivals, rivalView } from './between'
+import { warOn, warWith, beginWar, endWar, concedes, settleOccupations, besidePoints, captured, companyCut, goneIfLast } from './war'
 
 const W = () => C.diplomacy.table.worth
 const T = () => C.diplomacy.table
@@ -113,6 +114,10 @@ export function mapsWorth(s: GameState, id: PartyId): { toThem: number; toYou: n
 /** What a truce is worth to a rival at war: what the war is costing it. So much for each armed unit
  *  the player fields beyond the war parties it can field itself; against, where it is the stronger. */
 export function truceWorth(s: GameState, ch: Charter): number {
+  // with the war meter: so much a point of it, the player's way up, and a point more for every
+  // dozen turns the war has run, since a long war wearies whoever is in it (section 8)
+  const w = warOn() ? warWith(s, ch.id) : null
+  if (w) return (w.meter + Math.floor((s.turn - w.since) / T().wearyEvery)) * T().trucePoint
   const armed = s.units.filter(u => u.owner === 0 && isArmed(u.kind) && !isHull(u.kind)).length
   return (armed - Math.floor(ch.strength / T().strengthPerParty)) * T().trucePoint
 }
@@ -125,7 +130,7 @@ export function termProblem(s: GameState, id: PartyId, t: Term, side: Side): str
   if (!hasMet(s, id)) return 'You have not met them yet.'
   if (!TERM_SIDES[t.kind].includes(side)) return 'That term does not go there.'
   const war = ch.relation === 'war'
-  if (war && !['truce', 'gold', 'goods', 'tribute', 'cede'].includes(t.kind)) return 'Not while we are at war. Peace first.'
+  if (war && !['truce', 'gold', 'goods', 'tribute', 'cede', 'recall'].includes(t.kind)) return 'Not while we are at war. Peace first.'
   const has = (term: Agreement['term'], by?: Agreement['by']) => agreementsWith(s, id).some(a => a.term === term && (by === undefined || (a.by ?? 'both') === by || (a.by ?? 'both') === 'both'))
   const bound = side === 'give' ? 'you' : 'them'
   switch (t.kind) {
@@ -187,9 +192,12 @@ export function termProblem(s: GameState, id: PartyId, t: Term, side: Side): str
       if (side === 'give') {
         if (st.owner !== 0) return 'That is not yours to give.'
         if (st.tile === s.charters[0].landing || mine(s).length < 2) return 'You cannot hand over your first settlement.'
+        if (st.occupied && st.occupied.by !== ch.id) return 'Someone else holds it.'
         return null
       }
       if (st.owner !== ch.id) return 'That is not ours to give.'
+      // one the player holds already is theirs to ask for, whatever else
+      if (warOn() && st.occupied?.by === 0) return null
       if (theirs(s, ch).length < 2) return 'It is the last we hold here. We will not hand it over.'
       if (!st.seen) return 'Your people have never seen it.'
       return null
@@ -256,7 +264,7 @@ export function termWorth(s: GameState, id: PartyId, t: Term, side: Side): { get
   const ground = k === 0 ? C.diplomacy.moved : 1
   const to = (v: number) => side === 'give' ? { gets: v, gives: 0 } : { gets: 0, gives: v }
   switch (t.kind) {
-    case 'gold': return to(t.amount ?? 0)
+    case 'gold': return side === 'ask' && conceded(s, ch, t) ? { gets: 0, gives: 0 } : to(t.amount ?? 0)
     case 'tribute': return to((t.amount ?? 0) * turns)
     case 'goods': {
       const g = t.good!, n = t.amount ?? 0
@@ -271,19 +279,89 @@ export function termWorth(s: GameState, id: PartyId, t: Term, side: Side): { get
     }
     case 'line': return { gets: (k === 0 ? W().lineHarrow : W().line) * turns, gives: W().line * turns }
     case 'passage': return to(W().passage * turns * ground)
-    case 'recall': return to((k === 2 ? W().recallSable : W().recall) * turns)
+    case 'recall': {
+      // conceded with the war, where ending their raiding is what the player went to war for
+      if (side === 'ask' && conceded(s, ch, t)) return { gets: 0, gives: 0 }
+      return to((k === 2 ? W().recallSable : W().recall) * turns)
+    }
     case 'maps': { const m = mapsWorth(s, id); return { gets: m.toThem, gives: m.toYou } }
     case 'agent': return { gets: W().agent, gives: 0 }
     case 'pact': return { gets: W().pact * turns * mine(s).length, gives: W().pact * turns * theirs(s, ch).length }
     case 'jointWar': {
-      const v = W().jointWarPoint * W().jointWarPoints
+      // worth the war meter it adds, so much a point (section 8): the player's soldiers to a charter
+      // already at war with the one named, or that charter's war parties to the player
       const theyFight = t.against !== undefined && atWarBetween(s, ch.id, t.against)
+      const v = W().jointWarPoint * besidePoints(s, ch.id, theyFight ? 'you' : 'them')
       return theyFight ? { gets: v, gives: 0 } : { gets: 0, gives: v }
     }
-    case 'truce': { const v = truceWorth(s, ch); return v >= 0 ? { gets: v, gives: 0 } : { gets: 0, gives: -v } }
-    case 'cede': { const st = t.settlement !== undefined ? s.settlements[t.settlement] : undefined; return to(st ? settlementWorth(st) * ground : 0) }
+    case 'truce': {
+      const v = truceWorth(s, ch)
+      // they make peace on the player's terms once the aim is met or the meter has reached its mark
+      if (warOn() && concedes(s, ch.id)) return { gets: Math.max(0, v), gives: 0 }
+      return v >= 0 ? { gets: v, gives: 0 } : { gets: 0, gives: -v }
+    }
+    case 'cede': {
+      const st = t.settlement !== undefined ? s.settlements[t.settlement] : undefined
+      if (!st) return to(0)
+      if (side === 'ask' && warOn()) {
+        // what the player went to war for, conceded with the war; and one the player holds already
+        // costs them a share of its worth, most of the loss being taken
+        if (conceded(s, ch, t)) return { gets: 0, gives: 0 }
+        if (st.occupied?.by === 0) return { gets: 0, gives: settlementWorth(st) * ground * C.war.occupiedShare }
+      }
+      return to(settlementWorth(st) * ground)
+    }
     case 'pledge': return { gets: 0, gives: W().pledge }
   }
+}
+
+/** Whether a term the player asks is what the player went to war for, at a time the charter makes
+ *  peace on the player's terms: such a term costs them nothing more, the war having cost it already. */
+function conceded(s: GameState, ch: Charter, t: Term): boolean {
+  if (!warOn() || !concedes(s, ch.id)) return false
+  const aim = warWith(s, ch.id)?.aim
+  if (!aim) return false
+  if (t.kind === 'cede') {
+    const st = t.settlement !== undefined ? s.settlements[t.settlement] : undefined
+    if (!st || st.owner !== ch.id) return false
+    if (aim.kind === 'take') return aim.settlement === st.id
+    if (aim.kind === 'coast') { const home = s.settlements[aim.settlement]; return !!home && dist(s.world.width, st.tile, home.tile) <= C.war.aims.coastRadius }
+    return false
+  }
+  if (t.kind === 'gold') return aim.kind === 'pay' && (t.amount ?? 0) <= aim.gold
+  if (t.kind === 'recall') return aim.kind === 'raiding'
+  return false
+}
+
+/** Whether a deal gives a charter at war what it went to war for: then it makes peace, and hands
+ *  back what it holds, without being paid for either. */
+function yields(s: GameState, ch: Charter, deal: Deal): boolean {
+  const aim = warOn() ? warWith(s, ch.id)?.theirAim : null
+  if (!aim) return false
+  if (aim.kind === 'pay') {
+    const gold = deal.give.filter(t => t.kind === 'gold').reduce((a, t) => a + (t.amount ?? 0), 0)
+    return gold >= aim.gold || (gold > 0 && gold >= Math.floor(s.charters[0].gold / 10) * 10)
+  }
+  if (aim.kind === 'raiding') return deal.give.some(t => t.kind === 'recall') || agreementsWith(s, charterParty(ch.id)).some(a => a.term === 'recall' && a.by !== 'them')
+  if (aim.kind === 'take') { const st = s.settlements[aim.settlement]; return !!st && (st.owner === ch.id || deal.give.some(t => t.kind === 'cede' && t.settlement === st.id)) }
+  return false
+}
+
+/** What a truce settles that its terms do not name: a settlement held for the peace goes back to
+ *  whose it is unless the deal hands it over. To a charter, getting one back is worth the rest of
+ *  what losing it would have cost; giving one back costs it the same. */
+export function handedBack(s: GameState, id: PartyId, deal: Deal): { gets: number; gives: number; toThem: Settlement[]; toYou: Settlement[] } {
+  const ch = charterOf(s, id)
+  const out = { gets: 0, gives: 0, toThem: [] as Settlement[], toYou: [] as Settlement[] }
+  if (!ch || !warOn() || !deal.both.some(t => t.kind === 'truce')) return out
+  const ground = temper(ch) === 0 ? C.diplomacy.moved : 1
+  const rest = 1 - C.war.occupiedShare
+  const named = (side: 'give' | 'ask') => deal[side].filter(t => t.kind === 'cede').map(t => t.settlement)
+  for (const st of s.settlements) {
+    if (st.owner === ch.id && st.occupied?.by === 0 && !named('ask').includes(st.id)) { out.toThem.push(st); out.gets += settlementWorth(st) * ground * rest }
+    if (st.owner === 0 && st.occupied?.by === ch.id && !named('give').includes(st.id)) { out.toYou.push(st); out.gives += settlementWorth(st) * rest }
+  }
+  return out
 }
 
 /** The factor a party wants over an even deal: 1.2 less 0.03 for each point of standing, and a
@@ -330,6 +408,16 @@ export function weigh(s: GameState, id: PartyId, deal: Deal): Weighing {
     if (gold > s.charters[0].gold) problem = { side: 'give', index: deal.give.findIndex(t => t.kind === 'gold'), words: 'There is not that much gold in your purse.' }
     const asked = deal.ask.filter(t => t.kind === 'gold').reduce((a, t) => a + (t.amount ?? 0), 0)
     if (!problem && ch && asked > purseOf(s, ch)) problem = { side: 'ask', index: deal.ask.findIndex(t => t.kind === 'gold'), words: `We have ${purseOf(s, ch)} gold to spare, no more.` }
+  }
+  // at war, with a truce on the table: what is held for the peace and not named goes back, and a
+  // charter given what it went to war for wants nothing more for the peace or for what it hands back
+  const war = charterOf(s, id)
+  if (war && warOn() && deal.both.some(t => t.kind === 'truce')) {
+    const back = handedBack(s, id, deal)
+    const given = yields(s, war, deal)
+    gets += back.gets
+    if (!given) gives += back.gives
+    else if (!concedes(s, war.id)) { const v = truceWorth(s, war); if (v < 0) gives += v }
   }
   const factor = acceptanceFactor(s, id)
   const need = gives * factor
@@ -521,6 +609,15 @@ function liftFog(s: GameState, tile: number, radius: number) {
  *  the colonists become its abstract people, and anyone under arms there walks home. */
 function handOver(s: GameState, st: Settlement, to: number) {
   const from = st.owner
+  // whoever held it for the peace holds it no longer: it is handed over for good
+  if (st.occupied) {
+    if (to !== 0) s.units = s.units.filter(u => !(u.owner === st.occupied!.by && u.owner !== 0 && u.tile === st.tile))
+    delete st.occupied
+    const d = ensureDiplomacy(s)
+    d.falls = d.falls.filter(f => f !== st.id)
+  }
+  delete st.hold
+  delete st.bitter
   if (to === 0) {
     const n = Math.max(1, Math.floor(st.abstractPop / T().cedePeople))
     st.colonists = []
@@ -558,6 +655,8 @@ export function strike(s: GameState, id: PartyId, deal: Deal, ctx: TurnContext, 
   const info = partyInfo(s, id)!
   const you = s.charters[0]
   const done: string[] = []
+  const hb = handedBack(s, id, deal)
+  const handedBackNames = [...hb.toYou.map(st => `${st.name} comes back to you`), ...hb.toThem.map(st => `${st.name} goes back to them`)]
   eachTerm(deal, (t, side) => {
     const turns = termTurns(t) ?? 0
     const by = side === 'both' ? 'both' as const : side === 'give' ? 'you' as const : 'them' as const
@@ -612,6 +711,7 @@ export function strike(s: GameState, id: PartyId, deal: Deal, ctx: TurnContext, 
         agree(s, id, 'jointWar', 0, { against: x.id, open: true })
         if (x.relation !== 'war') {
           x.relation = 'war'
+          if (warOn()) beginWar(s, x.id, 'you')
           record(s, charterParty(x.id)).warned = null
           ctx.log({ kind: 'war', text: `You are at war with ${x.name}, beside ${ch.name}.`, why: 'A joint war is a declaration.' })
         }
@@ -628,22 +728,34 @@ export function strike(s: GameState, id: PartyId, deal: Deal, ctx: TurnContext, 
         s.units = s.units.filter(u => !(u.owner === ch.id && isArmed(u.kind)))
         // and a war fought beside someone else against them is over
         ensureDiplomacy(s).agreements = diplomacyOf(s).agreements.filter(a => !(a.term === 'jointWar' && a.against === ch.id))
+        // what was held for the peace and not handed over in the terms goes back, and the war is done
+        if (warOn()) { settleOccupations(s, ch.id, ctx); endWar(s, ch.id); delete record(s, id).marks['peaceAsked'] }
         done.push(`a truce for ${turns} turns`)
         break
       }
       case 'cede': {
         const st = s.settlements[t.settlement!]
+        // one the player took by force and held for the peace is kept as any kept settlement is:
+        // its people bitter, the taking counted, and the Company's cut due (DECISIONS.md 232)
+        const taken = warOn() && side === 'ask' && st.occupied?.by === 0
         handOver(s, st, side === 'give' ? ch.id : 0)
-        done.push(side === 'give' ? `${st.name} is theirs` : `${st.name} is yours`)
+        if (taken) {
+          st.bitter = { until: s.turn + C.war.fall.bitterTurns, from: ch.id, idle: 0 }
+          captured(s)
+          companyCut(s, st, ctx)
+        }
+        done.push(side === 'give' ? `${st.name} is theirs` : taken ? `${st.name} is yours, its people bitter for ${C.war.fall.bitterTurns} turns` : `${st.name} is yours`)
         break
       }
       case 'pledge': agree(s, id, 'pledge', 0, { by: 'them', open: true }); done.push('their ships are pledged to you when you declare'); break
     }
   })
+  const back = handedBackNames
   ctx.log({
-    kind: 'rival', text: `${theirOffer ? `You took ${info.name}'s offer` : `${info.name} agreed`}: ${done.join('; ')}.`,
+    kind: 'rival', text: `${theirOffer ? `You took ${info.name}'s offer` : `${info.name} agreed`}: ${[...done, ...back].join('; ')}.`,
     why: `They take a deal when what they get is worth at least ${w.factor.toFixed(2)} times what they give. That falls as their standing with you rises.`, tile: info.place ?? undefined,
   })
+  if (warOn()) goneIfLast(s, ch.id, ctx)
 }
 
 // ---- keeping and breaking -----------------------------------------------------------------------

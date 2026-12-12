@@ -28,6 +28,8 @@ import {
 import { partyInfo, standing } from './diplomacy'
 import { weigh, strike, worthToYou, termName, truceWorth, acceptanceFactor, canSend, purseOf, shortOf, agentHome, warEnds, termTurns } from './table'
 import { betweenTurn, livingRivals, goToWar, dealBetween } from './between'
+import { warOn, warWith, beginWar, aimWords } from './war'
+import { returnsWords } from './conquest'
 
 const Wd = () => C.diplomacy.word
 const mine = (s: GameState) => s.settlements.filter(x => x.owner === 0)
@@ -57,12 +59,14 @@ export function dealWords(s: GameState, deal: Deal): string {
       case 'tribute': return `${you ? 'You pay' : 'They pay'} ${t.amount} gold a turn for ${turns} turns`
       case 'goods': return `${you ? 'You send' : 'They send'} ${t.amount} ${t.good}`
       case 'pledge': return 'Their ships come between you and the Company when you declare'
+      case 'cede': return `${termName(s, t, side)} is ${you ? 'theirs' : 'yours'} for good`
+      case 'recall': return `${you ? 'You keep your raiders out of their waters' : 'They keep their raiders out of yours'} for ${turns} turns`
       default: return `${you ? 'You give' : 'They give'} ${termName(s, t, side)}${turns ? ` for ${turns} turns` : ''}`
     }
   }
   for (const t of deal.give) out.push(say(t, 'give'))
   for (const t of deal.ask) out.push(say(t, 'ask'))
-  for (const t of deal.both) out.push(t.kind === 'truce' ? 'The war ends, each keeping what it holds' : t.kind === 'jointWar' ? `You go to war with ${t.against !== undefined ? s.charters[t.against]?.name ?? 'them' : 'them'}` : `Both agree ${termName(s, t, 'both')}`)
+  for (const t of deal.both) out.push(t.kind === 'truce' ? (warOn() ? `The war ends, with a truce for ${termTurns(t)} turns` : 'The war ends, each keeping what it holds') : t.kind === 'jointWar' ? `You go to war with ${t.against !== undefined ? s.charters[t.against]?.name ?? 'them' : 'them'}` : `Both agree ${termName(s, t, 'both')}`)
   return out.join('. ') + '.'
 }
 
@@ -125,9 +129,44 @@ export function wordCard(s: GameState, m: Message): WordCard | null {
   } else if (m.what === 'swap' && deal.give[0] && deal.ask[0]) {
     words = `We have ${deal.ask[0].amount} ${deal.ask[0].good} we can spare. We'd take ${deal.give[0].amount} ${deal.give[0].good} for it.`
     title = `${who} offers a swap`
+  } else if (m.what === 'peace') {
+    // peace on terms: the player's, where their aim is met or the war has gone their way; or the
+    // charter's own, where it has what it went to war for (build brief section 8)
+    const w = warWith(s, partyOf(m.party).n)
+    const name = (i: number | undefined) => i !== undefined ? s.settlements[i]?.name ?? 'it' : 'it'
+    const back = returnsWords(s, partyOf(m.party).n, deal)
+    if (m.terms === 'theirs') {
+      const aim = w?.theirAim
+      const gold = deal.give.find(x => x.kind === 'gold')?.amount ?? 0
+      words = aim?.kind === 'take' ? `We have ${name(aim.settlement)}, and we are keeping it. Sign, and this is over.`
+        : aim?.kind === 'pay' ? (gold ? `${gold} gold, and this is over.` : 'Sign, and this is over.')
+        : aim?.kind === 'raiding' ? 'Keep your raiders out of our waters, and this is over.'
+        : 'Sign, and this is over.'
+      title = `${who} names terms for peace`
+    } else {
+      const aim = w?.aim
+      const gold = deal.ask.find(x => x.kind === 'gold')?.amount ?? 0
+      words = aim?.kind === 'take' ? `You have ${name(aim.settlement)}. Keep it, and let that be the end of this.`
+        : aim?.kind === 'coast' ? `We'll leave the coast by ${name(aim.settlement)} to you. Let that be the end of this.`
+        : aim?.kind === 'pay' ? (gold ? `Enough. ${gold} gold, and let that be the end of this.` : 'Enough. Let that be the end of this.')
+        : aim?.kind === 'raiding' ? 'Enough. Our raiders stay home. Let that be the end of this.'
+        : 'Enough. Let that be the end of this.'
+      title = `${who} asks for peace on your terms`
+    }
+    return {
+      title, short: 'Peace offered', words,
+      choices: [{ label: 'Accept', hint: `${dealWords(s, deal)}${back ? ` ${back}` : ''}` }, { label: 'Fight on', hint: `The war goes on. They ask again in ${C.war.rival.askEvery} turns, if things stand as they do.` }],
+      silence: 'Silence fights on.',
+    }
   } else if (m.what === 'truce') {
+    const back = warOn() ? returnsWords(s, partyOf(m.party).n, deal) : ''
     words = 'This war is costing us both. A truce, each keeping what it holds.'
     title = `${who} offers a truce`
+    if (warOn()) return {
+      title, short: 'A truce offered', words,
+      choices: [{ label: 'Accept', hint: `${dealWords(s, deal)}${back ? ` ${back}` : ''}` }, { label: 'Fight on', hint: 'The war goes on.' }],
+      silence: 'Silence fights on.',
+    }
   } else if (m.what === 'pledge') {
     const gold = deal.give.find(x => x.kind === 'gold')?.amount ?? 0
     words = `When you tear up your charter, our ships could be in the Company's way. For ${gold} gold, they will be.`
@@ -226,6 +265,7 @@ export function answerWord(s: GameState, messageId: number, choice: number, ctx:
     case 'pact': {
       const foe = s.charters[m.against ?? 0]
       if (choice === 0 && foe) {
+        if (foe.relation !== 'war' && warOn()) beginWar(s, foe.id, 'you')
         if (foe.relation !== 'war') toWar(s, foe, ctx, `You are at war with ${foe.name}, beside ${ch.name}.`, 'A defence pact: each joins the war if the other is attacked.')
         remember(s, id, 'stood', 'You stood with them when they were attacked', C.diplomacy.agreement.inForce, C.diplomacy.agreement.brokenTurns)
       } else {
@@ -368,7 +408,8 @@ function offer(s: GameState, ch: Charter): boolean {
     record(s, id).offers++
     return true
   }
-  if (ch.relation === 'war') return truceWorth(s, ch) >= 0 ? send('truce', { give: [], ask: [], both: [{ kind: 'truce' }] }) : false
+  // with the war meter, a charter at war sends word of peace by its own rules (src/sim/conquest.ts)
+  if (ch.relation === 'war') return !warOn() && truceWorth(s, ch) >= 0 ? send('truce', { give: [], ask: [], both: [{ kind: 'truce' }] }) : false
   const st = standing(s, id)
   if (st < Wd().offerAt && !promised) return false
   const turns = s.settings.turns || C.session.sizes[s.settings.size].turns
@@ -433,7 +474,8 @@ export const wordSystem: System = {
     // word whose time has run out
     for (const m of [...d.messages]) {
       const ch = partyOf(m.party).kind === 'charter' ? s.charters[partyOf(m.party).n] : null
-      const gone = !ch || ch.fell || (ch.relation === 'war' && m.what !== 'truce') || (ch.relation !== 'war' && m.what === 'truce')
+      const peace = m.what === 'truce' || m.what === 'peace'
+      const gone = !ch || ch.fell || (ch.relation === 'war' && !peace) || (ch.relation !== 'war' && peace)
       if (gone) closeMessage(s, m.id)
       else if (s.turn >= m.until) silence(s, m, ctx)
     }

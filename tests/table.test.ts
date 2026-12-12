@@ -839,6 +839,10 @@ describe("the rivals' dealings with each other", () => {
     u.order = { kind: 'reserve' }
     s.units.push(u)
     applyAction(s, { t: 'attack', unit: u.id, tile: theirs.tile })
+    // it has fallen and waits on the player (phase 3): kept, it is the player's, and the taking is counted
+    expect(theirs.occupied).toMatchObject({ by: 0 })
+    expect(diplomacyOf(s).captures).toEqual([])
+    applyAction(s, { t: 'fall', settlement: theirs.id, choice: 'keep' })
     expect(theirs.owner).toBe(0)
     expect(diplomacyOf(s).captures).toEqual([s.turn])
     expect(takesTooMuch(s)).toBe(false)

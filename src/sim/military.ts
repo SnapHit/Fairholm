@@ -13,6 +13,7 @@ import { chance, next } from './rng'
 import { neighbours8, isLand, dist } from './worldgen'
 import { unitLabel } from './queue'
 import { sightMask } from './fog'
+import { warOn, warWith, beginWar, moveMeter, holderOf, settlementFalls, theyHaveWon, besiegerOf, turnsToTerms, holdOf } from './war'
 
 const QUALITY: Quality[] = ['raw', 'hardened', 'sworn']
 
@@ -115,8 +116,8 @@ export function fightStrengths(s: GameState, attacker: Unit, tile: number): { A:
   return { A, D, defender }
 }
 
-/** What an undefended rival settlement resists with: its people, behind its works. */
-function peopleResist(st: Settlement): number {
+/** What an undefended settlement resists with: its people, behind its works. */
+export function peopleResist(st: Settlement): number {
   return C.military.units.militia.defence * C.military.fortMultipliers[st.buildings.works]
 }
 
@@ -127,7 +128,8 @@ export function attackOdds(s: GameState, attacker: Unit, tile: number): number {
   const f = fightStrengths(s, attacker, tile)
   const st = settlementAt(s, tile)
   if (!f) {
-    if (st && st.owner > 0 && st.abstractPop > 0) { const A = unitAttack(attacker, 'settlement'); return A / (A + peopleResist(st)) }
+    // nobody under arms inside: a charter's people still resist, unless the attacker holds it already
+    if (st && st.owner > 0 && st.abstractPop > 0 && !(warOn() && holderOf(st) === attacker.owner)) { const A = unitAttack(attacker, 'settlement'); return A / (A + peopleResist(st)) }
     return 1
   }
   if (f.A <= 0) return 0
@@ -157,6 +159,12 @@ export function fight(s: GameState, attacker: Unit, tile: number, ctx: TurnConte
   const won = wins > losses
   const loser = won ? defender : attacker
   const victor = won ? attacker : defender
+  // a fight won or lost against a charter moves the war's meter (build brief, section 8)
+  if (warOn()) {
+    const foe = attacker.owner === 0 ? defender.owner : defender.owner === 0 ? attacker.owner : -1
+    const mine = (attacker.owner === 0) === won
+    if (foe > 0) moveMeter(s, foe, mine ? C.war.meter.fight : -C.war.meter.fight, `A fight ${mine ? 'won' : 'lost'}${st ? ` at ${st.name}` : ''}`)
+  }
   // the names before the loser is degraded, so a militia that lost its arms is still called militia
   const attackerName = plainLabel(attacker.kind), defenderName = plainLabel(defender.kind), loserName = plainLabel(loser.kind)
   const what = degrade(s, loser, victor, ctx)
@@ -209,24 +217,97 @@ export function attackWith(s: GameState, u: Unit, tile: number, ctx: TurnContext
   if (!neighbours8(w, h, u.tile).includes(tile)) throw new Error('must be beside the target')
   const target = s.units.find(x => x.tile === tile && x.owner !== 0)
   const st = settlementAt(s, tile)
+  const conquest = warOn()
+  // a settlement the player already holds for the peace is not attacked again
+  if (conquest && !target && st && holderOf(st) === 0) throw new Error('You hold it already.')
   if (!target && !(st && st.owner !== 0)) throw new Error('nothing there to attack')
   const hostileOwner = target ? target.owner : st!.owner
   if (hostileOwner > 0 && s.charters[hostileOwner].relation !== 'war') {
     s.charters[hostileOwner].relation = 'war'
     ctx.log({ kind: 'rival', text: `You are at war with ${s.charters[hostileOwner].name}.`, why: 'An attack is a declaration.' })
   }
+  if (conquest && hostileOwner > 0) beginWar(s, hostileOwner, 'you')
   u.moves = 0
   const won = fight(s, u, tile, ctx)
-  if (won && st && st.owner !== 0 && !bestDefender(s, tile, 0)) {
-    if (st.abstractPop > 0 && st.owner > 0) {
+  if (won && st && (conquest ? holderOf(st) !== 0 : st.owner !== 0) && !bestDefender(s, tile, 0)) {
+    if (conquest && st.owner === 0) {
+      // one of the player's own, with the last of those who held it beaten: freed
+      settlementFalls(s, st, 0, ctx, u)
+    } else if (st.abstractPop > 0 && st.owner > 0) {
       // an undefended rival settlement still resists with its people
       const resist = peopleResist(st)
       const A = unitAttack(u, 'settlement')
-      if (next(ctx.rngPlay) < A / (A + resist)) takeSettlement(s, st, 0, ctx)
+      if (next(ctx.rngPlay) < A / (A + resist)) { if (conquest) settlementFalls(s, st, 0, ctx, u); else takeSettlement(s, st, 0, ctx) }
       else ctx.log({ kind: 'war', text: `${st.name} held behind its people.`, tile })
-    } else takeSettlement(s, st, 0, ctx)
+    } else if (conquest && st.owner > 0) settlementFalls(s, st, 0, ctx, u)
+    else takeSettlement(s, st, 0, ctx)
   }
   s.charters[0].unlocked.military = true
+}
+
+/** The settlement a charter at war with the player makes for (build brief section 8, DECISIONS.md
+ *  231). Its own, where the player holds one for the peace or kept one from it, comes first. Then,
+ *  unless it already has what it went to war for, the settlement its aim names; or the nearest of
+ *  the player's to its own first settlement, and the player's first only where there is no other. */
+export function rivalTarget(s: GameState, id: number): Settlement | null {
+  const w = s.world.width
+  const from = s.charters[id].landing
+  const nearest = (list: Settlement[]) => list.length ? list.reduce((a, b) => dist(w, b.tile, from) < dist(w, a.tile, from) ? b : a) : null
+  const back = nearest(s.settlements.filter(x => (x.owner === id && x.occupied?.by === 0) || (x.owner === 0 && x.bitter?.from === id)))
+  if (back) return back
+  if (theyHaveWon(s, id)) return null
+  const aim = warWith(s, id)?.theirAim
+  if (aim && aim.kind === 'take') {
+    const st = s.settlements[aim.settlement]
+    if (st && st.owner === 0 && !st.occupied) return st
+  }
+  const mine = s.settlements.filter(x => x.owner === 0 && !x.occupied)
+  const others = mine.filter(x => x.tile !== s.charters[0].landing)
+  return nearest(others.length ? others : mine)
+}
+
+/** One war party of a charter at war with the player, for a turn. It fights a unit of the
+ *  player's in the open where the odds are fair; it storms a garrisoned settlement only at fair
+ *  odds, and otherwise sits down before it, where two of them make a siege; with nobody under arms
+ *  inside it meets the people, as the player's own soldiers do; and it never storms the player's
+ *  first settlement, which can only be besieged to terms. */
+function rivalMoves(s: GameState, u: Unit, ctx: TurnContext) {
+  const w = s.world.width, h = s.world.height
+  const id = u.owner
+  const here = settlementAt(s, u.tile)
+  // holding a place for the peace: it stays where it is
+  if (here && here.occupied?.by === id) return
+  const fair = C.war.rival.stormOdds
+  const beside = neighbours8(w, h, u.tile)
+  for (const n of beside) {
+    if (settlementAt(s, n)) continue
+    if (s.units.some(x => x.tile === n && x.owner === 0 && !isHull(x.kind)) && attackOdds(s, u, n) >= fair) { fight(s, u, n, ctx); return }
+  }
+  const target = rivalTarget(s, id)
+  if (!target) {
+    // it has what it came for: home, to wait for an answer
+    const home = s.settlements.filter(x => x.owner === id && !x.occupied).sort((a, b) => dist(w, a.tile, u.tile) - dist(w, b.tile, u.tile))[0]
+    if (home && home.tile !== u.tile) { const path = findPath(s, u, u.tile, home.tile); if (path) { u.path = path; advance(s, u) } }
+    return
+  }
+  if (beside.includes(target.tile)) {
+    if (bestDefender(s, target.tile, id)) {
+      if (attackOdds(s, u, target.tile) >= fair) fight(s, u, target.tile, ctx)
+      return
+    }
+    // nobody under arms inside. Its own, or one kept from it whose people are still bitter: in
+    if (target.owner === id || target.bitter?.from === id) { settlementFalls(s, target, id, ctx, u); return }
+    if (target.tile === s.charters[0].landing) return
+    const A = unitAttack(u, 'settlement')
+    if (next(ctx.rngPlay) < A / (A + peopleResist(target))) settlementFalls(s, target, id, ctx, u)
+    else ctx.log({ kind: 'war', text: `${target.name} held behind its people against ${s.charters[id].name}.`, why: 'With nobody under arms inside, a settlement still resists with its people, behind its works.', tile: target.tile, settlement: target.id })
+    return
+  }
+  const path = findPath(s, u, u.tile, target.tile)
+  if (path) {
+    u.path = path.filter(t => !settlementAt(s, t) && !s.units.some(x => x.tile === t && x.owner === 0))
+    advance(s, u)
+  }
 }
 
 /** Hostile unit movement and attacks, each turn. */
@@ -244,6 +325,8 @@ function moveHostiles(s: GameState, ctx: TurnContext) {
     if (!isHostileTo(s, u.owner, 0)) continue
     if (u.owner === -1 && over) continue
     u.moves = maxMoves(u)
+    // a charter's war party fights for its aim, by siege or storm (build brief section 8)
+    if (u.owner > 0 && warOn()) { rivalMoves(s, u, ctx); continue }
     // the Company marches on the Landing wherever it can reach it, since the Landing falling is the
     // war, and otherwise on the nearest settlement it has not lately sacked; a rival's war party on
     // the nearest. Before, a wave that came ashore far from the Landing sat beside an outpost and
@@ -325,7 +408,8 @@ export const militarySystem: System = {
       const d = dist(w, u.tile, nearest.tile)
       if (d <= 4) {
         const garrison = s.units.filter(x => x.tile === nearest.tile && x.owner === 0 && isArmed(x.kind)).length
-        out.push({ key: `threat:${nearest.id}`, group: 'threat', type: 1, title: `${nearest.name} is threatened`, body: `${ownerName(s, u.owner).replace(/'s$/, '')} ${unitLabel(u.kind)} is ${d} tiles off. ${garrison ? `${garrison} in the garrison.` : 'No garrison.'}`, explain: 'Equip a colonist with arms to make militia. Works multiply the garrison. Units in cover can ambush regulars.', settlement: nearest.id, tile: u.tile, magnitude: 3, since: s.turn, choices: [], opens: 'settlement' })
+        const siege = besiegerOf(s, nearest) !== null && holdOf(nearest) > 0 ? ` It is besieged, and holds for ${turnsToTerms(nearest) === 1 ? 'one more turn' : `${turnsToTerms(nearest)} more turns`} before it asks for terms.` : ''
+        out.push({ key: `threat:${nearest.id}`, group: 'threat', type: 1, title: besiegerOf(s, nearest) !== null ? `${nearest.name} is besieged` : `${nearest.name} is threatened`, body: `${ownerName(s, u.owner).replace(/'s$/, '')} ${unitLabel(u.kind)} is ${d} tiles off. ${garrison ? `${garrison} in the garrison.` : 'No garrison.'}${siege}`, explain: 'Equip a colonist with arms to make militia. Works multiply the garrison. Units in cover can ambush regulars.', settlement: nearest.id, tile: u.tile, magnitude: 3, since: s.turn, choices: [], opens: 'settlement' })
       }
     }
     return out

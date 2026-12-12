@@ -15,6 +15,7 @@ import { foundingSystem } from './autopilot'
 import { diplomacySystem } from './diplomacy'
 import { contractsSystem } from './table'
 import { wordSystem } from './word'
+import { conquestSystem } from './conquest'
 
 export const SYSTEMS: System[] = [
   settlementSystem,     // 2 production, 3 consumption, 4 growth, 5 construction
@@ -30,6 +31,7 @@ export const SYSTEMS: System[] = [
   fleetSystem,          // 12 fleet
   navalSystem,          // 13a naval contact
   militarySystem,       // 13 combat
+  conquestSystem,       // 13b the wars: sieges, what is held for the peace, bitterness and risings, and word of peace (build brief, diplomacy and conquest, section 8)
   spoilageSystem,       // 14 spoilage
   problemsSystem,       // 15 what is not working, and since when (DECISIONS.md 192); changes nothing else
   foundingSystem,       // 15a where a settlement could found another: a card only (DECISIONS.md 195)

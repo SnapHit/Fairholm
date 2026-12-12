@@ -740,10 +740,13 @@ export const C = {
         lineHarrow: 15, line: 5, passage: 2, contract: 3, map: 1, mapsMost: 200, agent: 40, recallSable: 10, recall: 4,
         pact: 3, jointWarPoint: 20, jointWarPoints: 5, cedePerson: 150, frame: 3, tooling: 8, pledge: 400, wanted: 1.25,
       },
-      /** A truce is worth to a rival at war what the war is costing it: `trucePoint` for each armed
-       *  unit the player fields beyond the war parties it can field itself (its strength over
-       *  `strengthPerParty`), and that much against, where it is the stronger. */
-      trucePoint: 20, strengthPerParty: 4,
+      /** A truce is worth to a rival at war what the war is costing it: `trucePoint` for each point
+       *  of the war meter the player's way, and a point more for every `wearyEvery` turns the war
+       *  has run; that much against, where the meter is theirs (section 8, DECISIONS.md 232). With
+       *  the war meter switched off it is reckoned as phase 2 had it: for each armed unit the
+       *  player fields beyond the war parties it can field itself (its strength over
+       *  `strengthPerParty`). */
+      trucePoint: 20, strengthPerParty: 4, wearyEvery: 12,
       /** What the player's side of a deal is reckoned at, for the machine players and the offer
        *  cards: an agreement in force is +2 standing, which gifts price at 60 gold a point. */
       goodwill: 120,
@@ -800,6 +803,54 @@ export const C = {
     /** A rival plans its next founding once its progress toward it passes this share, so an agent
      *  has something to report. */
     planAt: 0.5,
+  },
+
+  // -------------------------------------------------------------------------------------------
+  // War and conquest: the build brief "diplomacy and conquest" (docs/builds), section 8, phase 3.
+  // Starting points with their reasons, not tuned at the table (TUNING.md).
+  // -------------------------------------------------------------------------------------------
+  war: {
+    /** The war meter runs from minus `most` to `most`, the player's way up. A fight won or lost is
+     *  `fight`; a ship taken or sunk `ship`; each turn the player blockades one of their settlements
+     *  `blockade`, to `blockadeMost` a war; a settlement held `settlement`; a raid of theirs that
+     *  succeeds `raid`. They make peace on the player's terms at `peaceAt`, and offer a truce, each
+     *  keeping what it holds, at `truceAt` or once they have lost `lostSettlements`. Five is about
+     *  five fights' net, or a settlement and two fights: a short war that went one way. `events` is
+     *  how many of the things that moved it are kept to be read. */
+    meter: { most: 10, fight: 1, ship: 2, blockade: 0.5, blockadeMost: 3, settlement: 3, raid: 1, peaceAt: 5, truceAt: -5, lostSettlements: 2, events: 8 },
+    /** Aims. Pushed off a coast: none of theirs within `coastRadius` tiles of the settlement named
+     *  (a line's reach). Made to pay: up to `payPerPerson` gold for each of their abstract people, the
+     *  price of a passage, in steps of `payStep`. */
+    aims: { coastRadius: 6, payPerPerson: 60, payStep: 20 },
+    /** A settlement is besieged while `units` of the attacker's armed land units stand beside it,
+     *  or one and a flagged armed ship blockading it. Each turn its hold falls by one part in
+     *  (`base` plus `perTier` for each tier of works): four turns open, eight behind tier two. Left
+     *  alone it comes back at the same rate. */
+    siege: { units: 2, base: 4, perTier: 2 },
+    /** When a settlement falls. Kept: one colonist of free standing for every `peoplePer` of its
+     *  abstract people, bitter for `bitterTurns`, making `bitterOutput` of what they would, with
+     *  `garrison` armed units needed; `riseAfter` turns without and it rises. Let go: every party
+     *  met thinks `freed` the better of the player for `freedTurns`. Everyone met hears of a
+     *  conquest, `heard` for `heardTurns`, but a party at war with the one conquered, `heardFoe`.
+     *  The Company takes `cut` of the store's worth at its own price. A rival's store is abstract
+     *  until it falls: `storePerPerson` of each good it lives by for each of its people. */
+    fall: { peoplePer: 2, bitterTurns: 48, bitterOutput: 0.5, garrison: 1, riseAfter: 3, freed: 1, freedTurns: 24, heard: -2, heardTurns: 48, heardFoe: 1, cut: 0.25, storePerPerson: 6 },
+    /** A settlement ceded at the peace that the player already occupies costs its charter this
+     *  share of what it is worth at the table: most of the loss is already taken. */
+    occupiedShare: 0.25,
+    /** How a rival fights (DECISIONS.md 231). It storms a garrisoned settlement only at `stormOdds`
+     *  or better and otherwise sits down before it. Made to pay, it asks `payPerPerson` gold for
+     *  each of the player's people, in tens, and never more than `payMost`. It offers a truce once a
+     *  war has run `weary` turns with nothing settled, and asks again every `askEvery` turns. A
+     *  rival whose own aim is met asks for peace on its terms at once. Its meter has turned, and it
+     *  offers a truce in a war it began, once the player stands at `turnedAt`. */
+    rival: { stormOdds: 0.5, payPerPerson: 30, payMost: 600, weary: 36, askEvery: 6, turnedAt: 3 },
+    /** A charter at war beside the player (a joint war, or a defence pact called on) adds `perTurn`
+     *  to the player's meter each turn, to at most one point for each war party it can field and
+     *  never more than `most`. What joining a war is worth at the table is this, at the table's
+     *  price for a point: the player's joining theirs is reckoned at one point for each armed land
+     *  unit the player fields, to `joinMost`. */
+    beside: { perTurn: 0.25, most: 3, joinMost: 5 },
   },
 
   // -------------------------------------------------------------------------------------------
@@ -930,8 +981,11 @@ export const C = {
      *  out the answers that promise an offer, a party's sheet shows the offer as not yet, nothing
      *  is proposed either way and the rivals agree nothing among themselves. */
     diplomacyTable: true,
-    /** War aims and conquest (phase 3): not yet on a party's sheet. */
-    diplomacyWar: false,
+    /** War aims, the war meter, sieges, what happens when a settlement falls, bitterness and
+     *  risings, peace on terms and the Company's cut, phase 3 (src/sim/war.ts, conquest.ts). Off, a
+     *  war has no aim and no meter, a settlement is taken empty the moment its last defender is
+     *  beaten, as before this build, and the game runs. */
+    diplomacyWar: true,
     /** Agents with rivals (phase 2). Off, no agent is placed and none reports. */
     diplomacyAgents: true,
     fogOfWar: true,                // on since the fog opening, see DECISIONS.md

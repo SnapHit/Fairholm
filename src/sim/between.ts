@@ -18,6 +18,7 @@ import { C } from './constants'
 import { dist } from './worldgen'
 import { charterParty, diplomacyOf, ensureDiplomacy, hasMet, inForce, marked, mark, sendMessage } from './ledger'
 import { standing } from './diplomacy'
+import { besidePoints } from './war'
 
 const B = () => C.diplomacy.between
 
@@ -162,6 +163,7 @@ export function betweenTurn(s: GameState, ctx: TurnContext) {
       const A = s.charters[att], O = s.charters[other]
       if (A.relation !== 'war' || O.relation === 'war' || !marked(s, charterParty(att), 'attacked')) continue
       O.relation = 'war'
+      mark(s, charterParty(other), 'joined', C.diplomacy.table.forever)
       ctx.log({ kind: 'war', text: `${O.name} have joined the war against you.`, why: `Their defence pact with ${A.name}: each joins the war if the other is attacked.` })
     }
   }
@@ -211,7 +213,7 @@ export function betweenTurn(s: GameState, ctx: TurnContext) {
       if (A.relation !== 'peace' || F.relation === 'war' || !hasMet(s, id) || !hasMet(s, charterParty(foe))) continue
       if (marked(s, id, 'askedJoin') || inForce(s, id, 'jointWar') || inForce(s, charterParty(foe), 'pact')) continue
       if (standing(s, id) < C.diplomacy.word.offerAt) continue
-      const gold = Math.min(Math.floor(A.gold), Math.floor(C.diplomacy.table.worth.jointWarPoint * C.diplomacy.table.worth.jointWarPoints / C.diplomacy.table.factor.base / 10) * 10)
+      const gold = Math.min(Math.floor(A.gold), Math.floor(C.diplomacy.table.worth.jointWarPoint * besidePoints(s, asker, 'you') / C.diplomacy.table.factor.base / 10) * 10)
       const sent = sendMessage(s, id, { kind: 'offer', what: 'jointWar', against: foe, deal: { give: [], ask: gold > 0 ? [{ kind: 'gold', amount: gold }] : [], both: [{ kind: 'jointWar', against: foe }] } })
       // once a war: asked and answered
       if (sent) mark(s, id, 'askedJoin', B().warTurns)
