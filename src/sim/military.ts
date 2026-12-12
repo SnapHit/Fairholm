@@ -13,6 +13,7 @@ import { chance, next } from './rng'
 import { neighbours8, isLand, dist } from './worldgen'
 import { unitLabel } from './queue'
 import { sightMask } from './fog'
+import { diplomacyOf, charterParty } from './ledger'
 import { warOn, warWith, beginWar, moveMeter, holderOf, settlementFalls, theyHaveWon, besiegerOf, turnsToTerms, holdOf } from './war'
 
 const QUALITY: Quality[] = ['raw', 'hardened', 'sworn']
@@ -246,7 +247,8 @@ export function attackWith(s: GameState, u: Unit, tile: number, ctx: TurnContext
 }
 
 /** The settlement a charter at war with the player makes for (build brief section 8, DECISIONS.md
- *  231). Its own, where the player holds one for the peace or kept one from it, comes first. Then,
+ *  231). None while it waits for an answer to word of peace. Its own, where the player holds one
+ *  for the peace or kept one from it, comes first. Then,
  *  unless it already has what it went to war for, the settlement its aim names; or the nearest of
  *  the player's to its own first settlement, and the player's first only where there is no other. */
 export function rivalTarget(s: GameState, id: number): Settlement | null {
@@ -254,6 +256,8 @@ export function rivalTarget(s: GameState, id: number): Settlement | null {
   const from = s.charters[id].landing
   const nearest = (list: Settlement[]) => list.length ? list.reduce((a, b) => dist(w, b.tile, from) < dist(w, a.tile, from) ? b : a) : null
   const back = nearest(s.settlements.filter(x => (x.owner === id && x.occupied?.by === 0) || (x.owner === 0 && x.bitter?.from === id)))
+  // while word of peace from it waits for an answer, its soldiers wait too
+  if (diplomacyOf(s).messages.some(m => m.party === charterParty(id) && (m.what === 'peace' || m.what === 'truce'))) return null
   if (back) return back
   if (theyHaveWon(s, id)) return null
   const aim = warWith(s, id)?.theirAim
@@ -395,7 +399,7 @@ export const militarySystem: System = {
   queueItems(s: GameState): QueueItem[] {
     const out: QueueItem[] = []
     const w = s.world.width
-    const mine = s.settlements.filter(x => x.owner === 0)
+    const mine = s.settlements.filter(x => x.owner === 0 && !x.occupied)
     const diff = difficultyOf(s.settings.difficulty)
     void diff
     // a threat the player cannot see is not yet a threat the queue can name

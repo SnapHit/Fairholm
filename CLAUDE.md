@@ -104,7 +104,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
             autopilot (the voyage), policy (three machine players for whole games), diplomacy,
             ledger and meetings (who is met, what each party remembers and why, first meetings),
             table, word and between (deals and their worth, word with a deadline, the rivals'
-            dealings with each other)
+            dealings with each other), war and conquest (aims, the war meter, sieges, what becomes
+            of a settlement that falls, and how every war ends)
   /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
             settlement with ring, town and pictures (the settlement screen and its art seams),

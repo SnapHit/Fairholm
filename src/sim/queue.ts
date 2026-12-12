@@ -54,6 +54,13 @@ const GROUP_TITLES: Record<string, (n: number) => string> = {
   pactCall: n => `${n} pacts called on`,
   warning: n => `${n} charters close to war`,
   contract: n => `${n} agreements going unfilled`,
+  // war and conquest (src/sim/conquest.ts, and its checks in src/sim/problems.ts)
+  fall: n => `${n} settlements have fallen`,
+  surrender: n => `${n} settlements ask for terms`,
+  garrison: n => `${n} settlements need a garrison`,
+  empty: n => `${n} settlements stand empty`,
+  held: n => `${n} settlements held by others`,
+  siegeShort: n => `${n} sieges a unit short`,
 }
 
 /** Queue items that come from units rather than systems. */
@@ -117,6 +124,8 @@ export function bulkFix(g: QueueGroup): { label: string; keys: string[]; same: s
   // never word from the other charters: each is its own answer to its own party, and no one tap
   // takes three offers or meets three demands
   if (g.items.some(it => it.key.startsWith('word:'))) return null
+  // nor what happens to the people of a settlement that has fallen: each is its own choice
+  if (g.group === 'fall') return null
   const labels = new Set(fixable.map(it => it.choices[0].label))
   const same = labels.size === 1 ? fixable[0].choices[0].label : null
   if (!same && g.type !== 1 && g.type !== 3 && g.type !== 4) return null

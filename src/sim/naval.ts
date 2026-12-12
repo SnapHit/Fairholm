@@ -15,6 +15,7 @@ import { sightMask } from './fog'
 import { isCoastalSettlement } from './settlement'
 import { inForce, charterParty } from './ledger'
 import { isArmedShip } from './units'
+import { warOn, moveMeter } from './war'
 
 export function buildHull(s: GameState, st: Settlement, kind: HullKind, ctx: TurnContext) {
   const d = C.naval.hulls[kind]
@@ -56,6 +57,13 @@ function engage(s: GameState, a: Unit, b: Unit, ctx: TurnContext) {
   if (!victor.flagged && victor.owner > 0 && !aWon) { /* the raider got away unseen */ }
   const sunk = loser.damage >= C.naval.hulls[loser.kind as HullKind].speed + 1
   if (sunk) s.units = s.units.filter(x => x !== loser)
+  // at war with a charter, a ship lost either way moves the meter, and so does a raid of theirs
+  // that comes off (build brief "diplomacy and conquest", section 8)
+  if (warOn()) {
+    const K = C.war.meter
+    if (victor.owner === 0 && loser.owner > 0 && sunk) moveMeter(s, loser.owner, K.ship, `Their ${loser.kind} was sunk`)
+    else if (loser.owner === 0 && victor.owner > 0) moveMeter(s, victor.owner, sunk ? -K.ship : -K.raid, sunk ? `Your ${loser.kind} was sunk` : `Their raid on your ${loser.kind}`)
+  }
   if (a.owner === 0 || b.owner === 0) {
     ctx.log({ kind: 'war', text: `${a.owner === 0 ? 'Your' : ownerOf(s, a)} ${a.kind} met ${b.owner === 0 ? 'your' : ownerOf(s, b)} ${b.kind}: ${wins} exchanges of ${C.military.exchanges}. The ${loser.kind} ${sunk ? 'was lost' : 'was damaged'}${taken ? ` and gave up ${taken.replace(/, $/, '')}` : ''}.`, why: 'Guns decide the exchanges. Damage takes speed and capacity, and a ship with no speed left founders.', tile: a.tile })
   }
@@ -87,6 +95,7 @@ export function batteryFire(s: GameState, ctx: TurnContext): number {
       // a hull founders by the naval rule; the landing craft is driven off
       const gone = ship.kind === 'companyShip' ? ship.damage >= B.companyShipEndurance : ship.damage >= C.naval.hulls[ship.kind as HullKind].speed + 1
       if (gone) s.units = s.units.filter(x => x !== ship)
+      if (gone && ship.owner > 0 && warOn()) moveMeter(s, ship.owner, C.war.meter.ship, `Their ${ship.kind} was sunk off ${st.name}`)
       // a raider hit from the shore is as good as caught
       if (!gone && !ship.flagged && ship.owner > 0) { ship.flagged = true; s.charters[ship.owner].suspicion += C.rivals.suspicionPerRaid }
       ctx.log({ kind: 'war', text: `The batteries at ${st.name} fired on ${ownerOf(s, ship)} ${unitLabel(ship.kind).toLowerCase()}: ${hit} ${hit === 1 ? 'hit' : 'hits'}. ${gone ? (ship.kind === 'companyShip' ? 'It was driven off.' : 'It foundered.') : 'It lies damaged off the shore.'}`, why: 'Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.', tile: ship.tile, settlement: st.id })

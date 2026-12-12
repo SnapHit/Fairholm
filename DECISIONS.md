@@ -4408,6 +4408,275 @@ follower follow-three: 11 settlements, 40 new kinds of building, 0 taps left the
 - **The Crew and the Company do not sit at the table yet**, though section 9 says standing purchases
   and swaps are "as with a rival": that is phase 4, as the phase list has it
 
+## Diplomacy and conquest, phase 3: war and conquest, 12 December 2026
+
+The third of six phases of `docs/builds/diplomacy-and-conquest.md`, on the branch `build/diplomacy`:
+war aims, the war meter, sieges and surrender, a fall's three choices, bitterness and risings, peace
+on terms, coalitions and the Company's cut. The 1994 game took a settlement the moment its last
+defender was beaten, kept its people as they stood, and ended a war by a fixed proposal a hidden
+attitude answered. Here a war has a named aim and a meter that can be read, a settlement can be
+starved into terms without a fight, what happens to its people is a choice with a cost each way,
+and peace is a deal like any other. Those are the brief's own departures (rule 4, conquest is a
+road with costs).
+
+### 229. Two more files, one more system, and where a war is kept
+
+**What.**
+
+- `src/sim/war.ts` holds the rules: a war's record, aims and whether they are met, the meter, who
+  is besieging what, and every way a settlement changes hands (`settlementFalls`, `chooseFall`,
+  `rises`, `becomeYours`, `becomeTheirs`). `src/sim/conquest.ts` is the system round them: the
+  actions, the turn, the two cards, the terms a war ends on, and what a rival goes to war for
+- **State.** The diplomacy block gained `wars` (one record a charter: who began it, the player's
+  aim and theirs, the meter, what a blockade and an ally have added, settlements lost, and the last
+  eight things that moved the meter), `falls` (settlements waiting on the player's choice) and
+  `owed` (the Company's cut not yet paid). A settlement gained three optional fields: `hold`,
+  `occupied` and `bitter`. A party's record gained `gone`. All defaulted as decision 208 laid down;
+  `SCHEMA_VERSION` is still 2, the save written by `main` loads and plays, and a save from phase 2
+  loads with no war on record (tested)
+- **One system**, `conquest`, straight after the fighting. `C.flags.diplomacyWar` is now on. Off, a
+  war has no aim and no meter, nothing is besieged, a settlement is taken empty the moment its last
+  defender is beaten, a joint war is reckoned at five points and a truce by soldiers counted, all
+  as phase 2 left them (tested)
+- **Four actions**: `declareWar`, `nameAim`, `takeSurrender` and `fall`. Each is undone within the
+  turn like any other
+- `livesBy` and the list of goods the rivals trade moved to `src/sim/ledger.ts`, so the rules of a
+  fall can fill a store without importing the rivals
+
+### 230. Aims and the meter, where the brief leaves them open
+
+**What.**
+
+- **War is declared on a charter that has been met.** Declaring breaks what was agreed with it, as
+  an attack does, and one break is counted, not one for each agreement. An attack on a charter at
+  peace is still a declaration, as before; such a war has no aim until one is named from its
+  sheet. So does a war the player enters by a pact called on or by a joint war
+- **Take** is met by holding the settlement, kept or only occupied. **Pushed off a coast** is met
+  when none of theirs that they still hold stands within six tiles of the settlement named.
+  **Made to pay** and **end their raiding** have nothing on the ground to be met by: they are won
+  on the meter alone, at five
+- **A sum** is named in steps of 20, up to 60 for each of their people. **End their raiding** can
+  be named against anyone; at the peace it is a recall of their raiders
+- **The meter's rows, where they needed reading.** A settlement held is three for as long as it is
+  held: the three are taken back when it is retaken, left with nobody in it, or rises. "A raid of
+  theirs on your ground that succeeds" is one of their raiders beating one of the player's ships,
+  since raids here are made at sea; a ship sunk is two instead. The player still has no way to
+  attack a ship (decision 23), so a ship of theirs is sunk only by the batteries. A blockade is the
+  player's: a flagged armed ship of the player's on the water beside a settlement they hold
+- **A charter fighting beside the player adds to the meter**: a quarter of a point a turn, to one
+  point for each war party it can field and never more than three. The brief prices a joint war at
+  "the war meter it adds" and nothing in section 8's table added any, so this is the row that makes
+  the price mean something. Decision 233
+- **Every movement of the meter is kept in words**, the last eight, and shown under it: the meter
+  is a sum that can be read (rule 2)
+
+### 231. Sieges, a fall, and the three choices
+
+**What.**
+
+- **Besieged** is as the brief has it, counted each turn after the fighting. Units of the Company
+  besiege nothing: it breaches works with its trains, as before. A settlement left alone gets its
+  hold back at the rate it lost it. A garrison inside does not stop a siege: when the hold runs
+  out the place asks for terms with them in it, and they go home
+- **Asking for terms is a card with one answer**, Take it as it stands, while the siege stands. A
+  first line in the dispatch says how many turns the siege will take when it begins
+- **A fall is an occupation first.** The moment a settlement of theirs falls, by storm or on terms,
+  it is occupied: still theirs, the unit that took it standing in it, three on the meter. The
+  choice about its people is then a card and a sheet. Left unanswered it stays occupied, which is
+  the third choice, so nothing irreversible happens by default and the fall can be undone with the
+  attack that caused it
+- **A rival's store is abstract until its settlement falls.** It is then filled once: six of each
+  good its charter lives by for each of its people. The Company's cut is a quarter of that at its
+  own price, and is taken when the store becomes the player's (kept, let go, or handed over at the
+  peace), not while the place is only held. Nothing is taken after the declaration: the Company's
+  books are closed
+- **Everyone hears at the fall**, whatever is then chosen: -2 for 48 turns, one line a settlement,
+  weighed as word and not as ground, so Harrow does not count a conquest double and go to war over
+  two. The charter conquered has its own war to remember and gets no line. The Crew's settlements
+  and the Company hear too, where they have been met
+- **Keep them** gives one colonist for every two people and never fewer than one. **Let them go**
+  leaves a settlement of the player's with nobody in it: a check, `empty`, offers the next of the
+  nearest big settlement's children, and is quiet once someone is on the way. Where they have no
+  other settlement to walk to, they go home with their charter. Both are counted for the pact
+  against a player who takes too much; holding for the peace is not, until the terms hand it over
+- **Hold it for the peace** lasts while an armed land unit of the player's stands in it. With none
+  it is theirs again at the turn's end, and a check says so the turn before
+- **A charter that loses its last settlement** has its record marked `gone`. A settlement of its
+  own that rises against the player brings it back
+
+### 232. How a rival fights, and how every war ends
+
+The owner asked that every war be survivable and endable, with the arithmetic of a broken
+agreement left as it is (219, 228).
+
+**What.**
+
+- **A rival names what it wants**, read from the worst line it holds against the player: ground,
+  and it means to take the settlement of the player's nearest its own, never the first; shipping,
+  and it means to end the player's raiding; anything else, and it means to be paid, 30 gold for
+  each of the player's people, at least 60 and at most 600. The warning card says what it would go
+  to war for, and the declaration says it again
+- **It never storms the player's first settlement.** That can only be besieged, and when its hold
+  runs out the war ends there on the rival's own terms: the sum it named, as far as the purse
+  goes, or a recall, and a truce. The first settlement is never taken by a charter
+- **It takes any other settlement by the player's own rules.** With a garrison inside it storms
+  only at even odds or better, and otherwise sits down before the place, where two of them are a
+  siege. With nobody under arms inside it meets the people, behind their works, as the player's
+  soldiers meet a rival's: a militia at an open settlement wins that one time in two. Before this
+  phase it walked in
+- **What it does with a settlement that falls to it.** If that settlement is what it went to war
+  for, it takes it and lets the people go: they walk to the player's nearest settlement and join
+  it. Otherwise it holds the place for the peace: still the player's, working for no one, and back
+  with the peace or when its soldiers are driven out. A check, `held`, says so
+- **It asks for peace the moment it has what it came for**: its aim met on the ground, a
+  settlement of the player's in its hands to bargain with, or the meter at minus five. The card is
+  peace on its terms, and names them. While that card waits for an answer its soldiers wait too
+- **It offers a truce, each keeping what it holds,** when it has lost two settlements, when a war
+  it began has gone three points the player's way, or after 36 turns with nothing settled. So a war
+  nobody can win still ends. It asks again every six turns while things stand as they do
+- **It makes peace on the player's terms** when the player's aim is met or the meter reaches five,
+  and sends word of that too
+- **A charter brought in by a defence pact** fights to stand with its partner, and goes home with
+  a truce when its partner's war is over. One the player has never met can be at war this way;
+  there is no table to sit at with it, and its war ends the same way
+- **A settlement the player kept is taken back without a fight** by the charter it was taken from,
+  if nobody under arms is in it: its bitter people open the gates
+- **Rivals do not take settlements from each other.** Their wars stay abstract, as decision 224
+  left them. Say if that should change
+
+### 233. Peace at the table, and phase 2's stand-ins replaced
+
+**What.**
+
+- **A truce's worth is the meter's.** Twenty gold a point, the player's way up, and a point more
+  for every twelve turns the war has run. Where the rival began the war, what its own aim is worth
+  to it is taken off: a bare truce then costs the player about what the aim would, until the meter
+  and the turns have made it up. Phase 2 reckoned a truce by counting soldiers, and its tests of
+  that still run with the war meter switched off
+- **Conceded terms cost them nothing.** Once the player's aim is met or the meter is at five, the
+  terms that are the aim (the settlement named, the settlements on the coast named, gold up to the
+  sum named, a recall) are worth nothing against the deal, so a truce and the aim is taken as it
+  stands. More than the aim is weighed as any term is
+- **A deal that gives a rival its own aim** is taken the same way: the truce and what it hands back
+  cost nothing more
+- **What is held and not named goes back.** A settlement held for the peace is returned by a truce
+  unless the deal hands it over. Handing one back is worth three quarters of its worth to its
+  owner; keeping one costs them the other quarter, most of the loss being taken already. So a
+  held settlement is a thing to bargain with, as the brief says, and the table shows it as a line
+- **A settlement handed over at the peace that the player took by force is kept**, as the first
+  choice keeps it: one colonist for every two people, bitter for 48 turns, counted as a taking,
+  and the Company's cut due. Without this, holding a place and signing for it the next turn was the
+  first choice without its cost
+- **A joint war is worth the meter it adds** (decision 221's stand-in of five points is gone):
+  20 gold a point, a point for each war party a charter can field where it joins the player, to
+  three, and a point for each armed land unit the player fields where the player joins it, to five
+- **The pact against a player who takes too much is reachable in play** (228): every settlement
+  kept, let go or signed for is counted. A test plays it: two taken, the pact signed, war declared
+  on one, the other joining to stand with it and going home when its partner makes peace
+- **One card a party** counts a fall waiting on the player as that charter's card
+
+### 234. Bitterness and risings
+
+**What.**
+
+- **Half output** is each worker's yield halved and rounded, and each workshop's output halved.
+  The settlement's own tile is not halved: nobody chose to work it
+- **A garrison is any armed land unit of the player's standing in the settlement.** The turns
+  without one are counted at each turn's end and start again when one arrives. The check
+  `garrison` is a loss card that counts them down. Its fix is to raise militia from one of the
+  settlement's own people where the store holds arms for it; where it does not, the card says to
+  bring a unit in, since no card moves a unit
+- **It rises on the third turn**, goes back to the charter it was taken from with two people for
+  each colonist, and takes three off the meter if that war is still on
+- **After 48 turns** the mark goes, and the dispatch says so
+
+### 235. The machine players go to war
+
+**What.** The competent and strong policies (`src/sim/policy.ts`, `C.autopilot.conquest`):
+
+- **go to war** between 12 and 36 per cent of the game, with two settlements and no war on, on a
+  charter that is tense or has a settlement within six tiles of one of theirs, to take the weakest
+  settlement of that charter's they have seen within eight tiles that is not its first or its last.
+  Only where a settlement of their own with five people stands within eight tiles by land to
+  march from, where arms for two militia are in hand or can be bought, and where it breaks nothing
+  they have agreed. The first version marched from the first settlement, 25 tiles off, and lost an
+  outpost before it arrived
+- **raise two militia**, walk them to stand beside the place, and sit: they storm only at six
+  chances in ten, which militia against a settlement's people never have, so in practice they
+  besiege
+- **take a settlement that asks for terms**, and choose: the competent machine lets its people go,
+  the strong one keeps them and leaves one militia in it
+- **make peace on their own terms the moment they are conceded**, take a truce when one is offered,
+  pay a rival's terms where that is no more than half the purse, and garrison whatever a rival
+  makes for where there are arms and people for it
+- **stand down** once no war is on: soldiers in the field walk home and are disbanded until the
+  muster, one staying in a settlement that is still bitter
+
+**The pace table**, standard terms, the seed `pace`, before this phase and after.
+
+```
+before
+policy     size      +2nd  rival  open  declared  over  won  waves  fleet  pop  settl  rivals
+lazy       small     41    11%    -     -         -     -    0      0      19   2      9
+lazy       standard  100   -      25%   25%       28%   no   1      6      8    2      6
+lazy       large     46    5%     52%   52%       54%   no   1      9      22   2      12
+competent  small     27    -      74%   79%       88%   yes  4      17     72   5      9
+competent  standard  24    21%    64%   64%       76%   yes  4      19     101  9      12
+competent  large     49    42%    74%   74%       81%   yes  5      34     157  14     12
+strong     small     29    34%    64%   72%       82%   yes  4      18     80   5      9
+strong     standard  23    13%    46%   59%       66%   yes  4      22     100  8      9
+strong     large     78    35%    12%   82%       88%   yes  5      38     169  12     14
+after
+lazy       small     41    11%    -     -         -     -    0      0      19   2      9
+lazy       standard  100   -      25%   25%       28%   no   1      6      8    2      6
+lazy       large     46    5%     52%   52%       54%   no   1      9      22   2      12
+competent  small     27    -      74%   79%       88%   yes  4      17     72   5      9
+competent  standard  24    21%    64%   64%       76%   yes  4      19     101  9      12
+competent  large     49    -      78%   78%       84%   yes  5      37     165  14     12
+strong     small     29    34%    64%   72%       82%   yes  4      18     80   5      9
+strong     standard  23    13%    46%   59%       66%   yes  4      22     100  8      9
+strong     large     78    37%    12%   85%       91%   yes  6      42     193  12     15
+```
+
+Every window in `tests/pace.test.ts` holds and all six competent and strong games win. On this seed
+no machine goes to war: no rival's second settlement stands within eight tiles of a settlement of
+five. Seven of the nine games are the same to the turn; the two large ones moved by four points
+with the play stream. On three more seeds (`pace2` to `pace4`, 18 games) the machines declared
+seven wars, took five settlements and lost one outpost of one person, and all 18 won.
+
+**The gate's numbers** (`tests/conquest.test.ts`).
+
+```
+machine at war, competent on standard (pace2): wars declared 1; sieges begun 1; settlements fallen
+  to it 1; people kept 0, let go 1; the Company's cut 188 gold; peace made 1; its own settlements
+  fallen 0; good faith 10; settlements held at the end 9; war of independence won on turn 342 of 480
+    112 You have declared war on The Sable Company, to take Sable Cross.
+    119 Your siege of Sable Cross has begun. It will ask for terms in 3 turns.
+    122 Sable Cross has fallen. 5 of The Sable Company's people are inside. What happens to them
+        is yours to decide.
+    122 You let the people of Sable Cross go. 5 of them are walking to Sable Landing. The
+        buildings and the store are yours.
+    122 The Company took its cut of Sable Cross: 188 gold, a quarter of what its store is worth.
+    122 The Sable Company agreed: a truce for 48 turns.
+machine at war, strong on small (pace4): wars declared 1; sieges begun 1; settlements fallen to it
+  1; people kept 1, let go 0; the Company's cut 154 gold; peace made 1; its own settlements fallen
+  0; good faith 9; settlements held at the end 6; war of independence won on turn 228 of 300
+    107 You have declared war on Vane and Marlow, to take Vane Cross.
+    117 Your siege of Vane Cross has begun. It will ask for terms in 3 turns.
+    120 Vane Cross has fallen. 5 of Vane and Marlow's people are inside. What happens to them is
+        yours to decide.
+    120 You kept Vane Cross. 2 of its people have joined you, bitter for 48 turns.
+    120 The Company took its cut of Vane Cross: 154 gold, a quarter of what its store is worth.
+    120 Vane and Marlow agreed: a truce for 48 turns.
+machine at war, competent on large (pace3): wars declared 2; sieges begun 2; settlements fallen to
+  it 2; people kept 0, let go 2; the Company's cut 410 gold; peace made 2; its own settlements
+  fallen 0; good faith 10; settlements held at the end 14; war of independence won on turn 514 of 660
+```
+
+**In passing.** A rival's later settlements were named from the first word of its charter's name,
+so The Sable Company founded "The Cross". They are named as its first is now, "Sable Cross", and a
+name still in use is passed over.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

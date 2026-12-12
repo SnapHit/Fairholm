@@ -42,6 +42,7 @@ import { bestSites, compass, unseenLandNear } from './autopilot'
 import { diplomacyOf, priceFloor } from './ledger'
 import { partyInfo } from './diplomacy'
 import { makeGoodPlan } from './table'
+import { warOn, soldiersAt, about, besiegerOf, holderOf } from './war'
 
 /** A problem: a queue item before the queue's `since`, and where on the settlement screen it shows. */
 export interface Problem extends Omit<QueueItem, 'since'> {
@@ -60,6 +61,8 @@ export const SETTLEMENT_PROBLEMS = [
   'hunger', 'spoilage', 'buildStalled', 'buildBlocked', 'buildEmpty', 'inputWasted', 'workerWasted',
   'idle', 'masterMisplaced', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'machineStarved',
   'purposeLost', 'orderUnsat', 'orderBlocked',
+  // war and conquest (build brief "diplomacy and conquest", section 8)
+  'garrison', 'empty', 'held',
 ] as const
 
 /** The groups a unit's problems come in, noted in the unit's `since`. */
@@ -1287,7 +1290,7 @@ export function spoilsThisTurn(s: GameState, st: Settlement): Partial<Record<Goo
 
 /** A settlement's problems, as its screen shows them. */
 export function settlementProblems(s: GameState, st: Settlement): Problem[] {
-  if (st.owner !== 0) return []
+  if (st.owner !== 0 || st.occupied) return []
   const dumping = new Set(dumpedGoods(s).map(d => d.good))
   return checks(s, look(s, st, dumping))
 }
@@ -1335,15 +1338,83 @@ function contracts(s: GameState, out: Problem[]) {
   }
 }
 
+/** What a war leaves not working (build brief "diplomacy and conquest", section 3, rule 9): a kept
+ *  settlement whose bitter people have no garrison over them, or one held for the peace with no
+ *  soldier in it; a settlement whose people were let go, standing empty; one of the player's that
+ *  another charter holds; and a siege a unit short of being one. Each with its fix where one tap
+ *  would do it, and otherwise saying what would. */
+function war(s: GameState, out: Problem[]) {
+  if (!warOn()) return
+  const F = C.war.fall
+  const w = s.world.width
+  const own = s.settlements.filter(x => x.owner === 0 && !x.occupied)
+  for (const st of s.settlements) {
+    // kept, bitter, and nobody under arms inside
+    if (st.owner === 0 && st.bitter && st.bitter.until > s.turn && soldiersAt(s, 0, st.tile).length < F.garrison) {
+      const left = Math.max(1, F.riseAfter - st.bitter.idle)
+      const from = s.charters[st.bitter.from]?.name ?? 'its old charter'
+      const arms = st.stock.arms >= C.military.units.militia.arms && st.colonists.length >= 2
+      const who = arms ? Math.max(0, st.colonists.findIndex(c => c.standing !== 'master' && c.job.kind === 'idle')) || Math.max(0, st.colonists.findIndex(c => c.standing !== 'master')) : -1
+      out.push({
+        key: `garrison:${st.id}`, group: 'garrison', type: 1, title: `${st.name} has no garrison`, short: 'No garrison',
+        body: `Its people did not choose you, and are bitter for ${plural(st.bitter.until - s.turn, 'more turn')}. ${left === 1 ? 'One more turn' : `${left} more turns`} with no armed unit in it and it rises, and is ${from}'s again. ${arms ? 'Its store holds arms enough to raise militia from one of its own people.' : `Its store holds too few arms to raise militia here. Bring an armed unit in: tap one, hold ${st.name} and let go.`}`,
+        settlement: st.id, tile: st.tile, magnitude: 8 + st.bitter.idle * 4, opens: 'settlement',
+        choices: arms ? [{ label: 'Raise militia here', action: { t: 'equip', settlement: st.id, colonist: who, as: 'militia' } }] : [],
+      })
+    }
+    // held for the peace, and nobody of the player's under arms inside: theirs again at the turn's end
+    if (st.owner > 0 && st.occupied?.by === 0 && soldiersAt(s, 0, st.tile).length === 0) {
+      out.push({
+        key: `garrison:${st.id}`, group: 'garrison', type: 1, title: `Nobody holds ${st.name}`, short: 'Nobody holds it',
+        body: `You hold ${st.name} for the peace, and no armed unit of yours stands in it. When the turn ends it is ${s.charters[st.owner].name}'s again. Bring one in: tap it, hold ${st.name} and let go.`,
+        tile: st.tile, magnitude: 12, choices: [],
+      })
+    }
+    // one of the player's that another charter holds
+    if (st.owner === 0 && st.occupied && st.occupied.by > 0) {
+      const ch = s.charters[st.occupied.by]
+      out.push({
+        key: `held:${st.id}`, group: 'held', type: 3, title: `${ch.name} hold ${st.name}`, short: `${st.name} is held`,
+        body: `It is still yours, and works for no one while their soldiers stand in it. It comes back with the peace, unless the terms hand it over, or when they are driven out: hold on it with an armed unit to see the odds.`,
+        settlement: st.id, tile: st.tile, party: `charter:${ch.id}`, magnitude: 6, opens: 'party', choices: [],
+      })
+    }
+    // the player's, and nobody lives there: its people were let go
+    if (st.owner === 0 && !st.occupied && st.colonists.length === 0) {
+      const coming = s.units.some(u => u.owner === 0 && u.colonist && u.order?.kind === 'goto' && u.order.tile === st.tile) || own.some(x => x.orders.growth.kind === 'send' && x.orders.growth.settlement === st.id)
+      if (coming) continue
+      const from = own.filter(x => x.id !== st.id && x.colonists.length >= C.founding.fromPeople).sort((a, b) => dist(w, a.tile, st.tile) - dist(w, b.tile, st.tile))[0]
+      out.push({
+        key: `empty:${st.id}`, group: 'empty', type: 4, title: `${st.name} stands empty`, short: 'Nobody lives here',
+        body: `Nobody lives in ${st.name}, so its ground and its buildings do nothing. ${from ? `${from.name}, ${plural(dist(w, from.tile, st.tile), 'tile')} off, could send the next of its people who come of age.` : `Walk a colonist in: tap one, hold ${st.name} and let go. No settlement of yours is big enough yet to send its children.`}`,
+        settlement: st.id, tile: st.tile, magnitude: 2, opens: 'settlement',
+        choices: from ? [{ label: `Send ${from.name}'s next here`, action: { t: 'setStandingOrder', settlement: from.id, rule: 'growth', value: { kind: 'send', settlement: st.id } } }] : [],
+      })
+    }
+    // a siege a unit short: one of the player's soldiers beside a settlement of a charter at war
+    const holder = holderOf(st)
+    if (holder > 0 && s.charters[holder]?.relation === 'war' && besiegerOf(s, st) === null) {
+      const there = about(s, st, 0)
+      if (there.land.length !== 1) continue
+      out.push({
+        key: `siegeShort:${st.id}`, group: 'siegeShort', type: 4, title: `One unit is not a siege of ${st.name}`, short: 'A siege a unit short',
+        body: `A settlement is besieged by two armed units beside it, or by one and a flagged armed ship on the water beside it. With one, ${st.name} loses none of its hold. Bring a second, or storm it: hold on ${st.name} with the unit there to see the odds.`,
+        tile: st.tile, unit: there.land[0].id, magnitude: 1, opens: 'unit', choices: [],
+      })
+    }
+  }
+}
+
 /** Every problem in the game: each settlement's, the dumping the orders do, and the units'. */
 export function allProblems(s: GameState): Problem[] {
   const dumpingSet = new Set(dumpedGoods(s).map(d => d.good))
-  const looks = s.settlements.filter(st => st.owner === 0).map(st => look(s, st, dumpingSet))
+  const looks = s.settlements.filter(st => st.owner === 0 && !st.occupied).map(st => look(s, st, dumpingSet))
   const out: Problem[] = []
   for (const lk of looks) out.push(...checks(s, lk))
   dumping(s, looks, out)
   unitProblems(s, out)
   contracts(s, out)
+  war(s, out)
   return out
 }
 

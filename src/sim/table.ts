@@ -111,13 +111,28 @@ export function mapsWorth(s: GameState, id: PartyId): { toThem: number; toYou: n
   return { toThem: Math.min(W().mapsMost, Math.max(0, seen - recordOf(s, id).maps)) * W().map, toYou: Math.min(W().mapsMost, unseen) * W().map }
 }
 
+/** What a charter's own aim in a war is worth to it, in gold: the sum it means to be paid; a recall
+ *  of the player's raiders, at what a recall is worth to it; the settlement it means to take, at the
+ *  share of its worth that taking one already held would cost. Nothing where it only stands with a
+ *  partner. */
+function stake(s: GameState, ch: Charter): number {
+  const aim = warWith(s, ch.id)?.theirAim
+  if (!aim) return 0
+  if (aim.kind === 'pay') return aim.gold
+  if (aim.kind === 'raiding') return (temper(ch) === 2 ? W().recallSable : W().recall) * T().turns.recall
+  if (aim.kind === 'take') { const st = s.settlements[aim.settlement]; return st && st.owner === 0 ? settlementWorth(st) * C.war.occupiedShare : 0 }
+  return 0
+}
+
 /** What a truce is worth to a rival at war: what the war is costing it. So much for each armed unit
  *  the player fields beyond the war parties it can field itself; against, where it is the stronger. */
 export function truceWorth(s: GameState, ch: Charter): number {
   // with the war meter: so much a point of it, the player's way up, and a point more for every
   // dozen turns the war has run, since a long war wearies whoever is in it (section 8)
+  // A charter that began the war wants what it began it for: until the meter and the turns have
+  // made that up, a bare truce costs the player what its aim is worth to it (DECISIONS.md 232)
   const w = warOn() ? warWith(s, ch.id) : null
-  if (w) return (w.meter + Math.floor((s.turn - w.since) / T().wearyEvery)) * T().trucePoint
+  if (w) return (w.meter + Math.floor((s.turn - w.since) / T().wearyEvery)) * T().trucePoint - (w.by === 'them' ? stake(s, ch) : 0)
   const armed = s.units.filter(u => u.owner === 0 && isArmed(u.kind) && !isHull(u.kind)).length
   return (armed - Math.floor(ch.strength / T().strengthPerParty)) * T().trucePoint
 }

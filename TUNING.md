@@ -77,6 +77,36 @@ number. Nothing here has been tuned at the table.
 | Soldiers passing through start a war | Trespass wears too fast | `table.trespass.rate`, `.most` | Lower | Harrow weighs it double |
 | The machines meet nobody | They look too late or too briefly | `autopilot.diplomacy.scoutSettlements`, `scoutFor` | Lower, raise | The pace table's second settlement, if the scout leaves before it |
 
+## A war is over too soon, never ends, or costs nothing
+
+Diplomacy, phase 3 (`DECISIONS.md` 229 to 235). `C.war`, and `C.autopilot.conquest` for the machines.
+A party's sheet shows the war meter with the last things that moved it, and the table shows what a
+truce is worth to them, so read those before touching a number. Nothing here has been tuned at the
+table.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| One settlement and they give in | The peace mark is too near | `war.meter.peaceAt` | Raise | A settlement held is 3 of it; an aim met ends it whatever the meter |
+| A war cannot be won without taking everything | The mark is too far, or fights count too little | `war.meter.peaceAt`, `war.meter.fight` | Lower, raise | The truce they offer at the same mark the other way |
+| A siege is over before anyone can answer it | Too few turns | `war.siege.base` | Raise | The player's own settlements hold longer too |
+| Works make a siege pointless | Too much a tier | `war.siege.perTier` | Lower | Tier 3 is ten turns |
+| Sieges are never worth two units | Storming is too easy | `military.units.militia.defence` (the people's resistance) | Raise, with care | Every fight in the game |
+| Keeping a settlement is always right | Bitterness is too light | `war.fall.bitterOutput`, `war.fall.bitterTurns` | Lower, raise | A settlement signed for at the peace is bitter too |
+| Kept settlements rise before a unit can reach them | Too few turns | `war.fall.riseAfter` | Raise | The card counts the same number |
+| Letting them go is never worth it | Too little thanks | `war.fall.freed`, `war.fall.freedTurns` | Raise | Every party met, the one conquered too |
+| Two conquests and everyone is at war with you | Heard too loudly | `war.fall.heard` | Toward 0 | With the pact against you (`between.coalition`) |
+| Nobody minds conquest | Heard too softly | `war.fall.heard`, `war.fall.heardTurns` | More negative, raise | |
+| The Company's cut is not noticed | Too small a share, or the stores too thin | `war.fall.cut`, `war.fall.storePerPerson` | Raise | What a fallen settlement is worth taking |
+| Holding for the peace is a free ransom | Handing back is worth too much | `war.occupiedShare` | Raise | What keeping one costs them falls as it rises |
+| A rival that declares is bought off for pennies | Its aim is worth too little | `war.rival.payPerPerson` | Raise | What it asks when it wins |
+| A rival's war never ends | It wearies too slowly | `war.rival.weary`, `diplomacy.table.wearyEvery` | Lower | 36 is three points at 12 turns each: keep them in step |
+| A rival gives up the moment it loses a fight | Its meter turns too soon | `war.rival.turnedAt` | Raise | What a bare truce costs when they began it |
+| Peace cards every turn | Asked too often | `war.rival.askEvery` | Raise | |
+| A rival throws its soldiers away on a garrison | It storms at poor odds | `war.rival.stormOdds` | Raise | It then sits and besieges more |
+| An ally wins the war alone | Adds too much | `war.beside.perTurn`, `war.beside.most` | Lower | What a joint war is worth at the table |
+| The machines never go to war | The window or the reach is too narrow | `autopilot.conquest.until`, `.reach`, `.base` | Raise, raise, lower | The pace table: rerun it, with more than one seed |
+| The machines lose outposts in their wars | They declare too far from a base | `autopilot.conquest.reach` | Lower | |
+
 ## The voyage is too long, too short, or lands on someone else
 
 | Symptom | Likely cause | Constant | Direction | Also affects |

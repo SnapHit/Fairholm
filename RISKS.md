@@ -215,6 +215,32 @@ Places where a change in one file breaks something in a distant file without the
   badge `<name>-badge.webp`, the names coming from `C.diplomacy.portraits`, the Crew's four crops and
   `assessor`. Nothing checks the files exist; a missing one is a broken picture in a sheet.
   `scripts/shots-diplomacy.mjs` fails on a picture that did not load.
+- **A war's record trails the relation by up to a turn (DECISIONS.md 229 to 234).**
+  `Charter.relation` is still set in the places listed above. The record in `diplomacy.wars` is
+  begun at once where the player starts a war (`declareWar`, an attack, a joint war, a pact stood
+  by) and otherwise by the `conquest` system at the end of the same turn, which also names the
+  rival's aim and ends a record whose charter is no longer at war. Anything that sets a charter to
+  war and reads `warWith` in the same step sees none; `moveMeter` does nothing without one
+- **A settlement can now be owned by one charter and held by another.** `Settlement.owner` is
+  whose it is; `occupied.by` is who holds it. Production, spoilage and the settlement's problems
+  skip a settlement of the player's that is held; a rival's that is held does not grow. Everything
+  else still reads `owner` alone: the map's banner, the crowding count, the founding spacing, a
+  line's reach, the Company's wave targets. `holderOf` in `src/sim/war.ts` is the one place that
+  answers "whose is it for now", and the siege, the fall and the aims go through it
+- **A rival's conduct in a war is in `src/sim/military.ts` (`rivalMoves`, `rivalTarget`), its
+  reasons in `src/sim/conquest.ts` (`rivalAim`, `sue`), and the two must agree** on when it has
+  what it came for (`theyHaveWon` in `src/sim/war.ts`): `rivalTarget` sends its soldiers home at
+  the same moment `sue` sends word. A change to one without the other gives a rival that asks for
+  peace while still marching, or stands still and says nothing
+- **Peace is struck through the table** (`strike` with a truce): it ends the war's record, settles
+  what was held and sends their soldiers home. The two ways round the table (`plainPeace` in
+  `src/sim/conquest.ts`, for a charter never met or brought in by a pact) repeat those steps by
+  hand
+- **The player's first settlement cannot be taken by a charter**, by three separate refusals:
+  `rivalAim` never names it, `rivalMoves` never storms it, and the siege's turn ends the war on
+  terms instead of letting it fall. The Company still takes it, which is how the game is lost
+- **An empty settlement of the player's is possible** (a fall's people let go). Production,
+  growth and the build order run with nobody in it; the `empty` check is what tells the player
 
 - **Signatory indices are hard-coded in seven files.** `SIGNATORIES` in `src/sim/grievance.ts` is
   the list; its effects are checked by bare integers elsewhere: 0 and 9 in `src/sim/settlement.ts`

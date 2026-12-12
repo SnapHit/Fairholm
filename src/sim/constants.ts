@@ -510,6 +510,18 @@ export const C = {
      *  `sweetener` gold on top. It takes one pledge of ships, and only when the purse holds
      *  `pledgePurse` times its price. */
     diplomacy: { scoutAfter: 10, scoutAtPop: 4, scoutSettlements: 2, scoutFor: 0.4, makesOver: 1, keepTurns: 2, goldShare: 0.5, dealEvery: 12, sweetener: 60, pledgePurse: 3 },
+    /** How the competent and strong machines go to war with another charter (src/sim/policy.ts,
+     *  build brief "diplomacy and conquest", phase 3). Between `from` and `until` of the game, with
+     *  `settlements` of its own and no war on, it declares on a charter that is tense toward it or
+     *  has a settlement within `crowds` tiles of one of its own, to take the weakest settlement of
+     *  theirs it has seen within `reach` tiles that is not their first, where a settlement of its
+     *  own with `base` people stands within that reach by land to march from, and only where that
+     *  breaks nothing it has agreed. It raises `units` militia, buying arms while gold stays above `gold`,
+     *  sits down before the place, and storms only at `storm` odds or better. A fall's people are
+     *  kept by the strong machine and let go by the competent one. In any war it garrisons what the
+     *  other side makes for, takes peace on its own terms the moment they are conceded, and pays
+     *  theirs where that is no more than `goldShare` of the purse. */
+    conquest: { from: 0.12, until: 0.36, settlements: 2, crowds: 6, reach: 8, base: 5, units: 2, gold: 100, storm: 0.6, goldShare: 0.5 },
     /** A coastal site is worth this much more than an inland one: it can consign by itself. */
     coastalSiteBonus: 10,
     /** A site within this many tiles of a rival's settlement is left alone. */

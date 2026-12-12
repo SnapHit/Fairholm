@@ -577,3 +577,48 @@ describe('what was agreed at the table going unfilled', () => {
     }
   })
 })
+
+describe('what a war leaves not working', () => {
+  it('a kept settlement with no garrison is a card that counts the turns, and raising militia there ends it; a settlement let go stands empty until someone is sent', async () => {
+    const { settlementFalls } = await import('../src/sim/war')
+    const { makeContext } = await import('../src/sim/turn')
+    const { neighbours8, isLand } = await import('../src/sim/worldgen')
+    for (const choice of ['keep', 'free'] as const) {
+      const s = acquainted(`war-problems-${choice}`)
+      const theirs = s.settlements.find(x => x.owner === 3)!
+      theirs.abstractPop = 6
+      // a second for them, so the first is not their last: found by hand three tiles off
+      const beside = neighbours8(s.world.width, s.world.height, theirs.tile).find(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain')!
+      const u = makeUnit(s, 0, 'militia', beside, makeColonist(s, 'free'))
+      u.order = { kind: 'reserve' }
+      s.units.push(u)
+      settlementFalls(s, theirs, 0, makeContext(s), u)
+      expect(card(s, 'fall')?.choices.map(c => c.label)).toEqual(['Keep them', 'Let them go', 'Hold it for the peace'])
+      applyAction(s, { t: 'fall', settlement: theirs.id, choice })
+      expect(card(s, 'fall')).toBeUndefined()
+      if (choice === 'keep') {
+        expect(card(s, 'garrison')).toBeUndefined()
+        s.units = s.units.filter(x => x !== u)
+        const c = card(s, 'garrison', theirs.id)!
+        expect(c.type).toBe(1)
+        expect(c.title).toBe(`${theirs.name} has no garrison`)
+        expect(c.choices).toEqual([])
+        theirs.stock.arms = C.military.units.militia.arms
+        const fix = card(s, 'garrison', theirs.id)!.choices[0]
+        expect(fix.label).toBe('Raise militia here')
+        applyAction(s, fix.action as never)
+        expect(card(s, 'garrison')).toBeUndefined()
+      } else {
+        const home = s.settlements.find(x => x.owner === 0 && x.tile === s.charters[0].landing)!
+        while (home.colonists.length < C.founding.fromPeople) home.colonists.push(makeColonist(s, 'free'))
+        const c = card(s, 'empty', theirs.id)!
+        expect(c.type).toBe(4)
+        expect(c.choices[0].label).toBe(`Send ${home.name}'s next here`)
+        applyAction(s, c.choices[0].action as never)
+        expect(card(s, 'empty')).toBeUndefined()
+      }
+      // every fix on every card is still an action the game takes
+      for (const it of items(s)) for (const ch of it.choices) { const t = structuredClone(s); expect(() => applyAction(t, ch.action as never), `${it.key}: ${ch.label}`).not.toThrow() }
+    }
+  })
+})

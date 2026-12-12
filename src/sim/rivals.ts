@@ -132,7 +132,13 @@ function expand(s: GameState, id: number, ctx: TurnContext) {
   const tile = planned !== null && siteStands(s, id, planned) ? planned : planSite(s, id, ctx)
   if (tile === null) return
   const ch = s.charters[id]
-  const st = foundSettlement(s, tile, id, [], `${ch.name.split(' ')[0]} ${['Reach', 'Cross', 'Ford', 'Stand', 'Hollow', 'Rise', 'Bank', 'Gate'][own.length % 8]}`)
+  // named for the charter's own word and the next of eight places, passing over a name still in use
+  // (one of its settlements may have changed hands and kept its name)
+  const places = ['Reach', 'Cross', 'Ford', 'Stand', 'Hollow', 'Rise', 'Bank', 'Gate']
+  const word = ch.name.replace(/^The /, '').split(' ')[0]
+  let place = places[own.length % 8]
+  for (let k = 0; k < 8 && s.settlements.some(x => x.name === `${word} ${place}`); k++) place = places[(own.length + k + 1) % 8]
+  const st = foundSettlement(s, tile, id, [], `${word} ${place}`)
   st.abstractPop = 2
   st.nameChosen = true
   // a founding out of sight is not news; the settlement shows itself when it is seen

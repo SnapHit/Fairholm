@@ -19,13 +19,17 @@ import { foundingProblem, buildable, storageCapacity, isCoastalSettlement } from
 import { sellPrice, buyPrice } from './market'
 import { nationalResolve } from './grievance'
 import { neighbours8, isLand, dist, isCoastal } from './worldgen'
-import { isArmed, isHull, isCompany, isAfloat } from './units'
+import { isArmed, isHull, isCompany, isAfloat, findPath } from './units'
 import { attackOdds, isHostileTo } from './military'
 import { lineCrossedAt, promised, diplomacyOf, hasMet, charterParty } from './ledger'
 import { meetingScript } from './meetings'
 import { worthToYou, weigh, tip } from './table'
 import { isInputHere } from './market'
 import { surplusRuleFor } from './settlement'
+import { bindsYou } from './ledger'
+import { rivalTarget } from './military'
+import { warOn, warWith, concedes, holderOf, asksTerms, soldiersAt } from './war'
+import { yourTerms } from './conquest'
 
 export type Policy = 'lazy' | 'competent' | 'strong'
 export const POLICIES: Policy[] = ['lazy', 'competent', 'strong']
@@ -631,9 +635,14 @@ function seekPeace(s: GameState, policy: Policy) {
     const id = charterParty(ch.id)
     if (!hasMet(s, id)) continue
     const deal: Deal = { give: [], ask: [], both: [{ kind: 'truce' }] }
+    // a war the machine began for something is fought for it: no truce while it is going its way
+    const w = warOn() ? warWith(s, ch.id) : null
+    if (w && w.by === 'you' && w.aim && w.meter >= 0 && !concedes(s, ch.id)) continue
+    if (w && concedes(s, ch.id)) continue
     if (weigh(s, id, deal).ok) { tryAction(s, { t: 'propose', party: id, deal }); continue }
     const t = tip(s, id, deal)
-    if (t && t.deal.both.some(x => x.kind === 'truce')) tryAction(s, { t: 'propose', party: id, deal: t.deal })
+    const gold = t ? t.deal.give.filter(x => x.kind === 'gold').reduce((a, x) => a + (x.amount ?? 0), 0) : 0
+    if (t && t.deal.both.some(x => x.kind === 'truce') && (!warOn() || gold <= s.charters[0].gold * C.autopilot.conquest.goldShare)) tryAction(s, { t: 'propose', party: id, deal: t.deal })
   }
 }
 
@@ -645,6 +654,13 @@ function answerWord(s: GameState, policy: Policy) {
   for (const m of [...diplomacyOf(s).messages]) {
     if (m.kind !== 'offer') { tryAction(s, { t: 'answerWord', message: m.id, choice: 0 }); continue }
     const deal = m.deal
+    // word of peace: taken on the machine's own terms, or as a truce; on theirs where the purse can bear it
+    if (m.what === 'peace' || m.what === 'truce') {
+      const asked = (deal?.give ?? []).filter(t => t.kind === 'gold').reduce((a, t) => a + (t.amount ?? 0), 0)
+      const yes = m.what === 'truce' || m.terms === 'yours' || asked <= s.charters[0].gold * C.autopilot.conquest.goldShare
+      if (!yes || !tryAction(s, { t: 'answerWord', message: m.id, choice: 0 })) tryAction(s, { t: 'answerWord', message: m.id, choice: 1 })
+      continue
+    }
     const keepable = !!deal && deal.give.every(t => t.kind !== 'purchase' || makes(s, t.good!, (t.amount ?? 0) * C.autopilot.diplomacy.makesOver))
       && !deal.both.some(t => t.kind === 'jointWar') && !deal.give.some(t => t.kind === 'gold' && (t.amount ?? 0) > s.charters[0].gold * C.autopilot.diplomacy.goldShare)
     // one pledge of ships is enough, and only out of a purse that can spare it twice over
@@ -652,6 +668,142 @@ function answerWord(s: GameState, policy: Policy) {
     const spare = !pledge || (!diplomacyOf(s).agreements.some(a => a.term === 'pledge') && deal!.give.filter(t => t.kind === 'gold').reduce((a, t) => a + (t.amount ?? 0), 0) * C.autopilot.diplomacy.pledgePurse <= s.charters[0].gold)
     const take = !!deal && keepable && spare && worthToYou(s, m.party, deal) > 0
     if (!take || !tryAction(s, { t: 'answerWord', message: m.id, choice: 0 })) tryAction(s, { t: 'answerWord', message: m.id, choice: 1 })
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// War with another charter: an aim, a siege, what happens to the people, and peace
+// (build brief "diplomacy and conquest", section 14, phase 3)
+// ---------------------------------------------------------------------------------------------
+
+/** The machine's soldiers in the field: militia and outriders, never the batteries. */
+function fieldUnits(s: GameState): Unit[] { return s.units.filter(u => u.owner === 0 && (u.kind === 'militia' || u.kind === 'outrider')) }
+
+/** The settlement of a charter's a machine would go to war for: one it has seen, not their first,
+ *  not their last, the weakest works first and then the nearest to its own. */
+function prize(s: GameState, id: number): Settlement | null {
+  const w = s.world.width
+  const own = mine(s)
+  const all = s.settlements.filter(x => x.owner === id && holderOf(x) === id)
+  if (all.length < 2 || !own.length) return null
+  const near = (st: Settlement) => Math.min(...own.map(m => dist(w, m.tile, st.tile)))
+  return all.filter(x => x.seen && x.tile !== s.charters[id].landing).sort((a, b) => a.buildings.works - b.buildings.works || near(a) - near(b))[0] ?? null
+}
+
+/** Go to war, in the window the policy allows: on a charter that is tense, or crowds the machine's
+ *  ground, for a settlement of theirs within reach, and only where that breaks nothing agreed. */
+function declareWar(s: GameState, policy: Policy) {
+  if (policy === 'lazy' || !warOn() || s.declaration?.declared) return
+  const K = C.autopilot.conquest
+  const t = s.turn / gameTurns(s)
+  const own = mine(s)
+  if (t < K.from || t > K.until || own.length < K.settlements) return
+  if (s.charters.some(c => !c.player && c.relation === 'war')) return
+  const w = s.world.width
+  const near = (st: Settlement) => Math.min(...own.map(m => dist(w, m.tile, st.tile)))
+  const arms = own.reduce((a, st) => a + st.stock.arms, 0) + fieldUnits(s).length * C.military.units.militia.arms
+  const need = K.units * C.military.units.militia.arms
+  if (arms < need && s.charters[0].gold < K.gold + (need - arms) * buyPrice(s, 'arms')) return
+  for (const ch of s.charters) {
+    if (ch.player || ch.fell) continue
+    const id = charterParty(ch.id)
+    if (!hasMet(s, id)) continue
+    // a machine that makes agreements keeps them
+    if (diplomacyOf(s).agreements.some(a => a.party === id && bindsYou(a) && a.term !== 'agent' && a.term !== 'floor')) continue
+    const st = prize(s, ch.id)
+    if (!st || near(st) > K.reach) continue
+    // somewhere to march from: a settlement of some size within reach of the place, by land
+    const base = own.filter(m => m.colonists.length >= K.base && dist(w, m.tile, st.tile) <= K.reach)
+      .find(m => { const u = s.units.find(x => x.owner === 0 && !isAfloat(x.kind)); return !u || findPath(s, { ...u, kind: 'militia' } as Unit, m.tile, st.tile, 400, true) !== null })
+    if (!base) continue
+    const crowded = s.settlements.some(x => x.owner === ch.id && near(x) <= K.crowds)
+    if (ch.relation !== 'tense' && !crowded) continue
+    if (tryAction(s, { t: 'declareWar', party: id, aim: { kind: 'take', settlement: st.id } })) return
+  }
+}
+
+/** The land tiles beside a settlement a unit could stand on, the nearest to a tile first. */
+function standBeside(s: GameState, st: Settlement, from: number): number[] {
+  const w = s.world.width
+  return neighbours8(w, s.world.height, st.tile).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain' && !s.settlements.some(x => x.tile === n) && !s.units.some(u => u.owner !== 0 && u.tile === n))
+    .sort((a, b) => dist(w, a, from) - dist(w, b, from) || a - b)
+}
+
+/** Arm one colonist at a settlement as militia, buying the arms where it must and may. */
+function raise(s: GameState, st: Settlement): boolean {
+  const need = C.military.units.militia.arms
+  if (st.stock.arms < need && isCoastalSettlement(s, st) && s.charters[0].gold > C.autopilot.conquest.gold + (need - st.stock.arms) * buyPrice(s, 'arms')) tryAction(s, { t: 'buy', settlement: st.id, good: 'arms', amount: need - st.stock.arms })
+  if (st.stock.arms < need || st.colonists.length <= 3) return false
+  let pick = -1, pv = Infinity
+  for (let i = 0; i < st.colonists.length; i++) {
+    const c = st.colonists[i]
+    if (c.standing === 'master') continue
+    const v = c.job.kind === 'idle' ? 0 : c.job.kind === 'tile' ? tileYield(s, c.job.tile, c.job.good, c) * (c.job.good === 'food' ? 3 : 1) : 6
+    if (v < pv) { pv = v; pick = i }
+  }
+  return pick >= 0 && tryAction(s, { t: 'equip', settlement: st.id, colonist: pick, as: 'militia' })
+}
+
+/** Fight the wars the machine is in. A settlement that asks for terms is taken; one that has fallen
+ *  has its people kept by the strong machine and let go by the competent one; an aim is named where
+ *  there is none; peace is made on the machine's terms the moment they are conceded. For an aim to
+ *  take a settlement, two militia are raised at the nearest settlement that can spare them, walked
+ *  to stand beside it, and left to besiege it, storming only at good odds. Whatever the other side
+ *  makes for is given a garrison where there are arms for one. With no war on, soldiers in the
+ *  field walk home, and stand down there until the muster. */
+function wageWar(s: GameState, k: Knobs, policy: Policy) {
+  if (policy === 'lazy' || !warOn()) return
+  const K = C.autopilot.conquest
+  const w = s.world.width
+  const own = () => mine(s).filter(x => !x.occupied)
+  const foes = s.charters.filter(c => !c.player && !c.fell && c.relation === 'war' && s.settlements.some(x => x.owner === c.id))
+  const held = (u: Unit) => { const st = s.settlements.find(x => x.tile === u.tile); return !!st && (st.occupied?.by === 0 || (st.owner === 0 && !!st.bitter)) }
+  for (const ch of foes) {
+    const id = charterParty(ch.id)
+    const war = warWith(s, ch.id)
+    if (!war) continue
+    for (const f of [...diplomacyOf(s).falls]) if (s.settlements[f]?.owner === ch.id) tryAction(s, { t: 'fall', settlement: f, choice: policy === 'strong' ? 'keep' : 'free' })
+    for (const st of s.settlements) if (st.owner === ch.id && holderOf(st) === ch.id && asksTerms(s, st) === 0) tryAction(s, { t: 'takeSurrender', settlement: st.id })
+    for (const f of [...diplomacyOf(s).falls]) if (s.settlements[f]?.owner === ch.id) tryAction(s, { t: 'fall', settlement: f, choice: policy === 'strong' ? 'keep' : 'free' })
+    if (!s.settlements.some(x => x.owner === ch.id) || ch.relation !== 'war') continue
+    if (!war.aim) { const st = prize(s, ch.id); tryAction(s, { t: 'nameAim', party: id, aim: st && war.by === 'you' ? { kind: 'take', settlement: st.id } : { kind: 'raiding' } }) }
+    if (concedes(s, ch.id) && hasMet(s, id) && tryAction(s, { t: 'propose', party: id, deal: yourTerms(s, ch.id) })) continue
+    // what they make for is given a garrison, where there are arms and people for one
+    const theirs = rivalTarget(s, ch.id)
+    if (theirs && theirs.owner === 0 && !theirs.occupied && soldiersAt(s, 0, theirs.tile).length === 0) raise(s, theirs)
+    const aim = war.aim
+    const target = aim && aim.kind === 'take' ? s.settlements[aim.settlement] : null
+    if (!target || holderOf(target) === 0 || target.owner !== ch.id) continue
+    // the expedition: two in the field, raised at the settlement nearest the place
+    const field = fieldUnits(s).filter(u => !held(u) && !(theirs && u.tile === theirs.tile))
+    if (field.length < K.units) {
+      const from = own().filter(x => x.colonists.length >= K.base).sort((a, b) => dist(w, a.tile, target.tile) - dist(w, b.tile, target.tile))[0]
+      if (from) raise(s, from)
+    }
+    const going = fieldUnits(s).filter(u => !held(u) && !(theirs && u.tile === theirs.tile)).slice(0, K.units)
+    going.forEach((u, i) => {
+      if (dist(w, u.tile, target.tile) === 1) {
+        if (u.moves > 0 && attackOdds(s, u, target.tile) >= K.storm) tryAction(s, { t: 'attack', unit: u.id, tile: target.tile })
+        else if (!u.order) tryAction(s, { t: 'setUnitOrder', unit: u.id, order: { kind: 'reserve' } })
+        return
+      }
+      const spots = standBeside(s, target, u.tile).filter(n => !going.some(o => o !== u && (o.tile === n || (o.order?.kind === 'goto' && o.order.tile === n))))
+      const to = spots[0]
+      if (to !== undefined && !(u.order?.kind === 'goto' && u.order.tile === to)) tryAction(s, { t: 'moveUnit', unit: u.id, path: [to] })
+      void i
+    })
+  }
+  if (foes.length || (s.declaration?.declared && !s.declaration.won)) return
+  // at peace: soldiers in the field walk home, and stand down there until the muster begins. One
+  // stays in a settlement whose people are still bitter
+  const mustering = s.turn >= gameTurns(s) * k.musterFrom || nationalResolve(s) >= C.grievance.declarationGate
+  for (const u of fieldUnits(s)) {
+    const at = s.settlements.find(x => x.tile === u.tile && x.owner === 0)
+    if (at && at.bitter && soldiersAt(s, 0, at.tile)[0] === u) continue
+    if (!at) {
+      const home = own().sort((a, b) => dist(w, a.tile, u.tile) - dist(w, b.tile, u.tile))[0]
+      if (home && !(u.order?.kind === 'goto' && u.order.tile === home.tile)) tryAction(s, { t: 'moveUnit', unit: u.id, path: [home.tile] })
+    } else if (!mustering && !u.path.length) tryAction(s, { t: 'disband', unit: u.id })
   }
 }
 
@@ -741,6 +893,8 @@ export function policyTurn(s: GameState, policy: Policy, opts: { mute?: boolean 
   answerMeetings(s, policy)
   if (!opts.mute) answerWord(s, policy)
   keepWord(s, policy)
+  wageWar(s, k, policy)
+  declareWar(s, policy)
   seekPeace(s, policy)
   dealOut(s, policy)
   answerDemands(s, k, policy)
