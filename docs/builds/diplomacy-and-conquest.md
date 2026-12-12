@@ -255,6 +255,18 @@ a break: -4 for 48 turns with that party and good faith down 2. A line crossed (
 a passage abused (attacking from it) is a break. A standing purchase you cannot fill for three turns
 running is a problem card first, with its fix, and a break on the fourth.
 
+**An ultimatum before war.** *Settled by the owner, 13 December 2026, after phase 3, and built in
+phase 4.* Phases 1 and 2 found that one break with the party whose temperament weighs it double is war
+at once (decisions 219, 228). No break starts a war by itself any more. Where a break would take a party
+to war, it sends word with a deadline instead: an ultimatum, in its director's voice, that names a
+price and what silence means, with six turns to answer. The price is gold, the sum a war to make you
+pay would ask (30 gold for each of your people, 60 to 600, decision 232), and for a crossed line also
+the line kept: the tiles inside it left unworked. Pay, and the break still counts in the ledger and in good faith, but standing stops
+short of war and the matter is closed. Refuse, or let the deadline pass, and the war begins as it
+does now, with that aim. The table can be opened from the card to offer goods or terms of the same
+worth instead. The machine players pay when they can and the war would cost them more, and say no
+otherwise. Every number goes in `C`, as a starting point with its reason, and is checked at the gate
+
 ### Word from the rivals
 
 What cannot wait arrives as a card with a deadline: at most one open per party. Each says what silence
@@ -586,7 +598,8 @@ behind flags with working no-ops.
    settlement and makes peace, and whole games still finish
 4. **The Crew: take or trade.** Their name and speakers, populations and hoards, wardens, raids, taking,
    tribute, guides, protection, joining, how the others answer, the grievance effect, `taker` and
-   `trader`. Gate: section 9's test
+   `trader`, and the ultimatum before war (section 7, settled 13 December 2026). Gate: section 9's
+   test, and a break that would mean war sends an ultimatum, paid in one test and refused in another
 5. **The Company and the declaration.** The assessor and counter-offers, the cut and the bounty
    reported, pledged ships, joined settlements fighting, bitter gates opening. Gate: the pace table,
    and the two written playthroughs
