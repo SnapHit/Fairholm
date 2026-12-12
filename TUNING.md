@@ -48,6 +48,35 @@ line of its ledger with its weight, so read the sheet before touching a number.
 | The Crew turn hostile over one field | Ground weighs too much | `crewGround.tilesPerPoint` | Raise | Nothing mechanical until phase 4 |
 | The whole story is heard in ten turns | Trust comes too easily | `crew.trustingAt` | Raise | When a settlement tells its part unasked |
 
+## A deal is too easy or impossible; the rivals write too often, or never
+
+Diplomacy, phase 2 (`DECISIONS.md` 220 to 228). `C.diplomacy.table`, `C.diplomacy.word`,
+`C.diplomacy.between`, and `C.autopilot.diplomacy` for the machines. The table shows what a deal is
+worth to them term by term and the factor they want over it, so read the table before touching a
+number. Nothing here has been tuned at the table.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| Everyone says yes to an even deal | The factor is too low | `table.factor.base` | Raise | What every offer of theirs pays; the gold a tip asks |
+| Standing hardly changes what they take | Too little a point | `table.factor.perStanding` | Raise | At 0.03 the whole meter is 0.6 of the factor |
+| A friend gives things away | The floor is too low | `table.factor.least` | Raise | Only parties at +8 and better |
+| A line costs nothing with Harrow | Worth three times its cost | `table.worth.lineHarrow` | Lower toward `line` | Harrow then signs fewer lines with the other rivals too |
+| Passage and a recall are free standing | Too cheap to give | `agreement.inForceMost` | Lower | Every party's ceiling from agreements, now +4 |
+| Good faith is +10 by the middle of a game | Kept agreements count too often | `goodFaith.keptEvery` | Raise | Half of it is a line on every ledger |
+| A pledge is bought by everyone | Too cheap | `table.worth.pledge` | Raise | The offer they make of one after a third of the game |
+| Standing purchases never beat the Company | The premium is too low | `word.purchasePremium` | Raise | Only what they offer; the table lets a player ask more |
+| A missed delivery is war before it is noticed | Too few turns | `table.missedCard`, `table.missedBreak` | Raise both | With Vane and Marlow a break is doubled: -8 |
+| A card from a rival every few turns | Offers too often | `word.offerEvery`, `word.offerAfterNo` | Raise | The queue test counts them (`tests/table.test.ts`) |
+| The same demand again and again | Too soon | `word.demandAgain` | Raise | Undercutting and crowding both |
+| A demand to pull back guts a settlement | Too many tiles | `word.pullBackMost` | Lower | |
+| Three turns is not long enough to answer | Deadline | `word.deadline` | Raise | Every kind of word; the cards say the number |
+| The rivals are always at war with each other | Their views fall too fast | `between.raiding`, `between.bigger` | Lower | How often one asks the player to join a war |
+| The rivals never fight | The mark is too far | `between.warAt` | Raise toward 0 | |
+| The others band together too readily | The trigger is too low | `between.coalition.taken`, `.share` | Raise | Phase 3, where captures become common |
+| An agent is not worth a colonist | Too little off the factor | `table.factor.agent` | Raise | |
+| Soldiers passing through start a war | Trespass wears too fast | `table.trespass.rate`, `.most` | Lower | Harrow weighs it double |
+| The machines meet nobody | They look too late or too briefly | `autopilot.diplomacy.scoutSettlements`, `scoutFor` | Lower, raise | The pace table's second settlement, if the scout leaves before it |
+
 ## The voyage is too long, too short, or lands on someone else
 
 | Symptom | Likely cause | Constant | Direction | Also affects |

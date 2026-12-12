@@ -183,6 +183,34 @@ Places where a change in one file breaks something in a distant file without the
   they pass today because their seeds meet nobody in the turns they play. A rig whose game sights
   someone must answer first (`app.answerMeeting(0)`), as `scripts/shots-diplomacy.mjs` does, or it
   will sit on one turn. The simulation's own `endTurn` action is not refused, so tests are safe.
+- **The table's terms are spread over five places that must agree (DECISIONS.md 220 to 222).** A new
+  term needs its kind in `TermKind` and where it sits in `TERM_SIDES`, its worth in `termWorth`, what
+  bars it in `termProblem`, what striking it does in `strike`, its words in `termName` and
+  `src/ui/table.ts` (`termLines`, `TERM_ICON`), and, if it lasts, its line in `termLine`
+  (`src/sim/diplomacy.ts`), its names in `AGREED` and `agreementLong`. TypeScript catches a missing
+  case in the switches that return, and not the ones that fall through
+- **A deal's worth is read live, so an offer can go stale.** A rival's offer is weighed when it is
+  sent; the card's Accept strikes it three turns later without weighing it again (what they offered,
+  they stand by) but still refuses where a term can no longer be met, for want of goods or gold. The
+  card then stays as it was until its time runs out
+- **A promise reaches into three other systems.** A price kept up is checked in `consign` and
+  `ordersSell` (`src/sim/market.ts`), in the spoilage check (`src/sim/problems.ts`) and in the
+  rivals' coupled selling (`src/sim/rivals.ts`). Ground pulled back from is filtered in
+  `workableTiles` (`src/sim/labour.ts`), which everything that assigns work reads. A place that
+  sells or assigns without going through those would break a promise silently
+- **War with a rival is decided in four places.** A rival declares in `rivalTurn`
+  (`src/sim/diplomacy.ts`); an accusation, a raider caught and a pact stood by set it in
+  `src/sim/word.ts`; a pact between rivals sets it in `src/sim/between.ts`; an attack and a joint
+  war set it in `src/sim/military.ts` and `src/sim/table.ts`. What falls with the peace
+  (`warEnds`) is swept up each turn by the `word` system rather than called from each, so it is a
+  turn late where war comes by an action
+- **The deal being built lives in the interface, not the state** (`drafts` in `src/ui/table.ts`), one
+  a party. It survives Undo and a new game in the same tab; a stale term then shows as one they
+  will not take, with the tap that removes it
+- **The rivals' purses are `Charter.gold`**, which nothing used for a rival before. It gathers each
+  turn in the `word` system and is capped by their people
+- **The shot rig serves the source through Vite, so a file saved while it runs reloads the page**
+  and the rig loses its game. Do not edit `src` during a run of `scripts/shots-diplomacy.mjs`
 - **The portraits are found by name.** A party's painting is `public/portraits/<name>.webp` and its
   badge `<name>-badge.webp`, the names coming from `C.diplomacy.portraits`, the Crew's four crops and
   `assessor`. Nothing checks the files exist; a missing one is a broken picture in a sheet.

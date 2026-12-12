@@ -4087,10 +4087,332 @@ figures, 286 kB, to draw eight 48 pixel circles.
   you know; the meeting with counter-offers is phase 5's, as the phase list has it, though section 6
   reads as if it were here
 
+## Diplomacy and conquest, phase 2: the table, 12 December 2026
+
+The second of six phases of `docs/builds/diplomacy-and-conquest.md`, on the branch `build/diplomacy`:
+every term but the Crew's, deals proposed both ways, how a party values a deal, word with a deadline,
+agents with rivals, and the rivals' dealings with each other. The 1994 game had a fixed menu of
+proposals and a hidden attitude; here every term has a worth that can be read and a deal is built
+from any of them, which is the brief's own departure (rule 3, everyone wants something specific).
+
+### 220. Three more files, two more systems, and a deal with three lists
+
+**What.**
+
+- `src/sim/table.ts` is the table: terms, what each is worth, weighing a deal, the one change that
+  would tip it, striking it, ending an agreement, standing purchases each turn, an agent's report.
+  `src/sim/word.ts` is word with a deadline and the turn's other dealings. `src/sim/between.ts` is
+  what the rivals agree among themselves. `between` imports nothing of the other two, `table`
+  imports `between`, `word` imports both, and `diplomacy.ts` imports none of them, so there is no
+  circle. `src/ui/table.ts` is the interface's side
+- **Two systems.** `contracts` runs before the market, so a standing purchase is filled before the
+  Company is sold what is left: a third market. `word` runs straight after the ledgers. Both are on
+  only with `C.flags.diplomacy` and `C.flags.diplomacyTable`, and with the table off nothing is
+  proposed either way, no word is sent, the rivals agree nothing among themselves and the game runs
+  as phase 1 left it (tested). `diplomacyAgents` is its own switch
+- **A deal has three lists**: what the player gives, what the player asks, and what binds both.
+  Mockup 4 has two. A line, a pact, a truce, an exchange of maps and a war fought together bind
+  both alike, and putting one under "you give" or "you ask" would say something untrue about it
+- **The table is for the charters.** The Crew's terms are phase 4 and the Company's counter-offers
+  phase 5, as the phase list has them; until then neither sits at it
+- **State.** Agreements gained fields (who is bound, a good, an amount, a price, a charter, turns
+  missed, open-ended), the block gained messages, the rivals' own deals, what wears between each pair
+  and the turns of captures, and a party's record gained its agent, when a raider was last seen, the
+  offers it has made, its next founding site, the maps last exchanged and ground pulled back from.
+  All defaulted in `emptyDiplomacy` and `emptyRecord`, as decision 208 laid down; `SCHEMA_VERSION`
+  is still 2 and the save from `main` loads and plays
+
+### 221. How a party values a deal, where the brief leaves it open
+
+**What.**
+
+- **The factor** is the brief's: 1.2 less 0.03 a point of standing, a tenth less with an agent, and
+  never under 0.7, so nobody at the top of the meter gives things away
+- **Temperament.** The brief says a party's temperament doubles the terms it is moved by, and also
+  gives three of those worths by name (a line 15 to Harrow against 5, a contract 3 a turn more to
+  Vane and Marlow, a recall 10 to Sable against 4). Those three are taken as the doubling already
+  done. What is left is doubled: for Harrow, passage and a settlement, which are ground
+- **A term that binds both** is worth to them what the brief says and costs them the plain rate, so
+  a line is worth 720 to Harrow and costs it 240, and to anyone else is worth what it costs
+- **What the brief does not price.** Maps: a gold a tile, to 200, counted as what the player has seen
+  since the last exchange against the unseen ground within eight tiles of their settlements. A
+  truce: 20 for each armed unit the player fields beyond the war parties they could field (their
+  strength over four), and that much against where they are the stronger, so the stronger side
+  must be paid for peace. A joint war: 20 a point of the war meter, reckoned at five points until
+  phase 3 builds the meter. **Phase 3 should replace that five with what the meter says**
+- **What a rival can pay.** Its purse gathers half a gold a turn for each of its people, to 40
+  each. It sends only the goods it lives by, six a person at once and one for every two a turn
+- **An agreement in force is +2 with its party, each kind once, and +4 at most between them all.**
+  Without a ceiling, passage and a recall given for nothing bought the meter. Gold they pay and
+  ships they pledge warm nobody
+- **Good faith** goes up only for an agreement that bound the player, and with any one party once in
+  24 turns. The brief's rule alone let a machine renew two cheap agreements with three rivals and
+  reach +10 in eighty turns. It still reaches +10 over a whole game of kept agreements; say if that
+  should be slower
+- **The one change that tips a deal** is, in order: take out the thing asked that they will not give
+  (the least that would do); or add gold where that is 60 or less and the purse has it; or add goods
+  they want. A deal that gives them nothing has no tip: "And what do we get?"
+- **What a deal is worth to the player** (`worthToYou`) is for the machine players only: what comes
+  in less what goes out at the Company's prices net of its charge, and 120 for a term that stays in
+  force, which is the two points of standing it brings at a gift's price. It is not shown: a player
+  weighs a deal for themselves
+
+### 222. What each term does, where the brief leaves it open
+
+**What.**
+
+- **Passage.** Nothing wore on a rival for soldiers crossing its ground, so there was nothing for
+  passage to lift. Now an armed unit of the player's on a rival's ground wears on it, a tenth a turn
+  to two points, mending at half that, and passage stops it. Attacking a charter that gave passage
+  breaks it, as the brief says
+- **A standing purchase** is paid in full each turn with no charge and no crossing, and puts no
+  pressure on the Company's price. It takes what the surplus rules leave over first and then what
+  they keep. A rule to hold a good holds it from the Company, not from a promise: the first version
+  took surplus only, and machines that held a good, or kept horses at twice a threshold the store
+  could not hold, broke every purchase they made. They sell goods they send to the first settlement
+- **Unfilled.** A turn is filled whole or not at all. Three running is a card with its fix (send it
+  from the stores, or buy the shortfall from the Company and send it, or pay); where neither stores
+  nor purse can, the card says so and offers only to end it. The fourth is a break
+- **A recall** is one way: the giver's raiders. A raider of the player's within four tiles of their
+  settlements or ships has been seen by them, and breaks the player's recall
+- **A truce** sends their war parties home and they do not declare while it stands
+- **A settlement handed over** by treaty comes with its people, one colonist of free standing for
+  every two abstract people, with no bitterness: they were not taken. Phase 3's three choices are
+  for a settlement that falls. A charter never hands over its last, nor the player their first, and
+  theirs must have been seen
+- **A pledge** is wired now, not in phase 5: where a charter has pledged, it is the one whose ships
+  come between the player and the Company, and the pick by chance is for when nobody has
+- **A joint war** is a declaration by the player, and takes the charter that asked to war with the
+  third as well
+- **Attacking a party** breaks the first agreement that bound the player and the rest fall with it:
+  one break, not one for each. **A rival going to war** drops everything agreed with it, and that
+  is not held against the player's good faith
+
+### 223. Word with a deadline
+
+**What.**
+
+- **A message is state**, like the Company's demand, and its card is derived from it. One card a
+  party counts a first meeting and a warning too. A message sent on turn t can be answered on t,
+  t+1 and t+2; on the third turn's end silence answers for it
+- **Demands, two of them.** Crowding at its worst: pull back, and the three worked tiles nearest
+  them are left alone for 24 turns, enforced where tiles are worked so nobody can be put back on
+  them. The first version named every tile within a line's reach, which was sixteen or twenty and a
+  whole settlement. Undercutting at its worst: keep the good above three quarters of its baseline
+  for a year, which is twelve turns as the brief's words have it; nothing of it is consigned at or
+  under that, by hand or by standing order, and the rivals' own coupled selling of it stops. It is a
+  demand met and not a bargain, so it adds nothing to good faith. The same demand comes at most
+  once in 60 turns
+- **An accusation** comes at `C.rivals.tenseAt` of suspicion, once in 24 turns, and never under a
+  recall. The player has no way to raid a rival's ship yet (decision 23), so "caught" and "seen"
+  both mean a raider of the player's in their waters. A bluff called costs the accuser one point
+  with each other rival, in the rivals' views of each other, since that is the only standing the
+  others keep about a rival
+- **Offers.** One a rival every 36 turns, 48 after one declined or left to lapse, none in the first
+  36 after a meeting unless the first answer asked for one. The first version was every 16 turns: a
+  card every five turns from three rivals, which is pushed, not pulled. A purchase is of six tenths
+  of what the player makes of a good each turn, at up to a tenth over the Company's price and never
+  at or under what the Company nets. A swap is what they can spare of something they live by. A
+  truce while at war, when the war is costing them. A pledge after a third of the game from a rival
+  at friendly, for 400 times its factor in gold
+- **Offer cards are chances that do not lapse** after two appearances as other chances do: they
+  have their own deadline. Their group is `offer`, and demands, accusations and pacts called on
+  each group by kind, so three rivals talking are three groups at most
+- **An offer's card stands above what is idle or stuck** (`word.offerRank`), or a chance with three
+  turns to run was folded beneath eight other cards. **Word is never answered in bulk**: two
+  offers grouped into one card had a single tap that accepted both, a truce and a pledge for 420
+  gold. A group of word opens its list, each with its own answers
+- **A price kept up and spoilage.** A good that cannot be sold because of a promise spoils where
+  the store is full. Its spoilage card offered a consignment the game then refused, which the
+  follower test caught; the card now says why, offers no such sale, and is quiet where nothing else
+  can be done, since the loss was agreed to and the agreement's own line says how long it runs
+
+### 224. The rivals' dealings with each other
+
+**What.** The rivals are abstract, so what passes between them is too.
+
+- **Each pair has what wears on it**: crowding, as with the player; Sable's raiders on the others'
+  ships; and the biggest of them looming over the rest. Each rival's view of another is the sum,
+  with Harrow weighing ground double. Every twelve turns a pair sits down and signs a line or a
+  pact where it is worth it to both by the table's own worths, one paying the other where it is
+  worth more to one. Nothing is rolled
+- **War between two of them** comes at -8, as with the player. It lasts 36 turns, drains a
+  twentieth of a point of strength a turn from each, and ends in a line. No settlement changes
+  hands between rivals in this phase: conquest is phase 3
+- **The pact against the player.** The brief's trigger counts settlements taken. Only the capture
+  that exists today is wired to it (an attack that takes a rival's settlement); a settlement handed
+  over by treaty is not counted. "A third of all the settlements on the map" counts every
+  settlement, the Crew's included. The pact is 48 turns and is signed again if the player is still
+  over the line when it lapses. A rival bound by any pact joins the war when the player attacks its
+  partner, the turn after
+- **A rival at war with another asks the player in** once a war, with what gold it can spare,
+  where it stands at even or better with the player and the player has met both
+- **A pact with the player.** Attacked by another rival, they call on it: stand with them, or break
+  it. While it stands they go to war with whoever is at war with the player and wear a tenth of a
+  point of strength a turn off them
+- **A rival makes up its mind where it will found** once it is half way there, so an agent has
+  something to report. The draw from the play stream comes earlier than it did, so two pins in
+  `tests/pins.test.ts` are re-recorded with the old numbers in their comments. No formula moved
+
+### 225. Agents with rivals
+
+**What.**
+
+- **An agent is a term**: one colonist, the one on the least work who is not a master, leaves a
+  settlement and lives with them. It is worth 40 to the host, so they take it as it stands
+- **"Reveals every ledger line."** Rule 2 of the brief already shows every line to everyone, and
+  phase 1 built it so. What an agent adds is what is still on its way: how many turns until crowding
+  or undercutting costs another point, whether they hold the raids to be the player's, and what
+  they make of each other charter. Said under the brief's own rule
+- **It reports** where they mean to found, as tiles and a bearing from their nearest settlement;
+  how many war parties they can field; and what they are short of, read from what their settlements
+  lack, which the table then counts as wanted
+- **Two turns of warning.** Standing rarely falls from peace to war in one step, and an agent is
+  sent home at tense, so the longer notice is remembered from the moment the warning is given and
+  the agent stays until it is war or they step back
+- **Sent home** it is a colonist beside their settlement walking to the player's nearest, or put
+  straight back on the roster where no road leads there. Calling one home breaks nothing
+
+### 226. The machine players go and look, and deal
+
+**What.** Phase 1 found the machines met almost nobody. The competent and strong policies now:
+
+- send one colonist out to explore once there are two settlements and the first holds four people,
+  for at most four tenths of the game, and walk it to any charter shown on a map or told of. The
+  boat the lander carried looks along the coast near home meanwhile. The first version sent the
+  scout ten turns after founding, which put the second settlement 22 turns late on a small map
+- answer first meetings by the answer that leads to dealing, and ask Sable who else is on this
+  water while a charter is still nowhere to be seen
+- meet a demand, deny an accusation, and take an offer whose worth to them is positive and which
+  they can keep: a standing purchase only of a good the colony makes that much of every turn and
+  works none of itself; one pledge, and only from a purse three times its price
+- keep their word: a purchase that went unfilled is made good the next turn, and nothing is
+  founded inside a line
+- sue for peace at the table when at war with a rival, with the gold they name if the purse has it
+- put deals of their own every twelve turns: maps, a recall both ways, and for the competent
+  player a line, with at most 60 gold on top
+
+**The pace table**, standard terms, one seed, before this phase and after.
+
+```
+before
+policy     size      +2nd  rival  open  declared  over  won  waves  fleet  pop  settl
+lazy       small     41    11%    -     -         -     -    0      0      19   2
+lazy       standard  94    -      25%   25%       28%   no   1      6      9    2
+lazy       large     46    5%     56%   56%       58%   no   2      9      23   2
+competent  small     27    39%    63%   74%       83%   yes  4      16     68   5
+competent  standard  23    53%    76%   77%       84%   yes  4      23     100  9
+competent  large     52    48%    83%   83%       91%   yes  6      44     179  14
+strong     small     29    29%    53%   66%       76%   yes  4      17     74   5
+strong     standard  23    12%    40%   55%       62%   yes  4      21     88   8
+strong     large     76    42%    12%   88%       -     -    7      50     233  12
+after
+lazy       small     41    11%    -     -         -     -    0      0      19   2
+lazy       standard  100   -      25%   25%       28%   no   1      6      8    2
+lazy       large     46    5%     52%   52%       54%   no   1      9      22   2
+competent  small     27    -      74%   79%       88%   yes  4      17     72   5
+competent  standard  24    21%    64%   64%       76%   yes  4      19     101  9
+competent  large     49    42%    74%   74%       81%   yes  5      34     157  14
+strong     small     29    34%    64%   72%       82%   yes  4      18     80   5
+strong     standard  23    13%    46%   59%       66%   yes  4      22     100  8
+strong     large     78    35%    12%   82%       88%   yes  5      38     169  12
+```
+
+Every window in `tests/pace.test.ts` holds. The column that moved by design is the rival's: a
+player who deals keeps the peace, and on some games no rival leaves it at all, so that window is
+now asserted only where one did. Before the machines kept their word, one missed purchase was -8
+with Vane and Marlow, war the next turn, and their war parties took every settlement the machine
+had: see 228.
+
+**The gate's numbers.**
+
+```
+queue ceiling, standard map, three rivals met, 240 turns, word answered: most cards shown 8 of 8;
+  turns over the ceiling 0; most diplomacy cards at once 2; most from one party 1; turns with any
+  18; word sent {"swap":11,"floor":4,"purchase":2,"pledge":3}
+queue ceiling, standard map, three rivals met, 240 turns, word left to silence: most cards shown 8
+  of 8; turns over the ceiling 0; most diplomacy cards at once 2; most from one party 1; turns
+  with any 44; word sent {"swap":10,"floor":4,"pledge":2,"purchase":1}
+machine at the table, competent on small: charters met 3 of 3 (turns 46, 67, 52); offers received
+  17; agreements made 60; kept to their end and counted 19; broken 0; good faith 10; in force at
+  the end 9; relations peace, peace, peace; war of independence won on turn 264
+machine at the table, strong on small: charters met 3 of 3 (turns 82, 17, 87); offers received 17;
+  agreements made 45; kept to their end and counted 18; broken 0; good faith 10; in force at the
+  end 7; relations peace, peace, peace; war of independence won on turn 246
+machine at the table, competent on standard: charters met 3 of 3 (turns 130, 105, 79); offers
+  received 22; agreements made 74; kept to their end and counted 23; broken 0; good faith 10; in
+  force at the end 7; relations peace, peace, peace; war of independence won on turn 366
+follower follow-seed: 12 settlements, 45 new kinds of building, 0 taps left their card as it was,
+  top card led nowhere on 2 and round in circles on 1 of 150 turns, 1 first meetings answered
+follower follow-two: 14 settlements, 57 new kinds of building, 0 taps left their card as it was,
+  top card led nowhere on 2 and round in circles on 0 of 150 turns, 5 first meetings answered
+follower follow-three: 11 settlements, 40 new kinds of building, 0 taps left their card as it was,
+  top card led nowhere on 2 and round in circles on 0 of 150 turns, 4 first meetings answered
+```
+
+### 227. The table on a phone
+
+**What.**
+
+- **Mockup 4, with three things added.** The third list, "Both agree" (220). Under the balance, one
+  line of the arithmetic: what the deal is worth to them, what they give, and the factor. And on
+  each term, small, what that term is worth to them, in the gain or the loss colour: the balance is
+  a sum, and every feeling has a reason that can be read
+- **The figures a player dials** are a minus and a plus round the figure, on the term's own row:
+  goods and gold by fives and twenties, a price by ones. A standing purchase is one row with two
+  dials where the mockup has two rows, so it cannot be half taken out
+- **Add a term** opens a list for that side: every term that can go there, ready to add with
+  sensible figures, and under "Not now" each that cannot, saying why in their words
+- **The one tap that tips it** sits in the mockup's box above Propose. Propose strikes a deal they
+  will take, with a toast and its Undo, and otherwise says what they said
+- **The deal being built is the interface's own**, one a party, kept until struck or cleared. It is
+  not in the game or the save
+- **Word that is waiting** is a card led by the speaker's badge, with its answers one under the
+  other, each with what it does, as a first meeting's are; an offer's card also opens the table
+  with their deal on it, to change. The same word stands at the head of the party's sheet
+- **A party's sheet** lists what is in force in full, each with its turns and a way to end it,
+  which says beforehand when ending is a break; and what an agent reports. Place an agent opens the
+  table with the agent on it
+- **Who you know** names what is in force with each party and, at its foot, what the others have
+  agreed among themselves. A charter not yet met is not named there
+- **Icons.** Thirteen drawn into the set: a boundary, a gate on a road, a contract, a swap, a purse,
+  a map, an agent, an anchor, a shield, crossed swords, a white flag, a house and its key, and the
+  scales. Gold is the coin, goods their own drawings, a pledge the sail. The war aims' icons come
+  with the aims, in phase 3
+
+### 228. What did not work the way the brief assumed
+
+- **Decisions 220 to 226 were written after the simulation they describe was committed** (commit
+  `1d8b3a5`, made part way through so nothing would be lost), not with it as the brief asks
+
+- **A broken standing purchase is war with Vane and Marlow at once.** A break is -4, they weigh
+  contracts double, and they declare at -8: the same arithmetic as Harrow's crossed line in 219. It
+  is left as the brief has it, with the card a turn before the break. A rival at war still walks
+  into an undefended settlement and takes it, as before this build, so until phase 3 gives the
+  player aims, sieges and a way to peace other than the table, a war with a rival is ruinous for
+  anyone without a garrison. Say if a break should be softer
+- **"Reveals every ledger line"** contradicts rule 2. Decision 225
+- **A demand "for a year"** is twelve turns, shorter than every other term. Decision 223
+- **The pact against the player's trigger** can barely be reached yet: a rival's settlement is
+  taken only by beating its people with one attack. The trigger and what follows are tested by
+  counting captures by hand. Phase 3 makes them common
+- **Two turns' warning with an agent** would never have applied as written. Decision 225
+- **A joint war's worth** needs phase 3's war meter. Decision 221
+- **The machines meet the rivals late**: turn 46 to 87 on a small map, 79 to 130 on a standard one,
+  later on a large one, because one colonist walks. Honest to the pace, and late for diplomacy; a
+  player with a ship and outriders will meet them sooner. Nothing in the game leads a player to go
+  and look, which is worth a card or a line in a later phase
+- **Good faith reaches +10** in a whole game of kept agreements even after 221's limits
+- **At 320 wide the queue bar cuts one older title short**, "Your orders dump 2 goods", which the
+  shot rig reports on six pictures. It is not this phase's, and phase 6 has the 320 pass
+- **The Crew and the Company do not sit at the table yet**, though section 9 says standing purchases
+  and swaps are "as with a rival": that is phase 4, as the phase list has it
+
 ## Left out of version one
 
-- Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`): being built as phase 2 of the
-  diplomacy and conquest build, behind `C.flags.diplomacyTable` (decisions 208 and 210).
+- Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):
+  built as phase 2 of the diplomacy and conquest build, behind `C.flags.diplomacyTable` (decisions
+  220 to 228).
 - A goods-for-goods predecessor exchange (decision 13).
 - Patrol and haul orders have no sheet to author them; the sim runs them and the unit sheet can
   clear them. A route-building sheet is the next interface piece.
