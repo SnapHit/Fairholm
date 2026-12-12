@@ -7,6 +7,9 @@
 // as it was. The cards alone grow a colony: a second settlement and six new kinds of building on
 // every world. And the card at the top leads somewhere: fewer than one turn in ten has a top card
 // with nothing to do, or the same card fixed at the top two turns running.
+//
+// And, since diplomacy (docs/builds/diplomacy-and-conquest.md, phase 1): a first meeting is the top
+// card with its answers, so the follower answers every one by its first choice, the turn it opens.
 
 import { describe, it, expect } from 'vitest'
 import { createGame, applyAction, fixAll, type Action } from '../src/sim/actions'
@@ -49,7 +52,7 @@ function follow(seed: string) {
   found(s)
   expect(mine(s).length, seed).toBe(1)
   const start = s.turn, lines0 = lines(s)
-  let unchanged = 0, nowhere = 0, circles = 0, prev = ''
+  let unchanged = 0, nowhere = 0, circles = 0, prev = '', meetings = 0, unanswered = 0
   const left: string[] = []
   while (s.turn < start + TURNS) {
     const top = deriveQueue(s, SYSTEMS).shown[0]
@@ -57,6 +60,11 @@ function follow(seed: string) {
     for (let k = 0; k < 8; k++) {
       const took = tap(s)
       if (!took) break
+      if (took[0].group === 'firstMeeting') {
+        meetings++
+        const said = s.dispatch.filter(d => /^You met /.test(d.text)).pop()?.text ?? ''
+        expect(said.endsWith(`You answered: "${took[0].choices[0].label}"`), `${seed}: answered by its first choice`).toBe(true)
+      }
       const now = cards(deriveQueue(s, SYSTEMS))
       for (const it of took) if (same(now.find(x => x.key === it.key), it)) { unchanged++; left.push(`${s.turn} ${it.key}: ${it.choices[0].label}`) }
     }
@@ -68,22 +76,28 @@ function follow(seed: string) {
       const site = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
       if (site !== undefined && site !== u.tile) tryApply(s, { t: 'moveUnit', unit: u.id, path: [site] })
     }
+    // a first meeting is answered before the turn ends
+    if (s.diplomacy?.meeting) unanswered++
     applyAction(s, { t: 'endTurn' })
   }
-  return { settlements: mine(s).length, built: lines(s) - lines0, unchanged, left, nowhere, circles }
+  return { settlements: mine(s).length, built: lines(s) - lines0, unchanged, left, nowhere, circles, meetings, unanswered }
 }
 
 describe('a player who only takes what the cards offer', () => {
   it('grows a colony on every world, and every tap changes what it was for', () => {
-    let bad = 0
+    let bad = 0, met = 0
     for (const seed of SEEDS) {
       const r = follow(seed)
-      console.log(`follower ${seed}: ${r.settlements} settlements, ${r.built} new kinds of building, ${r.unchanged} taps left their card as it was, top card led nowhere on ${r.nowhere} and round in circles on ${r.circles} of ${TURNS} turns`)
+      console.log(`follower ${seed}: ${r.settlements} settlements, ${r.built} new kinds of building, ${r.unchanged} taps left their card as it was, top card led nowhere on ${r.nowhere} and round in circles on ${r.circles} of ${TURNS} turns, ${r.meetings} first meetings answered`)
+      expect(r.unanswered, `${seed}: turns ended with a first meeting unanswered`).toBe(0)
+      met += r.meetings
       expect(r.left, `${seed}: taps that left their card as it was`).toEqual([])
       expect(r.settlements, seed).toBeGreaterThanOrEqual(2)
       expect(r.built, seed).toBeGreaterThanOrEqual(6)
       bad += r.nowhere + r.circles
     }
     expect(bad / (SEEDS.length * TURNS)).toBeLessThan(0.1)
+    // the three worlds between them meet someone, so the answers are really taken
+    expect(met).toBeGreaterThanOrEqual(3)
   }, 60000)
 })

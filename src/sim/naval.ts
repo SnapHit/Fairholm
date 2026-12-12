@@ -13,6 +13,7 @@ import { isHostileTo } from './military'
 import { unitLabel } from './queue'
 import { sightMask } from './fog'
 import { isCoastalSettlement } from './settlement'
+import { inForce, charterParty } from './ledger'
 import { isArmedShip } from './units'
 
 export function buildHull(s: GameState, st: Settlement, kind: HullKind, ctx: TurnContext) {
@@ -95,7 +96,8 @@ export function batteryFire(s: GameState, ctx: TurnContext): number {
 }
 
 function sendRaider(s: GameState, ctx: TurnContext) {
-  const rivals = s.charters.filter(c => !c.player && !c.fell && (c.relation === 'tense' || c.relation === 'war'))
+  // a rival that agreed to keep its raiders home keeps them home, unless it is at war
+  const rivals = s.charters.filter(c => !c.player && !c.fell && (c.relation === 'war' || (c.relation === 'tense' && !inForce(s, charterParty(c.id), 'recall'))))
   if (!rivals.length) return
   const r = pick(ctx.rngPlay, rivals)
   // from open sea, out of sight of the player's settlements

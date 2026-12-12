@@ -9,6 +9,7 @@ import type { System } from './turn'
 import { wordForValue } from './labour'
 import { chance, int } from './rng'
 import { isCoastalSettlement, storageCapacity, surplusRuleFor } from './settlement'
+import { demandAnswered } from './ledger'
 import { isBlockaded } from './military'
 
 export function initMarket(charters: number): Market {
@@ -250,6 +251,8 @@ export function answerDemand(s: GameState, accept: boolean, ctx: TurnContext | n
     s.charters[0].grievanceTotal += burst
     for (const st of s.settlements) if (st.owner === 0) st.grievance += burst / Math.max(1, s.settlements.filter(x => x.owner === 0).length)
   }
+  // the Company remembers the answer, and so do the Crew, who weigh the Company double
+  demandAnswered(s, accept)
   const interval = Math.max(10, Math.round(diff.turnsBetweenDemands * Math.pow(C.market.demandAcceleration, s.company.demandsAccepted)))
   s.company.nextDemandTurn = s.turn + interval
 }

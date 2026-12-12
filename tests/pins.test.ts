@@ -170,16 +170,20 @@ describe('turn loop pin', () => {
   // payment writes a line, so the dispatch is 41 to 98. The rival count, the charge, units, frame,
   // grievance and the fleet did not move.
   it('fifty turns from a fixed seed reproduce the recorded aggregates', () => {
+    // Re-recorded on 12 December 2026 for diplomacy (DECISIONS.md 209): a rival's relation now moves
+    // by its ledger and not by a roll each turn, so the play stream is drawn from less often and
+    // every roll after falls differently. No formula moved. Old: gold 567, word 7.2, foodStore 54,
+    // prices { tooling: 5, instruments: 13 }, dispatch 98.
     const s = landed('pin-seed')
     expect(s.turn).toBe(1)
     for (let i = 0; i < 50; i++) applyAction(s, { t: 'endTurn' })
     expect(aggregates(s)).toEqual({
       turn: 51, pop: 5, settlements: 1, rivalSettlements: 3,
-      gold: 567, word: 7.2, passages: 2,
-      foodStore: 54, frame: 0,
+      gold: 639, word: 15.6, passages: 2,
+      foodStore: 60, frame: 0,
       stock: { timber: 40, tooling: 8 },
-      prices: { timber: 1, tooling: 5, arms: 6, instruments: 13, linen: 11 },
-      charge: 0.08, units: 1, dispatch: 98, grievance: 0, fleet: 4,
+      prices: { timber: 1, tooling: 4, arms: 6, instruments: 14, linen: 11 },
+      charge: 0.08, units: 1, dispatch: 99, grievance: 0, fleet: 4,
       nextId: 11, demand: null, embargoed: 0,
     })
   })
@@ -516,7 +520,9 @@ describe('queue ceiling, adversarial', () => {
     // every card can be acted on or at least dismissed; only types three and up may rely on dismiss alone
     for (const it of items) { const actionable = !!(it.opens || it.choices.length || it.settlement !== undefined || it.unit !== undefined || it.tile !== undefined); if (!actionable) expect(it.type, it.key).toBeGreaterThanOrEqual(3) }
     // the conditions this state was built to trigger are all present somewhere
-    for (const g of ['hunger', 'spoilage', 'buildEmpty', 'buildBlocked', 'demand', 'wave', 'muster', 'unitIdle', 'threat', 'alarm', 'tense', 'sail', 'orderUnsat', 'haulStopped']) expect(groups, g).toContain(g)
+    // (a rival close to war is no longer a card with no one to talk to: with diplomacy on it is a
+    // warning with a turn's notice, and the first meeting stands in the queue here instead)
+    for (const g of ['hunger', 'spoilage', 'buildEmpty', 'buildBlocked', 'demand', 'wave', 'muster', 'unitIdle', 'threat', 'alarm', 'firstMeeting', 'sail', 'orderUnsat', 'haulStopped']) expect(groups, g).toContain(g)
     // ranking: every loss and Company item outranks every opportunity that is shown
     const worstShownTop = Math.min(...q.shown.filter(g => g.type <= 2).map(g => g.rank))
     const bestChance = Math.max(...all.filter(g => g.type === 5).map(g => g.rank), -Infinity)

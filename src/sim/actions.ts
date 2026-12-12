@@ -7,6 +7,7 @@
 // and no offered site.
 
 import { C, SCHEMA_VERSION, WORLDGEN_VERSION, difficultyOf } from './constants'
+import type { PartyId } from './state'
 import type { GameState, Settings, Job, BuildId, GoodId, UnitOrder, Charter, SignatoryCategory, Difficulty, Pace, LandKind, HullKind, Purpose, SurplusDestination, GrowthRule, MapSize, LandShape, Unit, TurnContext, GoodRule } from './state'
 import { GOODS, emptyStock } from './state'
 import { seedRng, playRng, fork, next } from './rng'
@@ -26,6 +27,10 @@ import { reveal } from './fog'
 import { offerToPredecessor, learnFromPredecessor, stationAgent, scoutPredecessor } from './predecessors'
 import { buildHull, raidTarget } from './naval'
 import { signatoryList } from './grievance'
+import { emptyDiplomacy, inForce, breakAgreement, charterParty } from './ledger'
+import { noteContact, giveGift, askStory, type Gift } from './diplomacy'
+import { answerMeeting } from './meetings'
+import { dist } from './worldgen'
 
 export type Action =
   | { t: 'assignWorker'; settlement: number; colonist: number; job: Job }
@@ -79,6 +84,12 @@ export type Action =
   | { t: 'markExplained'; key: string }
   | { t: 'dismiss'; key: string }
   | { t: 'leaveStall'; settlement: number }
+  /** Answer the first meeting that is open, by the place of the answer among those it offers. */
+  | { t: 'answerMeeting'; choice: number }
+  /** Gold from the purse, or goods from a settlement's store or a unit's cargo, sent to a party. */
+  | { t: 'gift'; party: PartyId; gift: Gift }
+  /** Ask a settlement of the Crew what happened here. */
+  | { t: 'askStory'; crew: number }
   | { t: 'endTurn' }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -147,6 +158,7 @@ export function createGame(seed: string, partial: Partial<Settings>, now: number
     opportunitiesShown: {},
     actionsThisTurn: 0,
     transits: [],
+    diplomacy: emptyDiplomacy(),
   }
   const problem = (world as World & { problem?: string }).problem
   if (problem) s.flags['worldgenProblem'] = true
@@ -215,8 +227,9 @@ export function fixAll(s: GameState, keys: string[]): Action[] {
 export function applyAction(s: GameState, a: Action): GameState {
   const ctx = makeContext(s)
   applyOne(s, a, ctx)
-  // whatever moved, the ground in its sight is known now
-  reveal(s)
+  // whatever moved, the ground in its sight is known now, and so is anyone seen there for the
+  // first time: contact, and the first meeting it leads to (src/sim/diplomacy.ts)
+  noteContact(s, reveal(s))
   return s
 }
 
@@ -465,6 +478,7 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       if (count === 2 && s.telemetry.secondSettlement === null) s.telemetry.secondSettlement = s.turn
       if (count >= 2) s.charters[0].unlocked.orders = true
       ctx.log({ kind: 'event', text: `${st.name} was founded. Its standing orders were inferred from the ground around it.`, settlement: st.id })
+      crossedLines(s, st.tile, st.name, ctx)
       s.actionsThisTurn++
       return s
     }
@@ -620,6 +634,21 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       st.conditions['stallLeft'] = s.turn
       return s
     }
+    case 'answerMeeting': {
+      answerMeeting(s, a.choice, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'gift': {
+      giveGift(s, a.party, a.gift, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'askStory': {
+      askStory(s, a.crew, ctx)
+      s.actionsThisTurn++
+      return s
+    }
     case 'endTurn': {
       if (s.turn === 0) throw new Error('not landed')
       const q = deriveQueue(s, SYSTEMS)
@@ -630,6 +659,28 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     }
   }
   return s
+}
+
+/** The charter whose line a settlement founded on a tile would cross: one with a line in force and
+ *  a settlement within its reach of the tile. Null where it crosses none. */
+export function lineCrossedAt(s: GameState, tile: number): Charter | null {
+  for (const ch of s.charters) {
+    if (ch.player || !inForce(s, charterParty(ch.id), 'line')) continue
+    if (s.settlements.some(x => x.owner === ch.id && dist(s.world.width, x.tile, tile) <= C.diplomacy.line.radius)) return ch
+  }
+  return null
+}
+
+/** Founding inside a line agreed with a charter breaks it: the agreement ends, the charter
+ *  remembers, and good faith is the worse for it with everyone (build brief section 7). */
+function crossedLines(s: GameState, tile: number, name: string, ctx: TurnContext) {
+  for (;;) {
+    const ch = lineCrossedAt(s, tile)
+    const a = ch ? inForce(s, charterParty(ch.id), 'line') : undefined
+    if (!ch || !a) return
+    breakAgreement(s, a, `You founded ${name} inside the line`)
+    ctx.log({ kind: 'rival', text: `${name} stands inside the line agreed with ${ch.name}. The line is broken, and your good faith is the worse for it.`, why: `Neither was to found within ${C.diplomacy.line.radius} tiles of the other's settlements. A broken agreement is remembered by its party for ${C.diplomacy.agreement.brokenTurns} turns, and by everyone through your good faith.`, tile })
+  }
 }
 
 /** A unit arriving at one of the player's settlements joins it if it was sent there. */

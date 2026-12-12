@@ -7,6 +7,7 @@ import type { GameState, Settings, Tile, TileDelta, RngState } from '../sim/stat
 import { generateWorld, worldToState } from '../sim/worldgen'
 import { playRng } from '../sim/rng'
 import { defaultJob } from '../sim/labour'
+import { ensureDiplomacy } from '../sim/ledger'
 
 export interface SaveState {
   schemaVersion: number
@@ -30,6 +31,8 @@ export interface SaveState {
   telemetry: GameState['telemetry']
   opportunitiesShown: GameState['opportunitiesShown']
   transits: GameState['transits']
+  /** Absent in saves from before diplomacy (the build of 12 December 2026). */
+  diplomacy?: GameState['diplomacy']
   savedAt: number
 }
 
@@ -81,6 +84,7 @@ export function toSave(s: GameState, now = Date.now()): SaveState {
     telemetry: s.telemetry,
     opportunitiesShown: s.opportunitiesShown,
     transits: s.transits ?? [],
+    diplomacy: s.diplomacy,
     savedAt: now,
   }
 }
@@ -123,7 +127,11 @@ export function fromSave(save: SaveState, now = Date.now()): GameState {
     opportunitiesShown: save.opportunitiesShown,
     actionsThisTurn: 0,
     transits: save.transits ?? [],
+    diplomacy: save.diplomacy,
   }
+  // a save from before diplomacy has nobody met and nothing remembered: each party already seen is
+  // met at its next sighting, with the meeting. Every field a later phase adds is filled the same way
+  ensureDiplomacy(s)
   // a colonist saved working a settlement's own tile, which is worked free and was worked twice,
   // and drawn nowhere, until 22 November 2026: given the job a new arrival would get (DECISIONS.md 200)
   for (const st of s.settlements) st.colonists.forEach(c => { if (c.job.kind === 'tile' && c.job.tile === st.tile) c.job = defaultJob(s, st) })

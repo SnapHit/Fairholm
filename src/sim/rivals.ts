@@ -15,10 +15,35 @@ import { spawnHostile } from './military'
 import { isArmed, isHull, findPath, advance, maxMoves } from './units'
 import { bestLanding } from './autopilot'
 import { canSee } from './fog'
+import { inForce, charterParty } from './ledger'
 
 const RIVAL_GOODS: GoodId[] = ['timber', 'ore', 'metal', 'linen', 'cordage', 'dye', 'attar', 'horses', 'flax', 'hemp', 'madder']
 
 function rivalSettlements(s: GameState, id: number): Settlement[] { return s.settlements.filter(x => x.owner === id) }
+
+/** The goods a rival lives by: a third of those the rivals trade, by its place among them. */
+export function livesBy(id: number): GoodId[] {
+  return RIVAL_GOODS.filter((_, i) => i % C.rivals.count === (id - 1) % C.rivals.count)
+}
+
+/** What of the player's presses on a rival now: how many pairs of their settlements and the
+ *  player's lie within the crowding radius, the nearest of theirs so crowded, and the goods it
+ *  lives by that the player's own selling holds well below their baseline in the Company's book.
+ *  Read by the old chance-driven drift and by the ledgers that replace it (src/sim/diplomacy.ts). */
+export function pressures(s: GameState, id: number): { crowded: number; crowdedAt: Settlement | null; undercut: GoodId[] } {
+  const w = s.world.width
+  const mine = s.settlements.filter(x => x.owner === 0)
+  const player = s.market.tables[0]
+  let crowded = 0, crowdedAt: Settlement | null = null, near = 1e9
+  for (const st of rivalSettlements(s, id)) for (const m of mine) {
+    const d = dist(w, st.tile, m.tile)
+    if (d > C.rivals.crowdingRadius) continue
+    crowded++
+    if (d < near) { near = d; crowdedAt = st }
+  }
+  const undercut = mine.length ? livesBy(id).filter(g => player[g] && (player[g].autoPressure ?? 0) + player[g].pressure > 0 && player[g].price < player[g].baseline * C.rivals.undercutBelow) : []
+  return { crowded, crowdedAt, undercut }
+}
 
 /** The rivals' landers, down in fog at their own splashdowns, sail for the best coast within reach
  *  and found by the player's own rules: beside the shore, on legal ground, three tiles from anyone.
@@ -85,7 +110,9 @@ function expand(s: GameState, id: number, ctx: TurnContext) {
     const i = z * w + x
     const d = Math.max(Math.abs(dx), Math.abs(dz))
     if (d < 3 || d > 6) continue
-    if (viableSite(s, i) && !s.settlements.some(st => st.owner === 0 && dist(w, st.tile, i) < 4)) cands.push(i)
+    // a line agreed with the player is kept: nothing founded within its reach of theirs
+    const clear = inForce(s, charterParty(id), 'line') ? C.diplomacy.line.radius + 1 : 4
+    if (viableSite(s, i) && !s.settlements.some(st => st.owner === 0 && dist(w, st.tile, i) < clear)) cands.push(i)
   }
   if (!cands.length) return
   const tile = pick(ctx.rngPlay, cands)
@@ -95,6 +122,24 @@ function expand(s: GameState, id: number, ctx: TurnContext) {
   st.nameChosen = true
   // a founding out of sight is not news; the settlement shows itself when it is seen
   if (canSee(s, tile)) ctx.log({ kind: 'rival', text: `${ch.name} founded ${st.name}.`, tile })
+}
+
+
+/** Relations by chance, as they moved before the ledgers: what runs with diplomacy switched off.
+ *  A rival lives by a third of the goods the rivals trade; the player's own selling standing one of
+ *  those well below its baseline in the Company's book is undercutting, and wears on that rival
+ *  turn by turn. */
+function drift(s: GameState, id: number, ctx: TurnContext) {
+  const ch = s.charters[id]
+  const { crowded, undercut: under } = pressures(s, id)
+  const undercut = under.length > 0
+  // trade alone makes a rival tense and no more: war needs proof, a raider caught or an attack
+  if (undercut && ch.suspicion < C.rivals.tenseAt) ch.suspicion = Math.min(C.rivals.tenseAt, ch.suspicion + C.rivals.suspicionPerUndercut)
+  const before = ch.relation
+  if (ch.relation === 'peace' && (crowded > 0 && chance(ctx.rngPlay, C.rivals.crowdingRelationPerTurn * crowded) || ch.suspicion >= C.rivals.tenseAt)) ch.relation = 'tense'
+  else if (ch.relation === 'tense' && crowded === 0 && ch.suspicion < C.rivals.tenseAt && chance(ctx.rngPlay, 0.01)) ch.relation = 'peace'
+  if (ch.relation === 'tense' && ch.suspicion >= C.rivals.warAt) ch.relation = 'war'
+  if (before !== ch.relation) ctx.log({ kind: 'rival', text: `${ch.name} are now ${ch.relation} toward you.`, why: ch.relation === 'tense' ? (undercut && crowded === 0 ? `Your consignments have been undercutting their trade: ${under.join(', ')} stand well below what the Company paid before you came.` : 'Settlements within a few tiles of each other crowd, and crowding wears on relations.') : ch.relation === 'war' ? 'Suspicion became certainty.' : 'Distance and quiet mended it.' })
 }
 
 export const rivalsSystem: System = {
@@ -139,21 +184,11 @@ export const rivalsSystem: System = {
         if (table && table[g]) { table[g].pressure += units; recompute(table[g], g) }
         if (player[g]) { player[g].pressure += units * C.market.rivalCoupling; recompute(player[g], g) }
       }
-      // relations: crowding, undercutting and suspicion. A rival lives by a third of the goods the
-      // rivals trade; the player's own selling standing one of those well below its baseline in the
-      // Company's book is undercutting, and wears on that rival turn by turn
-      let crowded = 0
-      for (const st of own) for (const m of mine) if (dist(w, st.tile, m.tile) <= C.rivals.crowdingRadius) crowded++
-      const livesBy = RIVAL_GOODS.filter((_, i) => i % C.rivals.count === (ch.id - 1) % C.rivals.count)
-      const undercut = livesBy.some(g => player[g] && (player[g].autoPressure ?? 0) + player[g].pressure > 0 && player[g].price < player[g].baseline * C.rivals.undercutBelow && mine.length > 0)
-      // trade alone makes a rival tense and no more: war needs proof, a raider caught or an attack
-      if (undercut && ch.suspicion < C.rivals.tenseAt) ch.suspicion = Math.min(C.rivals.tenseAt, ch.suspicion + C.rivals.suspicionPerUndercut)
-      const before = ch.relation
-      if (ch.relation === 'peace' && (crowded > 0 && chance(ctx.rngPlay, C.rivals.crowdingRelationPerTurn * crowded) || ch.suspicion >= C.rivals.tenseAt)) ch.relation = 'tense'
-      else if (ch.relation === 'tense' && crowded === 0 && ch.suspicion < C.rivals.tenseAt && chance(ctx.rngPlay, 0.01)) ch.relation = 'peace'
-      if (ch.relation === 'tense' && ch.suspicion >= C.rivals.warAt) ch.relation = 'war'
+      // relations. With diplomacy on, each rival's ledger decides (src/sim/diplomacy.ts, which runs
+      // next): crowding and undercutting wear on it turn by turn, and nothing is left to chance.
+      // With it off, the drift below is what it was: by chance from crowding, and by suspicion
+      if (!C.flags.diplomacy) drift(s, ch.id, ctx)
       ch.suspicion = Math.max(0, ch.suspicion - 0.005)
-      if (before !== ch.relation) ctx.log({ kind: 'rival', text: `${ch.name} are now ${ch.relation} toward you.`, why: ch.relation === 'tense' ? (undercut && crowded === 0 ? `Your consignments have been undercutting their trade: ${livesBy.filter(g => player[g].price < player[g].baseline * C.rivals.undercutBelow).join(', ')} stand well below what the Company paid before you came.` : 'Settlements within a few tiles of each other crowd, and crowding wears on relations.') : ch.relation === 'war' ? 'Suspicion became certainty.' : 'Distance and quiet mended it.' })
       // war parties: at war, a rival sends a militia from its nearest settlement now and then
       if (ch.relation === 'war' && chance(ctx.rngPlay, 0.08) && mine.length) {
         const from = own.reduce((a, b) => dist(w, a.tile, mine[0].tile) < dist(w, b.tile, mine[0].tile) ? a : b)
@@ -175,7 +210,9 @@ export const rivalsSystem: System = {
   },
   queueItems(s: GameState): QueueItem[] {
     const out: QueueItem[] = []
-    if (!s.charters[0].unlocked.rivals) return out
+    // with diplomacy on, a rival close to war says so itself, with a turn's warning and a sheet to
+    // answer it from (src/sim/diplomacy.ts); this card, with no one to talk to, is the old way
+    if (!s.charters[0].unlocked.rivals || C.flags.diplomacy) return out
     for (const ch of s.charters) {
       if (ch.player || ch.fell) continue
       if (ch.relation === 'tense' && (ch.suspicion >= C.rivals.warAt * 0.7)) {

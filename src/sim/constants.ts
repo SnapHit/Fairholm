@@ -623,6 +623,88 @@ export const C = {
   },
 
   // -------------------------------------------------------------------------------------------
+  // Diplomacy: the build brief "diplomacy and conquest" (docs/builds), section 6 unless said.
+  // Starting points with their reasons, not tuned at the table (TUNING.md).
+  // -------------------------------------------------------------------------------------------
+  diplomacy: {
+    /** Standing is the sum of a party's ledger, shown on a meter from minus this to plus this. */
+    meter: 10,
+    /** Rivals: peace above tenseAt, tense at or below it; a rival declares at warAt, and gives
+     *  this many turns' warning first. */
+    rival: { tenseAt: -3, warAt: -8, warningTurns: 1 },
+    /** The Crew, per settlement: close at or above closeAt, trusting from trustingAt, hostile at or
+     *  below hostileAt, wary between. */
+    crew: { closeAt: 8, trustingAt: 2, hostileAt: -5 },
+    /** The meter's word for a charter or the Company, each from its standing up (DECISIONS.md 211). */
+    words: [[-10, 'hostile'], [-4, 'cold'], [-2, 'cool'], [0, 'even'], [2, 'warm'], [5, 'friendly'], [8, 'close']] as [number, string][],
+    /** Good faith: kept between min and max; an agreement that runs its length kept adds `kept`,
+     *  one broken adds `broken`; every party that has met you carries a line worth this share of
+     *  it, rounded toward nought. */
+    goodFaith: { min: -10, max: 10, kept: 1, broken: -2, share: 0.5 },
+    /** A line a party is moved most by counts this many times. */
+    moved: 2,
+    /** Gifts: one worth `per` gold (the gold passage's base price, the price of a person) is worth
+     *  +1 for `turns` turns; each further gift to the same party within `turns` is worth `halving`
+     *  of the one before; goods count at the Company's sell price, and at `wanted` times that when
+     *  the party wants them. No one gift is remembered as more than `most` (DECISIONS.md 212), and
+     *  the gift sheet offers gold for each of `offered`. */
+    gift: { per: 60, turns: 24, halving: 0.5, wanted: 1.25, most: 3, offered: [1, 2, 3] },
+    /** What wears on a rival while it goes on, replacing the old chance each turn (DECISIONS.md
+     *  209). Crowding adds `crowding` a turn for every pair of settlements within
+     *  C.rivals.crowdingRadius, up to `crowdingMost`; undercutting a good the rival lives by adds
+     *  `undercut` a turn, up to `undercutMost`; either mends by `mend` a turn once it stops. The old
+     *  chance of 0.02 a pair a turn came to tense after fifty turns on average; 0.05 a turn reaches
+     *  the two and a half that rounds to -3 in fifty. `faster` is "half as fast again", for the
+     *  first meeting's blunt answers. */
+    wear: { crowding: 0.05, crowdingMost: 3, undercut: 0.075, undercutMost: 2, mend: 0.03, faster: 1.5 },
+    /** Raids laid at the player's door: this much standing lost at C.rivals.tenseAt of suspicion,
+     *  so suspicion alone turns a rival tense exactly where it used to. */
+    suspicionAtTense: 3,
+    /** At war, while it lasts. */
+    warWeight: -4,
+    /** An agreement in force is worth this with its party; one broken costs `brokenWeight` for
+     *  `brokenTurns` turns (section 7, keeping and breaking). */
+    agreement: { inForce: 2, brokenWeight: -4, brokenTurns: 48 },
+    /** A line: neither founds within `radius` tiles of the other's settlements, for `turns`. */
+    line: { radius: 6, turns: 48 },
+    /** Raiders recalled both ways, for this long. */
+    recallTurns: 24,
+    /** First meetings, section 12: what each answer is worth and for how long, how long its other
+     *  effect lasts, and how far maps and a story lift the fog. */
+    answers: {
+      harrowAgreed: { weight: 2, turns: 24 }, harrowBlunt: { weight: -1, turns: 24 }, harrowTrade: { weight: 1, turns: 12, within: 3 },
+      vaneFriends: { weight: 1, turns: 24, within: 2 }, vaneBlunt: { turns: 24 }, vaneMaps: { weight: 1, turns: 12 },
+      sableAgreed: { weight: 2, turns: 24 }, sableBlunt: { turns: 24, factor: 2 },
+      crewCharter: { weight: 1, turns: 24, calm: 0.75, calmTurns: 48 },
+    },
+    /** Maps shown lift the fog this far round each of a charter's settlements (the sight of a
+     *  settlement and two); a Crew settlement asked what happened lifts it this far round itself. */
+    mapsRadius: 4,
+    storyFog: 5,
+    /** The first ship's story has this many parts before settlements tell their own. */
+    storyParts: 8,
+    /** How a Crew settlement weighs ground: one point for every `tilesPerPoint` tiles of theirs
+     *  worked or settlements hard against them, up to `groundMost`; an agent living there is +1;
+     *  a trade is remembered as `trade` for `tradeTurns`. */
+    crewGround: { tilesPerPoint: 2, groundMost: 3 },
+    crewAgent: 1,
+    crewTrade: { weight: 1, turns: 24 },
+    /** What the Crew make of the player's dealings with the Company, which they weigh double: a
+     *  demand accepted or refused, each for `turns`. And the Company's own ledger: a demand
+     *  accepted or refused, consignments on their way to it, a good it has struck from the charter. */
+    crewCompany: { accepted: -1, refused: 1, turns: 24 },
+    company: { accepted: 1, refused: -2, turns: 24, consigning: 1, embargo: -1, declared: -10 },
+    /** The three directors, by charter, and the face each is painted with (public/portraits). */
+    directors: ['Ruth Calder', 'Tobias Marlow', 'Ines Varga'],
+    portraits: ['harrow', 'vane-marlow', 'sable'],
+    /** What each rival wants most, for a gift's worth and its sheet: Harrow room and the means to
+     *  work it, Vane and Marlow goods to trade on, Sable what fits out a ship (DECISIONS.md 212). */
+    rivalWants: [['tooling', 'horses'], ['linen', 'timber'], ['cordage', 'arms']] as GoodId[][],
+    /** The Crew's speakers, by the settlement's index (section 9). */
+    speakers: ['Wren', 'Hal', 'Isa', 'Oren', 'Bett', 'Corin', 'Dace', 'Elin', 'Fen', 'Gale', 'Hollis', 'Ives', 'Juno', 'Kit', 'Lark', 'Marlo', 'Nell', 'Orrin', 'Pim', 'Quill'],
+  },
+
+  // -------------------------------------------------------------------------------------------
   // Difficulty brief section 3. Difficulty changes the terms, never the rules.
   // -------------------------------------------------------------------------------------------
   difficulty: {
@@ -742,6 +824,15 @@ export const C = {
     telemetry: true,
     onboarding: true,
     rivalDiplomacyOffers: false,   // no offers arrive; relations move by events only, build specification section 12
+    /** Meetings, ledgers, good faith and gifts (src/sim/diplomacy.ts). Off, the rivals drift by
+     *  chance as they did and nobody is met. */
+    diplomacy: true,
+    /** The deal table, phase 2 of the diplomacy build. Off, the first meetings leave out the
+     *  answers that promise an offer, and a party's sheet shows the offer as not yet. */
+    diplomacyTable: false,
+    /** War aims and conquest (phase 3) and agents with rivals (phase 2): not yet on a party's sheet. */
+    diplomacyWar: false,
+    diplomacyAgents: false,
     fogOfWar: true,                // on since the fog opening, see DECISIONS.md
     massiveValidated: false,       // generated but unvalidated, section 12
   },

@@ -12,6 +12,7 @@ import { sellPrice, buyPrice } from './market'
 import { cargoCapacity } from './units'
 import { surplusRuleFor } from './settlement'
 import { chance, pick } from './rng'
+import { marked, crewParty, tradedWithCrew } from './ledger'
 
 /** The goods a surplus rule can offer to a people within reach. */
 export const MANUFACTURED: GoodId[] = ['metal', 'tooling', 'arms', 'linen', 'cordage', 'dye', 'attar', 'cores', 'horses']
@@ -106,6 +107,7 @@ export function offerToPredecessor(s: GameState, u: Unit, pi: number, g: GoodId,
   const store = predecessorStore(p)
   store[g] = Math.min(C.predecessors.storeCap, (store[g] ?? 0) + amount)
   p.lastBought = g
+  tradedWithCrew(s, p.id)
   let gift = ''
   if (chance(ctx.rngPlay, C.predecessors.giftChance)) {
     const crop = p.teaches as GoodId
@@ -151,6 +153,7 @@ function offerSurplus(s: GameState, ctx: TurnContext) {
       const store = predecessorStore(p)
       store[g] = Math.min(C.predecessors.storeCap, (store[g] ?? 0) + terms.amount)
       p.lastBought = g
+      tradedWithCrew(s, p.id)
       p.scouted = true
       s.charters[0].unlocked.predecessors = true
       ctx.log({ kind: 'predecessor', text: `${st.name} offered ${terms.amount} ${g} to ${p.name} under standing orders, for ${terms.gold} gold.`, why: 'A surplus rule can offer a good to a people within reach instead of the Company. No charge is paid, and they will not take the same good twice running.', settlement: st.id, tile: p.tile })
@@ -205,6 +208,8 @@ export const predecessorsSystem: System = {
       for (const st of s.settlements) if (st.owner === 0 && dist(s.world.width, st.tile, p.tile) <= C.predecessors.crowdingReach) taken++
       let rise = taken * C.predecessors.alarmPerTileTaken * diff.alarmSensitivity
       if (p.agent) rise *= C.predecessors.agentAlarmRelief
+      // told at the first meeting that the player is not here for the Company, they are slower to alarm
+      if (marked(s, crewParty(p.id), 'calm')) rise *= C.diplomacy.answers.crewCharter.calm
       const before = p.alarm
       p.alarm = Math.max(0, Math.min(1, p.alarm + rise - C.predecessors.alarmDecay))
       if (before <= C.predecessors.alarmClose && p.alarm > C.predecessors.alarmClose) {

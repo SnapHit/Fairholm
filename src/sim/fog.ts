@@ -85,12 +85,12 @@ export function revealFrom(s: GameState, u: Unit) {
     }
   }
   for (const st of s.settlements) if (st.owner !== 0 && near(st.tile)) st.seen = { turn: s.turn, pop: st.abstractPop, buildings: { ...st.buildings } }
-  for (const p of s.predecessors) if (near(p.tile)) p.scouted = true
+  for (const p of s.predecessors) if (near(p.tile)) { p.scouted = true; p.seenTurn = s.turn }
 }
 
 /** Mark everything in sight as explored, remember the settlements in sight as they are, and scout
- *  the predecessors in sight. */
-export function reveal(s: GameState) {
+ *  the predecessors in sight. Returns the sight it worked from, for whoever reads it next. */
+export function reveal(s: GameState): Uint8Array {
   const mask = sightMask(s)
   const tiles = s.world.tiles
   for (let i = 0; i < mask.length; i++) if (mask[i] === 1 && !tiles[i].explored) tiles[i].explored = true
@@ -98,5 +98,6 @@ export function reveal(s: GameState) {
     if (st.owner === 0) continue
     if (mask[st.tile] === 1) st.seen = { turn: s.turn, pop: st.owner === 0 ? st.colonists.length : st.abstractPop, buildings: { ...st.buildings } }
   }
-  for (const p of s.predecessors) if (mask[p.tile] === 1) p.scouted = true
+  for (const p of s.predecessors) if (mask[p.tile] === 1) { p.scouted = true; p.seenTurn = s.turn }
+  return mask
 }

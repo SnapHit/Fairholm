@@ -1,0 +1,33 @@
+import { it } from 'vitest'
+import { writeFileSync } from 'node:fs'
+import { createGame, applyAction } from '../src/sim/actions'
+import { policyTurn } from '../src/sim/policy'
+import { toSave } from '../src/io/save'
+import { sightMask } from '../src/sim/fog'
+import { dist } from '../src/sim/worldgen'
+
+// A schema 2 save written by the code on main today (d7ffd8f), for the build after it to load: a
+// small game on standard terms played by the competent policy, with its lighter sent along the coast
+// to look at whoever is nearest, so that rivals and the first ship's people have been seen.
+it('writes a schema 2 save as main does today', () => {
+  for (const seed of ['carried-forward', 'carried-two', 'carried-three', 'carried-four', 'carried-five', 'carried-six']) {
+    const s = createGame(seed, { size: 'small', difficulty: 'standard' }, 7)
+    const w = s.world.width
+    let k = 0
+    while (s.turn < 110) {
+      policyTurn(s, 'competent')
+      const boat = s.units.find(u => u.owner === 0 && u.kind === 'lighter')
+      if (boat && s.turn > 10 && s.turn < 100) {
+        const targets = [...s.settlements.filter(x => x.owner > 0).map(x => x.tile), ...s.predecessors.map(p => p.tile)]
+        const t = targets[Math.floor(s.turn / 12) % targets.length]
+        const waters = s.world.tiles.map((tile, i) => ({ tile, i })).filter(x => x.tile.terrain === 'water' && dist(w, x.i, t) <= 2).map(x => x.i)
+        for (const to of waters) { try { applyAction(s, { t: 'moveUnit', unit: boat.id, path: [to] }); k++; break } catch { /* no way there */ } }
+      }
+      applyAction(s, { t: 'endTurn' })
+    }
+    const mask = sightMask(s)
+    const inSight = s.settlements.filter(x => x.owner > 0 && mask[x.tile]).length + s.predecessors.filter(p => mask[p.tile]).length
+    console.log(seed, 'moves', k, 'settlements', s.settlements.filter(x => x.owner === 0).length, 'seen rivals', s.settlements.filter(x => x.owner > 0 && x.seen).length, 'scouted', s.predecessors.filter(p => p.scouted).length, 'in sight now', inSight, 'relations', s.charters.slice(1).map(c => c.relation).join(','))
+    if (seed === (process.env.SEED ?? 'none')) writeFileSync('/tmp/fairholm-main/save-main.json', JSON.stringify(toSave(s, 1765500000000)))
+  }
+})

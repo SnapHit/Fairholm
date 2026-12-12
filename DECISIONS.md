@@ -3773,9 +3773,233 @@ still did not like.
 - Four files of the latin subset, 103 kB, are self hosted in `public/fonts` with their licences;
   the text face's regular is preloaded.
 
+## Diplomacy and conquest, phase 1: meeting and standing, 12 December 2026
+
+The first of six phases of `docs/builds/diplomacy-and-conquest.md`, built on the branch
+`build/diplomacy`. The brief settles the design; these are the choices it left open. Every power on
+the map now has a face and a memory. Nothing here follows the 1994 game, which had a fixed set of
+attitudes and no ledger a player could read; the departure is the brief's own rule 2, every feeling
+has a reason you can read.
+
+### 208. Parties, one optional block of state, and three files
+
+**What.** A party is named by a string: `charter:1` to `charter:3`, `crew:0` upward for each
+settlement of the first ship's people, and `company`. Everything diplomacy keeps is one optional block,
+`GameState.diplomacy`: a record per party (when sighted and where, when met and by which answer, the
+ledger lines it keeps, what wears on it, effects with an end, gifts still remembered, a warning
+given, story parts told), good faith with its two tallies, the meeting that is open, the agreements
+in force and how much of the story has been told. Three files hold it:
+
+- `src/sim/ledger.ts` keeps and fetches, and imports only the state and the constants, so the
+  market, the rivals, the predecessors and the naval rules can note something in a ledger without a
+  circle of imports
+- `src/sim/diplomacy.ts` is the `System`: who the parties are, what a ledger adds up to, contact,
+  gifts, the turn, the two cards
+- `src/sim/meetings.ts` is the words: each first meeting, its answers and what each does, and the
+  first ship's story
+
+**Flags.** `C.flags.diplomacy` (on) is the system. Off, nobody is met, no card comes, gifts are
+refused, and the rivals drift by chance exactly as they did: the old drift is kept in
+`src/sim/rivals.ts` as `drift`, run only with the flag off, so the flag is a real switch and not a
+way to break the game. The brief says the drift "goes"; it has gone from the game as shipped.
+`diplomacyTable`, `diplomacyWar` and `diplomacyAgents` (all off) are what phases 2 and 3 switch on;
+until then a party's sheet shows those three actions as not yet.
+
+**Else possible.** A field on each charter and predecessor rather than one block: it would have
+spread optional fields over three types and given the Company nowhere to live. A `Map` keyed by
+party: the state must stay plain data. The Crew as one party: the brief gives them standing per
+settlement.
+
+**Saves.** `SCHEMA_VERSION` stays 2. `diplomacy` is optional in the type and `fromSave` calls
+`ensureDiplomacy`, which makes the block and fills any field a later phase adds, on the block and on
+every record, so each later phase adds a default to `emptyDiplomacy` or `emptyRecord` and nothing
+else. `tests/fixtures/save-schema2-main-d7ffd8f.json` is a save written by the code on `main` at
+`d7ffd8f` (the script that wrote it is beside it), and `tests/diplomacy.test.ts` loads it, plays
+forty turns and saves it again.
+
+### 209. Relations by ledger: what wears, what it is worth, and when a rival declares
+
+**What.** The brief makes crowding, undercutting and suspicion ledger lines that hold "while it
+lasts", and leaves their weights open.
+
+- **Crowding and undercutting wear.** The brief's own first meetings say crowding "wears on them
+  half as fast again", so each is a number that rises while the thing goes on and mends once it
+  stops (`PartyRecord.wear`), and its line is that number rounded. Crowding adds 0.05 a turn for
+  every pair of settlements within `C.rivals.crowdingRadius`, to at most 3; undercutting a good the
+  rival lives by adds 0.075 a turn, to at most 2; either mends by 0.03 a turn. The old chance of 0.02
+  a pair a turn turned a rival tense after fifty turns on average; 0.05 a turn reaches the two and a
+  half that rounds to -3, tense, in fifty. The old undercutting reached tense in 33 turns; 0.075
+  reaches 2 in 27, which is tense only for Vane and Marlow, who weigh prices double
+- **Suspicion** is a line worth 3 at `C.rivals.tenseAt` and in proportion, so raids alone turn a
+  rival tense exactly where they used to. Undercutting no longer feeds suspicion: it has its own line
+- **The caps are set so that ground and trade alone bring only Harrow to war.** Harrow weighs
+  ground double: crowding at its most is -6 and undercutting -2, which is the -8 it declares at. For
+  Vane and Marlow the same two come to -7, and for Sable -5. The old rule was that trade alone never
+  brought war ("war needs proof"); the brief's rule is that a rival declares at -8. Both hold except
+  for the charter the brief says lives by ground, and its sheet says so line by line
+- **War.** A rival declares when its standing is -8 or worse, or, as before, when it is tense and
+  suspicion reaches `C.rivals.warAt`, which phase 2 turns into accusations. Either way it gives one
+  turn's warning: a line in the dispatch, and a card, "Harrow Charter will be at war with you next
+  turn", which opens its sheet. Where a gift of gold the purse can pay would lift it above -8, the
+  card offers that gift as its one tap, so the card never offers a fix that changes nothing (194);
+  where suspicion is the cause no gift helps and none is offered. A rival that is lifted steps back,
+  and says so. Being at war is itself a line, -4, while it lasts. There is no way back from war
+  until phase 3
+- **The card with no one to talk to is gone** while diplomacy is on: the brief's rule 1 lets only a
+  deadline into the queue. Turning tense or back to peace is a line in the dispatch whose "why" is
+  the rival's two worst lines
+
+**The pin.** A rival's relation no longer draws from the play stream each turn, so every roll after
+falls differently. `tests/pins.test.ts` is re-recorded with the old numbers in its comment; no
+formula moved.
+
+**The pace table**, before and after, standard terms, one seed. Only the rival column was meant to
+move; the rest moved with the play stream.
+
+```
+before
+policy     size      rival  open  declared  over  won  waves  fleet  pop  settl
+lazy       small     23%    -     -         -     -    0      0      19   2
+lazy       standard  -      25%   25%       28%   no   1      6      9    2
+lazy       large     10%    56%   56%       57%   no   1      9      21   2
+competent  small     71%    63%   85%       96%   yes  5      21     89   5
+competent  standard  40%    80%   80%       86%   yes  4      24     102  9
+competent  large     42%    83%   83%       91%   yes  6      44     179  14
+strong     small     29%    62%   80%       91%   yes  5      21     100  5
+strong     standard  9%     42%   61%       66%   yes  4      25     98   8
+strong     large     31%    12%   92%       -     -    7      50     230  12
+after
+lazy       small     11%    -     -         -     -    0      0      19   2
+lazy       standard  -      25%   25%       28%   no   1      6      9    2
+lazy       large     5%     56%   56%       58%   no   2      9      23   2
+competent  small     39%    63%   74%       83%   yes  4      16     68   5
+competent  standard  53%    76%   77%       84%   yes  4      23     100  9
+competent  large     48%    83%   83%       91%   yes  6      44     179  14
+strong     small     29%    53%   66%       76%   yes  4      17     74   5
+strong     standard  12%    40%   55%       62%   yes  4      21     88   8
+strong     large     42%    12%   88%       -     -    7      47     233  12
+```
+
+Every era is still reached and every window in `tests/pace.test.ts` holds. A rival leaves peace
+before halfway on the competent small game (39 per cent, against 71), which is the target that test
+names. The machine players meet almost nobody, because they do not explore: the table says the
+ledgers did not break the pace, not that diplomacy has been played. Phase 2's gate plays it.
+
+### 210. Contact, and a first meeting that the interface, not the simulation, refuses to skip
+
+**What.**
+
+- **Sighted, then met.** A party is sighted the first time one of the player's units, ships or
+  settlements has its settlement, unit or ship in sight; that is noted after every action and every
+  turn (`noteContact`, called by `applyAction` with the sight `reveal` has just worked out). A
+  settlement counts on the turn it was last seen, so one passed on the way is not missed; a unit or
+  a ship counts while it is in sight. A Crew settlement carries the turn it was last in sight
+  (`seenTurn`, optional). Once the first settlement stands, the nearest party waiting opens its
+  meeting, at most one a turn, and a meeting can open in the middle of a turn, the moment a unit
+  comes over the hill
+- **Glimpsed** is derived: a party seen, or shown on a map, and not yet spoken with. A game loaded
+  from before diplomacy has everyone it had seen as glimpsed, and meets each at its next sighting,
+  as the brief asks
+- **The simulation does not refuse End turn.** The brief says a first meeting must be answered and
+  End turn is refused until it is, "the way the lander's course is" (203), and the lander's refusal
+  is in the interface. So is this one: the orange button reads Answer while a meeting is open, the
+  turns that run on stop for it every time, and the card is at the top of the queue with the same
+  answers. In the simulation an unanswered meeting stays open across a turn and no other opens over
+  it. A sim-level throw would have broken every test and tool that ends turns in a loop, and the
+  three machine players answer by the first choice, as the follower does
+- **The Company is met at its first demand, without a meeting of its own** in this phase: its
+  answers are the demand's own Accept and Refuse, and the assessor's meeting with its counter-offers
+  is phase 5. From the first demand the Company stands in Who you know with the assessor's face and
+  its ledger
+- **Two answers wait for the table.** "Then let's trade" (Harrow) and "Let's keep our prices
+  friends" (Vane and Marlow) promise an offer within a few turns, and offers are phase 2. Rather
+  than promise what cannot come, those two are left out while `C.flags.diplomacyTable` is off, so
+  Harrow and Vane and Marlow each have two answers in this phase, which the brief allows ("two or
+  three"). The answers and their effects are written; phase 2 switches the flag
+- **Maps shown are not a sighting.** Vane and Marlow's maps lift the fog four tiles round each of
+  their settlements. Sable's "who else is on this water" does the same for where each other charter
+  came ashore, and marks those settlements as seen the turn before: shown, so glimpsed, and still to
+  be met when the player's own people see them
+- **Answers.** Each is one action, `answerMeeting`, with one undo, except where it lifted fog, as
+  with any action that shows new ground
+
+### 211. The meter's words
+
+**What.** The brief names the Crew's four (close at 8, trusting from 2, wary, hostile at -5) and
+gives the rivals only peace, tense and war, which are relations and not standings; the mockups'
+meters carry a word ("warm", "friendly"). A charter's or the Company's standing reads hostile below
+-4, cold from -4, cool from -2, even from 0, warm from 2, friendly from 5 and close from 8
+(`C.diplomacy.words`). Cold begins one point above tense so the word turns before the relation does.
+Peace, tense and war stay on a chip beside the meter.
+
+### 212. Gifts are whole points, three at most, carried from any store
+
+**What.**
+
+- A gift is remembered in whole points, rounded down: 150 gold is +2, as the mockup has it. One
+  worth less than a point now is refused with what it would take, and costs nothing
+- No single gift is remembered as more than +3 (`C.diplomacy.gift.most`). Without a ceiling 600 gold
+  bought the whole meter in one tap; with it and the halving, three gifts in 24 turns are +3, +1
+  (a +3 gift halved, rounded down) and nothing, so standing is nudged by gifts and made by conduct
+- Goods can be sent from any settlement's store, or from a unit's cargo, with no need to stand
+  beside the party: a gift is carried, the sheet is where diplomacy lives (rule 1), and a walk to
+  deliver it would make the pulled thing a chore. Trade with the Crew still needs a unit beside them
+- What the Crew are given they have: gold to their purse, goods to the store they trade in kind
+  from. A rival's goods leave the game, as everything a rival holds is abstract
+- What each rival wants, for the quarter more a wanted good is worth and for its sheet: Harrow
+  tooling and horses, Vane and Marlow linen and timber, Sable cordage and arms
+  (`C.diplomacy.rivalWants`). The Crew want what they already pay premiums for
+- The Company takes no gifts. Its sheet says so
+
+### 213. The story can be heard whole on a small map
+
+**The brief's gap.** It gives the story eight parts, one a settlement, and a small map has four
+settlements of the Crew.
+
+**What.** A settlement holds `ceil(8 / settlements)` parts: two on a small map, one where there are
+eight or more. It tells its first when asked "What happened here?" (at the meeting or from its
+sheet) or unasked the first time its standing reaches trusting; it tells a further one only when
+asked by a player it trusts. Parts are told in the order asked, whoever tells them. Past the eighth
+a settlement tells its own, "walked out of" the settlement before it in the list. The sheet reads
+"2 of 8 parts heard".
+
+**Else possible.** One part each and half the story unheard on a small map, or the whole of it from
+whoever is asked: the first wastes the writing, the second makes the other settlements mute.
+
+### 214. What the Crew and the Company remember in this phase
+
+**What.** The brief gives the Crew "the Company, and crowding" to be moved by, and the Company
+"revenue", and no lines. Until the later phases give them more:
+
+- **A Crew settlement** holds against the player one point for every two tiles of its ground taken
+  or crowded, to three, weighed double; in the player's favour an agent living there (+1) and a trade
+  (+1 for 24 turns, refreshed, not stacked). It remembers the Company's demand answered, twice over:
+  accepted, -1 for 24 turns; refused, +1. Their alarm is untouched and still means the ground; both
+  show on the sheet. Their standing does nothing yet but open the story; phase 4 hangs premiums,
+  joining and raids on it
+- **The Company** remembers a demand accepted (+1 for 24 turns) or refused (-2), weighed double;
+  consignments on their way to it (+1 while any are); each good it has struck from the charter (-1);
+  and the declaration (-10). Its standing does nothing yet. Phase 5 reads it
+
+### 215. Two agreements exist in this phase, and one of them can be broken
+
+**What.** The first meetings make a line (Harrow, 48 turns) and a recall of raiders (Sable, 24
+turns), so the agreements in force, the +2 each is worth while it lasts, keeping and breaking are
+laid now and the table adds terms to them.
+
+- **A line** is kept by the rival: it founds nothing within six tiles of the player's settlements.
+  The player breaks it by founding within six tiles of one of theirs: the line ends, the rival
+  remembers for 48 turns (-4, and Harrow weighs it double), and good faith falls by two. A colonist
+  standing inside a line says so on its card before it founds
+- **A recall** is kept by the rival: it sends no raider while tense, and those at sea go home when
+  it is agreed. The player cannot break it yet, since nothing lets the player raid a rival's ship
+  (the hulls' attack is still left out); phase 2's accusations are where it bites
+- **Kept to its end,** an agreement adds one to good faith and says so in the dispatch
+
 ## Left out of version one
 
-- Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`).
+- Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`): being built as phase 2 of the
+  diplomacy and conquest build, behind `C.flags.diplomacyTable` (decisions 208 and 210).
 - A goods-for-goods predecessor exchange (decision 13).
 - Patrol and haul orders have no sheet to author them; the sim runs them and the unit sheet can
   clear them. A route-building sheet is the next interface piece.

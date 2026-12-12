@@ -12,6 +12,7 @@ import { militarySystem } from './military'
 import { navalSystem } from './naval'
 import { problemsSystem } from './problems'
 import { foundingSystem } from './autopilot'
+import { diplomacySystem } from './diplomacy'
 
 export const SYSTEMS: System[] = [
   settlementSystem,     // 2 production, 3 consumption, 4 growth, 5 construction
@@ -20,6 +21,7 @@ export const SYSTEMS: System[] = [
   labourSystem,         // 8 word and passage
   grievanceSystem,      // 9 grievance
   rivalsSystem,         // 10 rivals
+  diplomacySystem,      // 10a what each party makes of the player: ledgers, relations, warnings (build brief, diplomacy and conquest)
   predecessorsSystem,   // 11 predecessors
   fleetSystem,          // 12 fleet
   navalSystem,          // 13a naval contact

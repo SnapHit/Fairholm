@@ -547,6 +547,9 @@ function steer(s: GameState, k: Knobs, policy: Policy) {
 export function policyTurn(s: GameState, policy: Policy) {
   const k: Knobs = C.autopilot.policies[policy] as Knobs
   if (!playOpening(s)) return
+  // a first meeting is answered before anything else, by its first answer: the machine players
+  // take no stance toward anyone yet (the table and the two roads with the Crew give them one)
+  if (s.diplomacy?.meeting) { try { applyAction(s, { t: 'answerMeeting', choice: 0 }) } catch { /* none open after all */ } }
   answerDemands(s, k, policy)
   for (const st of mine(s)) {
     keepBuilding(s, st, k, policy)

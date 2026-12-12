@@ -28,6 +28,26 @@ map in a few seconds.
 | Payments feel disconnected from the sale | Crossing lag | `C.market.crossingTurns[crossing]` | Lower | Word arrives with the gold, so immigration lags by the same amount |
 | A busy turn takes more than a minute | Too many cards | `C.queue.paces.normal` | Lower | Only what is shown; the fold keeps the rest |
 
+## A rival turns on you too soon, or never; a gift buys too much
+
+Diplomacy, phase 1 (`DECISIONS.md` 208 to 215). All in `C.diplomacy`. A party's sheet shows every
+line of its ledger with its weight, so read the sheet before touching a number.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| A neighbour is tense before the second settlement is up | Crowding wears too fast | `wear.crowding` | Lower | The rival column of the pace table; Harrow feels it double |
+| Crowding never matters | The cap rounds below tense | `wear.crowdingMost` | Raise, with care | At 4, crowding alone brings Harrow to war (doubled, -8) |
+| Selling one good makes an enemy of Vane and Marlow in a season | Undercutting wears too fast | `wear.undercut` | Lower | Only the rival that lives by the good |
+| Harrow goes to war over ground and prices with no raid | The two caps reach its war mark | `wear.undercutMost` | Lower to 1 | Vane and Marlow then never turn tense from prices alone |
+| A rival forgives the moment a settlement is gone | Mending too fast | `wear.mend` | Lower | How long tense lasts after the cause ends |
+| Wars come from nowhere | The war mark is too near tense | `rival.warAt` | Lower (more negative) | The warning card; the gift that holds a rival back |
+| A turn of warning is not enough to answer | Warning too short | `rival.warningTurns` | Raise | Phase 2 gives two with an agent |
+| Standing is bought, not earned | Gifts too cheap or too large | `gift.per`, `gift.most` | Raise `per`, lower `most` | The warning card's gift |
+| Nobody bothers with gifts | Too dear, or forgotten too soon | `gift.per`, `gift.turns` | Lower `per`, raise `turns` | `turns` is also the halving's memory |
+| A broken line is shrugged off | Too light | `agreement.brokenWeight`, `goodFaith.broken` | More negative | With Harrow it is doubled: -8 is war |
+| The Crew turn hostile over one field | Ground weighs too much | `crewGround.tilesPerPoint` | Raise | Nothing mechanical until phase 4 |
+| The whole story is heard in ten turns | Trust comes too easily | `crew.trustingAt` | Raise | When a settlement tells its part unasked |
+
 ## The voyage is too long, too short, or lands on someone else
 
 | Symptom | Likely cause | Constant | Direction | Also affects |

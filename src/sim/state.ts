@@ -297,6 +297,80 @@ export interface PredecessorSettlement {
   /** What they have to give in kind: the crop they grow, which accrues each turn to a cap, and
    *  what they have taken in trade. Absent in saves from before barter (DECISIONS.md 160). */
   store?: Partial<Record<GoodId, number>>
+  /** The turn one of the player's units or settlements last had this settlement in sight, for
+   *  contact (src/sim/diplomacy.ts). Absent in saves from before diplomacy, and until seen. */
+  seenTurn?: number
+}
+
+// ---------------------------------------------------------------------------------------------
+// Diplomacy, build brief "diplomacy and conquest" section 6. Every power on the map is a party:
+// a rival charter ('charter:1'), one settlement of the first ship's people, who call themselves
+// the Crew ('crew:0'), or the Company ('company'). Each keeps a ledger about the player.
+// ---------------------------------------------------------------------------------------------
+export type PartyId = string
+
+/** What a ledger line is about, which is what a party's temperament weighs double. */
+export type LedgerKind = 'ground' | 'prices' | 'shipping' | 'company' | 'revenue' | 'faith' | 'gift' | 'word'
+
+/** One thing a party remembers about the player: why, how much, and until when. */
+export interface LedgerLine {
+  /** Which memory this is, so the same one is replaced, not stacked: 'meeting', 'gift:17'. */
+  key: string
+  text: string
+  /** Before the party's temperament doubles it. */
+  weight: number
+  kind: LedgerKind
+  since: number
+  /** The turn it is forgotten. Lines that hold "while it lasts" are derived, never stored. */
+  until: number
+}
+
+/** What is kept about one party. Everything is optional or defaulted, so later phases add fields. */
+export interface PartyRecord {
+  /** The turn the player's people last saw theirs while unmet, and where: a meeting follows. */
+  sighted: number | null
+  at: number | null
+  /** The turn of the first meeting's answer, and which answer it was. */
+  met: number | null
+  answer: number | null
+  lines: LedgerLine[]
+  /** What wears on them while it goes on, and mends when it stops: crowding, undercutting. */
+  wear: Record<string, number>
+  /** Effects with an end: the name of the effect and the turn it ends. */
+  marks: Record<string, number>
+  /** The turns of the gifts still remembered, for the halving. */
+  gifts: number[]
+  /** A rival: the turn it gave warning of war. */
+  warned: number | null
+  /** A Crew settlement: the parts of the first ship's story it has told. */
+  told: number[]
+}
+
+export type AgreementTerm = 'line' | 'recall'
+
+/** An agreement in force. Phase 1 makes two at first meetings; the table (phase 2) makes the rest. */
+export interface Agreement {
+  id: number
+  party: PartyId
+  term: AgreementTerm
+  since: number
+  /** The turn it has run its length, kept. */
+  until: number
+}
+
+export interface Diplomacy {
+  parties: Record<PartyId, PartyRecord>
+  /** One record across every party: agreements kept and broken (section 6, good faith). */
+  goodFaith: number
+  kept: number
+  broken: number
+  /** The party whose first meeting is open and must be answered, and the turn the last one opened. */
+  meeting: PartyId | null
+  meetingTurn: number
+  agreements: Agreement[]
+  nextAgreement: number
+  /** How many parts of the first ship's story have been told, in the order they were. */
+  story: number
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -458,6 +532,9 @@ export interface GameState {
   actionsThisTurn: number
   /** Goods on the road between settlements under a surplus rule, orders.ts */
   transits: Transit[]
+  /** Who the player has met and what each remembers. Absent in saves from before diplomacy;
+   *  `fromSave` fills it (src/sim/ledger.ts, `ensureDiplomacy`). */
+  diplomacy?: Diplomacy
 }
 
 export interface TurnContext {
@@ -486,10 +563,12 @@ export interface QueueItem {
   settlement?: number
   unit?: number
   tile?: number
+  /** The party a diplomacy card is about. */
+  party?: PartyId
   magnitude: number
   since: number                // turn the condition began
   choices: QueueChoice[]
-  opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school'
+  opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school' | 'meeting' | 'party'
   /** A few words for the queue bar where the title would not fit: a problem's short form. */
   short?: string
 }
