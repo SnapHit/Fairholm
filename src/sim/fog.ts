@@ -19,7 +19,7 @@ const SHIPS: UnitKind[] = ['lighter', 'trader', 'raider', 'cutter', 'companyShip
 /** How far a unit of this kind sees, in tiles. */
 export function sightOf(kind: UnitKind): number {
   if (kind === 'lander') return C.lander.sight
-  if (kind === 'outrider' || kind === 'horse') return C.fog.sight.outrider
+  if (kind === 'outrider' || kind === 'mountedWarden' || kind === 'horse') return C.fog.sight.outrider
   if (SHIPS.includes(kind)) return C.fog.sight.hull
   if (kind === 'colonist') return C.fog.sight.colonist
   return C.fog.sight.default

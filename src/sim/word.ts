@@ -358,11 +358,11 @@ function companyDue(s: GameState, m: Message, pay: boolean, ctx: TurnContext, si
   closeMessage(s, m.id)
   if (pay && gold <= s.charters[0].gold) {
     s.charters[0].gold -= gold
-    ctx.log({ kind: 'company', text: `You paid the Company ${gold} gold for the people who joined you.`, why: 'By its books they still owed. Paid once, the charge stays where it is.' })
+    ctx.log({ kind: 'company', party: COMPANY, text: `You paid the Company ${gold} gold for the people who joined you.`, why: 'By its books they still owed. Paid once, the charge stays where it is.' })
     return
   }
   s.company.charge = Math.min(1, s.company.charge + J.charge)
-  ctx.log({ kind: 'company', text: `${silent ? 'The Company had no answer from you, and' : 'The Company'} put ${Math.round(J.charge * 100)} points on its charge, to ${Math.round(s.company.charge * 100)} per cent, for the people who joined you.`, why: 'By its books they still owed, and their debt is yours now.' })
+  ctx.log({ kind: 'company', party: COMPANY, text: `${silent ? 'The Company had no answer from you, and' : 'The Company'} put ${Math.round(J.charge * 100)} points on its charge, to ${Math.round(s.company.charge * 100)} per cent, for the people who joined you.`, why: 'By its books they still owed, and their debt is yours now.' })
 }
 
 /** A message whose time has run out: silence is the answer its card said it was. */

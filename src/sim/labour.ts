@@ -223,7 +223,7 @@ export const labourSystem: System = {
       if (owed > 0 && s.diplomacy) {
         s.diplomacy.owed -= owed
         gold -= owed
-        ctx.log({ kind: 'company', text: `The Company kept ${Math.round(owed)} gold of your payment against its cut of what you took.`, why: 'Its cut of a conquest is charged against the next payment when the purse is short.' })
+        ctx.log({ kind: 'company', party: 'company', text: `The Company kept ${Math.round(owed)} gold of your payment against its cut of what you took.`, why: 'Its cut of a conquest is charged against the next payment when the purse is short.' })
       }
       ch.gold += gold
       ch.word += word

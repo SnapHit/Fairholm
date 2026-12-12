@@ -160,7 +160,8 @@ export const navalSystem: System = {
     // rival raiders appear, move, and engage
     if (chance(ctx.rngPlay, C.naval.rivalRaidChancePerTurn)) sendRaider(s, ctx)
     for (const u of [...s.units]) {
-      if (u.owner <= 0 || !isHull(u.kind) || !s.units.includes(u)) continue
+      // a charter's hulls lying off the Landing under a pledge neither raid nor leave (src/sim/company.ts)
+      if (u.owner <= 0 || !isHull(u.kind) || !s.units.includes(u) || u.pledged !== undefined) continue
       u.moves = maxMoves(u)
       const target = raidTarget(s, u)
       if (target === null) continue

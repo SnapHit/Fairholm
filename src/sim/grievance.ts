@@ -8,6 +8,7 @@ import type { System } from './turn'
 import { C, difficultyOf } from './constants'
 import { buildingWorkers } from './labour'
 import { bountyFactor } from './crew'
+import { isIrregular } from './units'
 
 export interface Signatory { index: number; category: SignatoryCategory; name: string; effect: string }
 
@@ -85,7 +86,7 @@ export function applySignatory(s: GameState, sig: Signatory, ctx: TurnContext) {
       for (const t of s.world.tiles) t.explored = true
       break
     case 7:
-      for (const u of s.units) if (u.owner === 0 && (u.kind === 'militia' || u.kind === 'outrider') && u.quality === 'raw') u.quality = 'hardened'
+      for (const u of s.units) if (u.owner === 0 && isIrregular(u.kind) && u.quality === 'raw') u.quality = 'hardened'
       break
   }
   ctx.log({ kind: 'event', text: `${sig.name} put their name to the cause: ${sig.effect}.`, why: `Signatories are bought with grievance. The next costs ${signatoryCost(ch.signatories.length)}.` })

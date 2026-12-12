@@ -493,7 +493,7 @@ export const diplomacySystem: System = {
     if (s.company.demand && !hasMet(s, COMPANY)) {
       const r = record(s, COMPANY)
       r.met = s.turn
-      ctx.log({ kind: 'company', text: "The Company's assessor for this coast has made himself known. Who you know has his ledger.", why: 'The Company is met at its first demand.' })
+      ctx.log({ kind: 'company', party: COMPANY, text: "The Company's assessor for this coast has made himself known. Who you know has his ledger.", why: 'The Company is met at its first demand.' })
     }
   },
   queueItems(s: GameState): QueueItem[] {

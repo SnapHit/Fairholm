@@ -8,7 +8,7 @@
 import type { GameState, TurnContext, Unit, QueueItem, Settlement, Quality } from './state'
 import type { System } from './turn'
 import { C, difficultyOf } from './constants'
-import { unitAttack, unitDefence, isArmed, isCompany, isHull, isAfloat, isArmedShip, findPath, advance, makeUnit, maxMoves } from './units'
+import { unitAttack, unitDefence, isArmed, isIrregular, isCompany, isHull, isAfloat, isArmedShip, findPath, advance, makeUnit, maxMoves } from './units'
 import { chance, next } from './rng'
 import { neighbours8, isLand, dist } from './worldgen'
 import { unitLabel } from './queue'
@@ -71,6 +71,9 @@ function degrade(s: GameState, u: Unit, victor: Unit, ctx: TurnContext): string 
   switch (u.kind) {
     case 'outrider': u.kind = 'militia'; return 'lost its horses and fights on as militia'
     case 'militia': u.kind = 'colonist'; u.order = null; return 'lost its arms and is a colonist again'
+    // a warden is nobody's colonist: one unhorsed fights on on foot, and one beaten on foot goes home
+    case 'mountedWarden': u.kind = 'warden'; return 'lost their horse and fights on on foot'
+    case 'warden': { s.units = s.units.filter(x => x !== u); const home = u.home !== undefined ? s.settlements[u.home] : undefined; return home ? `was beaten, and has gone home to ${home.name}` : 'was beaten, and has gone home' }
     case 'battery': u.kind = 'damagedBattery'; return 'was damaged, and stays damaged'
     case 'damagedBattery': s.units = s.units.filter(x => x !== u); return 'was destroyed'
     case 'siegeTrain': u.kind = 'damagedSiegeTrain'; return 'was damaged'
@@ -111,7 +114,7 @@ export function fightStrengths(s: GameState, attacker: Unit, tile: number): { A:
   // ambush: militia or outriders in cover against regulars in the open flip the terrain bonus
   const t = s.world.tiles[tile]
   const cover = !st && (t.forest || t.terrain === 'highland' || t.terrain === 'mountain')
-  if (cover && (attacker.kind === 'militia' || attacker.kind === 'outrider') && isCompany(defender.kind)) {
+  if (cover && isIrregular(attacker.kind) && isCompany(defender.kind)) {
     const bonus = (C.military.terrainDefence[t.terrain] ?? 1) * (t.forest ? C.military.forestDefence : 1)
     A *= bonus; D /= bonus
   }
@@ -442,7 +445,7 @@ export const militarySystem: System = {
     const anyHostile = s.units.some(u => u.owner !== 0 && isArmed(u.kind) && isHostileTo(s, u.owner, 0))
     if (anyHostile || s.turn >= C.onboarding.unlockBackstop.military) s.charters[0].unlocked.military = true
     // quality of raw militia sworn in by signatory eight
-    if (s.charters[0].signatories.includes(7)) for (const u of s.units) if (u.owner === 0 && u.kind === 'militia' && u.quality === 'raw') u.quality = 'hardened'
+    if (s.charters[0].signatories.includes(7)) for (const u of s.units) if (u.owner === 0 && (u.kind === 'militia' || u.kind === 'warden') && u.quality === 'raw') u.quality = 'hardened'
   },
   queueItems(s: GameState): QueueItem[] {
     const out: QueueItem[] = []

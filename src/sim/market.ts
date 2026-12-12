@@ -10,7 +10,8 @@ import type { System } from './turn'
 import { wordForValue } from './labour'
 import { chance, int } from './rng'
 import { isCoastalSettlement, storageCapacity, surplusRuleFor } from './settlement'
-import { demandAnswered } from './ledger'
+import { demandAnswered, COMPANY } from './ledger'
+import { companyOn, points, demandLeft, demandWords, demandChoices, goodsForDemand, goodsWords, riseInGoods, counterProblem, buyTime, type Counter } from './company'
 import { isBlockaded } from './military'
 
 export function initMarket(charters: number): Market {
@@ -240,22 +241,38 @@ function demandGood(s: GameState): GoodId {
   return best
 }
 
-export function answerDemand(s: GameState, accept: boolean, ctx: TurnContext | null) {
+export function answerDemand(s: GameState, accept: boolean, ctx: TurnContext | null, counter?: Counter) {
   const d = s.company.demand
   if (!d) return
+  // the assessor's two counter-offers (src/sim/company.ts): time bought leaves the demand open
+  if (counter === 'time') { if (ctx) buyTime(s, ctx); return }
+  const face = companyOn() ? { party: COMPANY } : {}
+  // part paid in goods: they leave the stores, and half the rise is taken off
+  const parts = counter === 'goods' ? goodsForDemand(s) : null
+  if (counter === 'goods') {
+    const problem = counterProblem(s, 'goods')
+    if (problem || !parts) throw new Error(problem ?? 'He will not take that.')
+    for (const p of parts) s.settlements[p.settlement].stock[p.good] -= p.amount
+    accept = true
+  }
   s.company.demand = null
   const diff = difficultyOf(s.settings.difficulty)
-  if (accept) {
+  if (accept && parts) {
+    const rise = riseInGoods(d.rise)
+    s.company.charge = Math.min(0.8, s.company.charge + rise)
+    s.company.demandsAccepted++
+    ctx?.log({ kind: 'company', ...face, text: `You paid part of the Company's demand in goods: the assessor took ${goodsWords(s, parts)}. Its charge on consignments is now ${points(s.company.charge)} per cent, not ${points(Math.min(0.8, s.company.charge - rise + d.rise))}.`, why: `${C.company.goods.worth} gold's worth of goods at the Company's price takes half the rise off. What it does raise is raised for good.` })
+  } else if (accept) {
     s.company.charge = Math.min(0.8, s.company.charge + d.rise)
     s.company.demandsAccepted++
-    ctx?.log({ kind: 'company', text: `You accepted the Company's demand. Its charge on consignments is now ${Math.round(s.company.charge * 100)} per cent.`, why: 'Accepting a demand raises the charge permanently.' })
+    ctx?.log({ kind: 'company', ...face, text: `You accepted the Company's demand. Its charge on consignments is now ${points(s.company.charge)} per cent.`, why: 'Accepting a demand raises the charge permanently.' })
   } else {
     if (s.company.embargoShield > 0) {
       s.company.embargoShield--
-      ctx?.log({ kind: 'company', text: `You refused the Company's demand. Your signatory blocked the embargo that would have followed.` })
+      ctx?.log({ kind: 'company', ...face, text: `You refused the Company's demand. Your signatory blocked the embargo that would have followed.` })
     } else {
       if (!s.company.embargoed.includes(d.good)) s.company.embargoed.push(d.good)
-      ctx?.log({ kind: 'company', text: `You refused the Company's demand. It struck ${d.good} from your charter: you can no longer consign it.`, why: 'Refusing a demand is a public act. The Company embargoes the good and grievance rises.' })
+      ctx?.log({ kind: 'company', ...face, text: `You refused the Company's demand. It struck ${d.good} from your charter: you can no longer consign it.`, why: 'Refusing a demand is a public act. The Company embargoes the good and grievance rises.' })
     }
     const burst = C.market.embargoGrievanceBurst
     s.charters[0].grievance += burst
@@ -324,10 +341,10 @@ export const marketSystem: System = {
     if (!s.company.demand && s.turn >= s.company.nextDemandTurn && s.turn >= C.market.demandFirstTurn && !(s.declaration?.declared)) {
       s.company.demand = { turnOffered: s.turn, rise: diff.chargeRise, good: demandGood(s) }
       s.charters[0].unlocked.demands = true
-      ctx.log({ kind: 'company', text: `The Company demands a higher charge on consignments: ${Math.round(diff.chargeRise * 100)} points more.`, why: 'Demands arrive on a schedule set by the charter and accelerate as they are accepted.' })
+      ctx.log({ kind: 'company', ...(companyOn() ? { party: COMPANY } : {}), text: `The Company demands a higher charge on consignments: ${points(diff.chargeRise)} points more.`, why: 'Demands arrive on a schedule set by the charter and accelerate as they are accepted.' })
     }
-    if (s.company.demand && s.turn - s.company.demand.turnOffered > C.market.demandDeadline) {
-      ctx.log({ kind: 'company', text: 'The Company took your silence as acceptance.' })
+    if (s.company.demand && s.turn - s.company.demand.turnOffered > C.market.demandDeadline + (s.company.demand.extended ?? 0)) {
+      ctx.log({ kind: 'company', ...(companyOn() ? { party: COMPANY } : {}), text: 'The Company took your silence as acceptance.' })
       answerDemand(s, true, ctx)
     }
     // onboarding: the market unlocks when there is something worth freighting
@@ -345,15 +362,16 @@ export const marketSystem: System = {
     // dumping by standing order is a problem like any other: src/sim/problems.ts
     if (s.company.demand) {
       const d = s.company.demand
-      const left = C.market.demandDeadline - (s.turn - d.turnOffered)
+      const left = demandLeft(s)
+      const turns = `${left} turn${left === 1 ? '' : 's'} to answer`
+      // with the assessor, the card is his: his face, his words, and each answer with what it does
+      const face = companyOn()
       out.push({
-        key: 'demand', group: 'demand', type: 2, title: `The Company demands ${Math.round(d.rise * 100)} points more on its charge`,
-        body: `Accept and the charge rises to ${Math.round((s.company.charge + d.rise) * 100)} per cent for good. Refuse and ${d.good} is struck from your charter. ${left} turn${left === 1 ? '' : 's'} to answer.`,
-        magnitude: 10, since: d.turnOffered, opens: 'demand',
-        choices: [
-          { label: 'Accept', action: { t: 'answerDemand', accept: true } },
-          { label: `Refuse, lose ${d.good}`, action: { t: 'answerDemand', accept: false } },
-        ],
+        key: 'demand', group: 'demand', type: 2, title: `The Company demands ${points(d.rise)} points more on its charge`, short: "The Company's demand",
+        body: face ? `\u201c${demandWords(s)}\u201d ${turns[0].toUpperCase()}${turns.slice(1)}. Silence is acceptance.`
+          : `Accept and the charge rises to ${points(s.company.charge + d.rise)} per cent for good. Refuse and ${d.good} is struck from your charter. ${turns}.`,
+        magnitude: 10, since: d.turnOffered, opens: 'demand', ...(face ? { party: COMPANY } : {}),
+        choices: demandChoices(s),
         explain: 'The Company raises its charge over time. Every refusal costs a good and produces grievance.',
       })
     }

@@ -623,6 +623,38 @@ describe('what a war leaves not working', () => {
   })
 })
 
+describe('what the declaration leaves not working', () => {
+  it('once the charter is torn up, a kept settlement with no garrison is a card that says its gates would open to a wave, and raising militia there ends it', async () => {
+    const { settlementFalls } = await import('../src/sim/war')
+    const { makeContext } = await import('../src/sim/turn')
+    const { neighbours8, isLand } = await import('../src/sim/worldgen')
+    const s = acquainted('gates-problem')
+    const theirs = s.settlements.find(x => x.owner === 3)!
+    theirs.abstractPop = 6
+    const beside = neighbours8(s.world.width, s.world.height, theirs.tile).find(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain')!
+    const u = makeUnit(s, 0, 'militia', beside, makeColonist(s, 'free'))
+    u.order = { kind: 'reserve' }
+    s.units.push(u)
+    settlementFalls(s, theirs, 0, makeContext(s), u)
+    applyAction(s, { t: 'fall', settlement: theirs.id, choice: 'keep' })
+    s.units = s.units.filter(x => x !== u)
+    expect(card(s, 'garrison', theirs.id)!.title).toBe(`${theirs.name} has no garrison`)
+    for (const st of s.settlements) if (st.owner === 0) st.resolve = 1
+    applyAction(s, { t: 'declare' })
+    const c = card(s, 'garrison', theirs.id)!
+    expect(c.type).toBe(1)
+    expect(c.title).toBe(`${theirs.name} would open its gates`)
+    expect(c.short).toBe('Gates would open')
+    expect(c.body).toMatch(/If a wave of the Company's comes ashore within 6 tiles while it stands like this, the gates open and the Company takes it without a fight\./)
+    expect(c.choices).toEqual([])
+    theirs.stock.arms = C.military.units.militia.arms
+    const fix = card(s, 'garrison', theirs.id)!.choices[0]
+    expect(fix.label).toBe('Raise militia here')
+    applyAction(s, fix.action as never)
+    expect(card(s, 'garrison')).toBeUndefined()
+  })
+})
+
 describe('what the Crew leave not working', () => {
   it('ground a hostile settlement rides against is a card, and raising militia there ends it; a warden unpaid is a card until the store can pay', async () => {
     const { neighbours8, isLand } = await import('../src/sim/worldgen')

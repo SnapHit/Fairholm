@@ -37,6 +37,7 @@ import { standing, giftNeeded } from './diplomacy'
 import { crewParty, recordOf, agreementsWith } from './ledger'
 import { unitAttack } from './units'
 import type { PredecessorSettlement } from './state'
+import { companyOn, counterProblem, demandLeft } from './company'
 
 /** A stance toward the Crew, laid over the competent policy for the test of the two roads (build
  *  brief "diplomacy and conquest", section 9): the taker raids, takes and demands tribute where its
@@ -422,7 +423,20 @@ function answerDemands(s: GameState, k: Knobs, policy: Policy) {
   // enough, or will have while the answer is remembered, refuses the Company to its face
   const J = C.crew.joining
   const courting = stance === 'trader' && crewOn() && s.predecessors.some(p => !p.gone && p.agent && s.turn - (p.agentSince ?? s.turn) + C.diplomacy.crewCompany.turns >= joiningAgentTurns(s) && standing(s, crewParty(p.id)) < J.standing)
-  tryAction(s, { t: 'answerDemand', accept: !courting && s.company.charge + s.company.demand.rise <= k.acceptChargeTo })
+  const accept = !courting && s.company.charge + s.company.demand.rise <= k.acceptChargeTo
+  // the assessor's counter-offers (build brief "diplomacy and conquest", section 10). Where it
+  // would accept, and the game is young enough for a lower charge to earn the goods back, it pays
+  // part in goods. Where it would refuse because the charge has gone as high as it will bear, it
+  // buys time out of a full purse, and refuses on the last turn of it
+  if (companyOn()) {
+    const A = C.autopilot.company
+    if (accept && s.turn < gameTurns(s) * A.goodsUntil && counterProblem(s, 'goods') === null && tryAction(s, { t: 'answerDemand', accept: true, counter: 'goods' })) return
+    if (!accept && !courting) {
+      if (s.company.demand.extended && demandLeft(s) > 0) return
+      if (s.charters[0].gold >= C.company.time.gold * A.timePurse && counterProblem(s, 'time') === null && tryAction(s, { t: 'answerDemand', accept: true, counter: 'time' })) return
+    }
+  }
+  tryAction(s, { t: 'answerDemand', accept })
 }
 
 function armedUnits(s: GameState): Unit[] { return s.units.filter(u => u.owner === 0 && isArmed(u.kind) && !isHull(u.kind)) }

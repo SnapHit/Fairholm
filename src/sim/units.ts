@@ -9,7 +9,11 @@ import { revealFrom, sightMask, unitVisible } from './fog'
 export const HULLS: HullKind[] = ['lighter', 'trader', 'raider', 'cutter']
 export function isHull(kind: UnitKind): boolean { return (HULLS as string[]).includes(kind) }
 export function isCompany(kind: UnitKind): boolean { return kind === 'regulars' || kind === 'horse' || kind === 'siegeTrain' || kind === 'damagedSiegeTrain' || kind === 'companyShip' }
-export function isArmed(kind: UnitKind): boolean { return kind === 'militia' || kind === 'outrider' || kind === 'battery' || kind === 'damagedBattery' || isCompany(kind) }
+/** A warden of the Crew fielded as a unit of the player's, on foot or mounted. */
+export function isWarden(kind: UnitKind): boolean { return kind === 'warden' || kind === 'mountedWarden' }
+/** Those who fight on foot or mounted and can ambush from cover: militia, outriders and wardens. */
+export function isIrregular(kind: UnitKind): boolean { return kind === 'militia' || kind === 'outrider' || isWarden(kind) }
+export function isArmed(kind: UnitKind): boolean { return isIrregular(kind) || kind === 'battery' || kind === 'damagedBattery' || isCompany(kind) }
 /** Everything that moves on water: the four hulls, the Company's landing craft and the lander. */
 export function isAfloat(kind: UnitKind): boolean { return isHull(kind) || kind === 'companyShip' || kind === 'lander' }
 /** A ship that can enforce a blockade: the Company's, or an armed hull. */
@@ -22,8 +26,8 @@ export function maxMoves(u: Unit): number {
   switch (u.kind) {
     case 'lander': return C.lander.moves
     case 'colonist': return C.military.units.colonist.moves
-    case 'militia': return C.military.units.militia.moves
-    case 'outrider': return C.military.units.outrider.moves
+    case 'militia': case 'warden': return C.military.units.militia.moves
+    case 'outrider': case 'mountedWarden': return C.military.units.outrider.moves
     case 'battery': case 'damagedBattery': return C.military.units.battery.moves
     case 'improver': return C.military.units.improver.moves
     case 'hauler': return C.military.units.hauler.moves
@@ -165,8 +169,8 @@ export function makeUnit(s: GameState, owner: number, kind: UnitKind, tile: numb
 export function unitAttack(u: Unit, target: 'settlement' | 'open'): number {
   const q = u.quality === 'raw' ? 0 : u.quality === 'hardened' ? C.military.qualityStep : C.military.qualityStep * 2
   switch (u.kind) {
-    case 'militia': return C.military.units.militia.attack + q
-    case 'outrider': return C.military.units.outrider.attack + q
+    case 'militia': case 'warden': return C.military.units.militia.attack + q
+    case 'outrider': case 'mountedWarden': return C.military.units.outrider.attack + q
     case 'battery': return target === 'settlement' ? C.military.units.battery.attackSettlement : C.military.units.battery.attackOpen
     case 'damagedBattery': return target === 'settlement' ? C.military.units.battery.attackSettlement / 2 : 1
     case 'regulars': return C.military.company.regulars
@@ -180,8 +184,8 @@ export function unitAttack(u: Unit, target: 'settlement' | 'open'): number {
 export function unitDefence(u: Unit, inSettlement: boolean): number {
   const q = u.quality === 'raw' ? 0 : u.quality === 'hardened' ? C.military.qualityStep : C.military.qualityStep * 2
   switch (u.kind) {
-    case 'militia': return C.military.units.militia.defence + q
-    case 'outrider': return C.military.units.outrider.defence + q
+    case 'militia': case 'warden': return C.military.units.militia.defence + q
+    case 'outrider': case 'mountedWarden': return C.military.units.outrider.defence + q
     case 'battery': return inSettlement ? C.military.units.battery.defenceSettlement : C.military.units.battery.defenceOpen
     case 'damagedBattery': return inSettlement ? C.military.units.battery.defenceSettlement / 2 : 1
     case 'regulars': return C.military.company.regulars

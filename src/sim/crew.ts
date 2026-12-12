@@ -233,6 +233,18 @@ function payBounty(s: GameState, cores: number): number {
   return gold
 }
 
+/** The bounty reported: a line of its own in the dispatch, with the assessor's face (build brief
+ *  section 10). The line of the raid or the taking still says what was paid; this one is the
+ *  Company's side of it, and what it does to the player's own people. */
+function bountyReported(s: GameState, cores: number, gold: number, from: string, ctx: TurnContext, tile?: number) {
+  if (gold <= 0 || !C.flags.diplomacyCompany) return
+  ctx.log({
+    kind: 'company', party: COMPANY, tile,
+    text: `The Company paid its bounty on ${cores === 1 ? 'one core' : `${cores} cores`} from ${from}: ${gold} gold.`,
+    why: `${K().bounty} gold a core, about half the open price, paid at once. For ${K().bountyTurns} turns after a bounty your own people's grievance gathers at ${K().bountyGrievance === 0.75 ? 'three quarters' : `${Math.round(K().bountyGrievance * 100)} per cent`}: it is hard to resent the Company while doing its work.`,
+  })
+}
+
 /** Whether the Company has paid a bounty lately: while it has, the player's own people gather
  *  their grievance more slowly. */
 export function bountyFresh(s: GameState): boolean {
@@ -273,6 +285,7 @@ export function raidSucceeds(s: GameState, u: Unit, p: PredecessorSettlement, ct
     kind: 'war', text: `Your ${unitName} raided ${p.name} and carried off ${cores} cores and ${attar} attar${to ? ` to ${to.name}` : ''}.${bounty ? ` The Company paid ${bounty} gold for the cores.` : ''}`,
     why: `A raid takes half the hoard that is left. ${p.name} has put up its wall and hardened its wardens: the next raid is harder, for half as much.`, tile: p.tile, settlement: to?.id,
   })
+  bountyReported(s, cores, bounty, p.name, ctx, p.tile)
   void u
 }
 
@@ -352,6 +365,7 @@ export function crewTaken(s: GameState, u: Unit, p: PredecessorSettlement, ctx: 
     kind: 'war', text: `${name} is yours. ${people} of its ${all} people stayed, bitter for ${F.bitterTurns} turns; the rest walked out. Its hoard is in your store: ${h.cores} cores and ${h.attar} attar.${bounty ? ` The Company paid ${bounty} gold for the cores.` : ''}`,
     why: `They did not choose you. Until then they make half what they would, and ${F.riseAfter} turns with no armed unit in the settlement and they walk out too. What they taught, they will not teach you.`, settlement: st.id, tile: st.tile,
   })
+  bountyReported(s, h.cores, bounty, name, ctx, st.tile)
   // a settlement taken tells its part of the story about the player instead (section 12)
   ctx.log({ kind: 'predecessor', text: `They tell it now as the year the Company's people came back, and took ${name}.`, why: "Each settlement of the Crew held a part of the first ship's story. This is the part they tell of you.", tile: st.tile })
   return st
@@ -457,7 +471,16 @@ function tributes(s: GameState, ctx: TurnContext) {
       const h = hoardOf(p)
       p.hoard = { cores: h.cores - t.cores, attar: h.attar }
       to.stock.cores += t.cores
-      payBounty(s, t.cores)
+      // the bounty on tribute is paid each turn and reported once, when the first of it is paid:
+      // a line a turn for a handful of gold would bury the dispatch
+      const first = (a.amount ?? 0) === 0
+      const gold = payBounty(s, t.cores)
+      a.amount = (a.amount ?? 0) + t.cores
+      if (first && gold > 0 && C.flags.diplomacyCompany) ctx.log({
+        kind: 'company', party: COMPANY, tile: p.tile,
+        text: `The Company pays its bounty on the cores ${p.name} hands over: ${gold} gold a turn, for as long as they pay.`,
+        why: `${K().bounty} gold a core, paid each turn with the tribute. While a bounty is fresh your own people's grievance gathers more slowly.`,
+      })
     }
     d.struck = s.turn
     for (const q of s.predecessors) if (!q.gone) bumpAlarm(s, q, T.alarm, ctx)
@@ -788,7 +811,10 @@ export function crewJoins(s: GameState, p: PredecessorSettlement, ctx: TurnConte
   for (let i = 0; i < Math.min(J.masters, people.length); i++) { people[i].standing = 'master'; people[i].speciality = p.teaches }
   const name = p.name
   const h = hoardOf(p)
+  // its wardens as they stood the day it joined: they are the player's units at the declaration
+  const w = wardensOf(s, p)
   const st = becomeSettlement(s, p, people, 'joined')
+  st.crewOf = { crew: p.id, how: 'joined', wardens: w.all, mounted: w.mounted, hardened: w.hardened }
   for (const q of s.predecessors) if (!q.gone && hasMet(s, crewParty(q.id))) remember(s, crewParty(q.id), `joined:${p.id}`, `${name} chose to join you`, C.war.fall.freed, C.war.fall.freedTurns)
   ctx.log({
     kind: 'growth', text: `${name} has joined you. ${people.length} of its people are yours, of free standing, ${Math.min(J.masters, people.length)} of them masters of ${p.teaches}${agent ? ', and your agent is home among them' : ''}. Its hoard came with it: ${h.cores} cores and ${h.attar} attar.`,
@@ -800,7 +826,7 @@ export function crewJoins(s: GameState, p: PredecessorSettlement, ctx: TurnConte
     const sent = sendMessage(s, COMPANY, { kind: 'demand', what: 'joinDue', gold: J.gold })
     if (!sent) {
       s.company.charge = Math.min(1, s.company.charge + J.charge)
-      ctx.log({ kind: 'company', text: `The Company has put ${Math.round(J.charge * 100)} points on its charge for ${name}: by its books, they still owe.`, why: 'It had word waiting for you already, and did not ask twice.' })
+      ctx.log({ kind: 'company', party: COMPANY, text: `The Company has put ${Math.round(J.charge * 100)} points on its charge for ${name}: by its books, they still owe.`, why: 'It had word waiting for you already, and did not ask twice.' })
     }
   }
   return st

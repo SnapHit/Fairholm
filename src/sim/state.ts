@@ -202,14 +202,19 @@ export interface Settlement {
   /** A warden of the Crew posted here, for their crop each turn (build brief "diplomacy and
    *  conquest", section 9): from which of their settlements, and since when. */
   warden?: { crew: number; since: number }
-  /** It was a settlement of the Crew: which one, and whether its people joined or were taken. */
-  crewOf?: { crew: number; how: 'joined' | 'taken' }
+  /** It was a settlement of the Crew: which one, and whether its people joined or were taken. One
+   *  that joined keeps how many wardens it had, and whether they ride and are hardened; `fielded`
+   *  is the turn they became the player's units, at the declaration. */
+  crewOf?: { crew: number; how: 'joined' | 'taken'; wardens?: number; mounted?: boolean; hardened?: boolean; fielded?: number }
 }
 
 // ---------------------------------------------------------------------------------------------
 // Units. Equipment defines the unit, not a type, per military brief section 1.
 // ---------------------------------------------------------------------------------------------
-export type LandKind = 'colonist' | 'militia' | 'outrider' | 'battery' | 'damagedBattery' | 'improver' | 'hauler'
+/** `warden` and `mountedWarden` are the Crew's defenders, fielded as the player's units by a
+ *  settlement that joined, at the declaration (build brief "diplomacy and conquest", section 10).
+ *  Of militia strength and an outrider's; nobody equips one and no colonist is inside. */
+export type LandKind = 'colonist' | 'militia' | 'outrider' | 'battery' | 'damagedBattery' | 'improver' | 'hauler' | 'warden' | 'mountedWarden'
 export type HullKind = 'lighter' | 'trader' | 'raider' | 'cutter'
 export type CompanyKind = 'regulars' | 'horse' | 'siegeTrain' | 'damagedSiegeTrain' | 'companyShip'
 /** The lander: the first ship, a heavy capsule that splashes down in open sea, sails where boats
@@ -256,6 +261,10 @@ export interface Unit {
   since: Record<string, number>
   flagged: boolean             // raiders: false means unflagged and unattributed
   aboard: Colonist[]           // the lander's passengers; empty for everything else
+  /** A warden: the settlement of the player's, once the Crew's, that fielded it and that it goes
+   *  home to. A charter's hull: the turn it came to lie off the Landing under a pledge. */
+  home?: number
+  pledged?: number
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -423,7 +432,7 @@ export interface Agreement {
    *  `you` sells the good, or pays the tribute. */
   by?: 'you' | 'them' | 'both'
   /** A purchase or a floor: the good, how much a turn, and the price for each. Tribute: `amount`
-   *  is the gold a turn. */
+   *  is the gold a turn. Tribute under threat from the Crew: `amount` counts the cores paid so far. */
   good?: GoodId
   amount?: number
   price?: number
@@ -587,7 +596,9 @@ export interface Payment { due: number; gold: number; word: number }
 
 export interface Transit { to: number; good: GoodId; amount: number; due: number }
 
-export interface Demand { turnOffered: number; rise: number; good: GoodId }
+/** `extended` is the turns of time bought from the assessor, once a demand (section 10 of the
+ *  build brief "diplomacy and conquest"). Absent in a demand from before it, which reads as none. */
+export interface Demand { turnOffered: number; rise: number; good: GoodId; extended?: number }
 
 // ---------------------------------------------------------------------------------------------
 // The recall fleet and the declaration, military brief sections 10 and 11
@@ -617,6 +628,9 @@ export interface Declaration {
   won: boolean
   lost: boolean
   intervened: number | null    // charter index of the intervening rival
+  /** The charters whose pledged ships came, in the order they did, and how many of the fleet's
+   *  units each kept from sailing. Absent in a declaration from before pledges paid out. */
+  pledged?: { charter: number; units: number }[]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -631,6 +645,9 @@ export interface DispatchEntry {
   why?: string                 // the cause, for the "why" affordance
   settlement?: number
   tile?: number
+  /** Whose face the line is shown with, where it is somebody's doing: the assessor's on the
+   *  Company's cut and its bounty, a director's on ships sent, a speaker's on wardens fielded. */
+  party?: PartyId
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -80,7 +80,7 @@ function unitItems(s: GameState): QueueItem[] {
     }
     if (!u.order && u.kind !== 'companyShip') {
       const atSettlement = s.settlements.some(st => st.tile === u.tile && st.owner === 0)
-      if (atSettlement && (u.kind === 'militia' || u.kind === 'battery' || u.kind === 'damagedBattery')) continue
+      if (atSettlement && (u.kind === 'militia' || u.kind === 'battery' || u.kind === 'damagedBattery' || u.kind === 'warden' || u.kind === 'mountedWarden')) continue
       const since = u.since['idle'] ?? s.turn
       const lander = u.kind === 'lander'
       // a colonist standing where it may found is offered Found here; elsewhere the card says where
@@ -112,7 +112,7 @@ export function unitLabel(kind: string): string {
     colonist: 'A colonist', militia: 'Militia', outrider: 'An outrider', battery: 'A battery', damagedBattery: 'A damaged battery',
     improver: 'An improver', hauler: 'A hauler', lighter: 'A lighter', trader: 'A trader', raider: 'A raider', cutter: 'A cutter',
     regulars: 'Company regulars', horse: 'Company horse', siegeTrain: 'A Company siege train', damagedSiegeTrain: 'A damaged siege train', companyShip: 'A Company landing craft',
-    lander: 'The lander',
+    lander: 'The lander', warden: 'A warden', mountedWarden: 'A mounted warden',
   }
   return names[kind] ?? kind
 }

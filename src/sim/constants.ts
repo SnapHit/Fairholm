@@ -530,6 +530,12 @@ export const C = {
      *  `gold`, places an agent, offers its surplus to any within reach, and takes a guide and
      *  protection where they are to be had. */
     crew: { after: 12, gold: 80, odds: 0.6, gift: 2 },
+    /** How the competent and strong machines answer the assessor (build brief "diplomacy and
+     *  conquest", section 10). Where they would accept, they pay part in goods until `goodsUntil`
+     *  of the game: after that too little is left to consign for the lower charge to earn the goods
+     *  back. Where the charge has gone as high as they will bear, they buy time when the purse
+     *  holds `timePurse` times its price, and refuse when it runs out. */
+    company: { goodsUntil: 0.5, timePurse: 4 },
     /** A coastal site is worth this much more than an inland one: it can consign by itself. */
     coastalSiteBonus: 10,
     /** A site within this many tiles of a rival's settlement is left alone. */
@@ -949,6 +955,30 @@ export const C = {
   },
 
   // -------------------------------------------------------------------------------------------
+  // The Company and the declaration: the build brief "diplomacy and conquest" (docs/builds),
+  // section 10, phase 5. Starting points with their reasons, not tuned at the table (TUNING.md).
+  // -------------------------------------------------------------------------------------------
+  company: {
+    /** A demand countered in goods: `worth` gold's worth from the stores at the Company's price
+     *  takes `share` of the rise off. Two hundred gold is what a joined settlement's due is, and
+     *  a little over three people's passage. */
+    goods: { worth: 200, share: 0.5 },
+    /** A demand countered with time: the deadline moves `turns` for `gold`, once a demand. Sixty
+     *  gold is a passage's base price, the price of a person; twelve turns is a year. */
+    time: { gold: 60, turns: 12 },
+    /** Goods the assessor does not take in part payment: what a colony cannot spare. */
+    keeps: ['food', 'tooling', 'arms', 'instruments', 'horses'] as GoodId[],
+    /** At the declaration a charter that pledged its ships sends them: `share` of the recall fleet
+     *  never sails for the first, and each further pledge kept counts `halving` of the one before
+     *  (the first figure is what a rival's ships were always worth, C.military's intervention).
+     *  `ships` of its hulls lie off the Landing until the war is over. */
+    pledge: { share: 0.4, halving: 0.5, ships: 2 },
+    /** A bitter settlement kept with no garrison opens its gates to the first wave that lands
+     *  within `reach` tiles of it: a line's reach. */
+    gates: { reach: 6 },
+  },
+
+  // -------------------------------------------------------------------------------------------
   // Difficulty brief section 3. Difficulty changes the terms, never the rules.
   // -------------------------------------------------------------------------------------------
   difficulty: {
@@ -1090,6 +1120,12 @@ export const C = {
     /** An ultimatum before war. Off, a break that takes a charter to its declaring mark is war
      *  after a turn's warning, as phases 1 to 3 had it. */
     diplomacyUltimatum: true,
+    /** The Company and the declaration, phase 5 (src/sim/company.ts): the assessor's counter-offers
+     *  to a demand, the cut and the bounty reported with his face, pledged ships coming at the
+     *  declaration itself, joined settlements fielding their wardens, and a bitter settlement
+     *  opening its gates to a wave. Off, a demand is accepted or refused and nothing more, a
+     *  pledge waits for wartime grievance as phases 2 to 4 had it, and the game runs. */
+    diplomacyCompany: true,
     fogOfWar: true,                // on since the fog opening, see DECISIONS.md
     massiveValidated: false,       // generated but unvalidated, section 12
   },

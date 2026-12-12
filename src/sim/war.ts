@@ -291,7 +291,7 @@ export function companyCut(s: GameState, st: Settlement, ctx: TurnContext) {
   const d = ensureDiplomacy(s)
   d.owed += cut - paid
   ctx.log({
-    kind: 'company', text: `The Company took its cut of ${st.name}: ${cut} gold, a quarter of what its store is worth${paid < cut ? `. The purse had ${paid}; the other ${cut - paid} comes out of your next payment` : ''}.`,
+    kind: 'company', party: COMPANY, text: `The Company took its cut of ${st.name}: ${cut} gold, a quarter of what its store is worth${paid < cut ? `. The purse had ${paid}; the other ${cut - paid} comes out of your next payment` : ''}.`,
     why: 'By its books, whatever you take on this coast was taken with its money. The store is yours; a quarter of its worth at the Company\'s price is not.', settlement: st.id, tile: st.tile,
   })
 }
@@ -488,6 +488,37 @@ export function rises(s: GameState, st: Settlement, ctx: TurnContext) {
   const w = warWith(s, from)
   if (w) { w.lost = Math.max(0, w.lost - 1); moveMeter(s, from, -M().settlement, `${st.name} rose against you`) }
   ctx.log({ kind: 'loss', text: `${st.name} has risen. It is ${ch.name}'s again.`, why: `Its people were bitter, and went ${F().riseAfter} turns with no armed unit of yours in the settlement.`, tile: st.tile })
+}
+
+/** A bitter settlement kept with no garrison opens its gates to a wave of the Company's that has
+ *  landed within reach of it (build brief section 10): the wave takes it without a fight. The
+ *  Company does not hold ground. It throws down the works and takes its share of the store, as when
+ *  it sacks a place, and gives the settlement back to the charter it was taken from, which still
+ *  answers to it. One that was the Crew's has no charter to go back to: its people walk out to
+ *  their own, as when they rise (DECISIONS.md 243), and the Company's soldiers have the empty place. */
+export function opensGates(s: GameState, st: Settlement, ctx: TurnContext) {
+  if (st.owner !== 0 || !st.bitter) return
+  const name = st.name
+  const crew = st.bitter.crew !== undefined
+  const from = st.bitter.from
+  const ch = s.charters[from]
+  const works = st.buildings.works > 0
+  const why = `Its people did not choose you, nobody under arms was inside, and a wave of the Company's came ashore within ${C.company.gates.reach} tiles. An armed unit standing in a kept settlement keeps its gates shut.`
+  // taken without a fight, and treated as any place the Company takes
+  st.buildings.works = 0
+  for (const k of Object.keys(st.stock) as (keyof typeof st.stock)[]) st.stock[k] = Math.floor(st.stock[k] * C.military.sackFraction)
+  st.conditions['sacked'] = s.turn
+  if (crew) {
+    ctx.log({ kind: 'loss', party: COMPANY, text: `${name} opened its gates to the Company's wave. The Company took it without a fight${works ? ', threw down its works' : ''} and carried off half the store.`, why, settlement: st.id, tile: st.tile })
+    crewWalkOut(s, st, ctx)
+    return
+  }
+  if (!ch || ch.player) { delete st.bitter; return }
+  const people = st.colonists.length * F().peoplePer
+  becomeTheirs(s, st, from, people)
+  const w = warWith(s, from)
+  if (w) { w.lost = Math.max(0, w.lost - 1); moveMeter(s, from, -M().settlement, `${name} opened its gates to the Company`) }
+  ctx.log({ kind: 'loss', party: COMPANY, text: `${name} opened its gates to the Company's wave. The Company took it without a fight${works ? ', threw down its works' : ''} and has given it back to ${ch.name}.`, why, tile: st.tile })
 }
 
 /** At the peace: what was held and is not handed over in the terms goes back to whose it is. */

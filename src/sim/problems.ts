@@ -37,7 +37,7 @@ import { canConsign, isEmbargoed, heldAbove, dumpedGoods, buyPrice, standingSale
 import { shipRuleState, shipsUnder } from './orders'
 import { offerRuleState, MANUFACTURED } from './predecessors'
 import { isLand, dist } from './worldgen'
-import { isHull } from './units'
+import { isHull, isIrregular } from './units'
 import { bestSites, compass, unseenLandNear } from './autopilot'
 import { diplomacyOf, priceFloor } from './ledger'
 import { partyInfo } from './diplomacy'
@@ -46,6 +46,7 @@ import { warOn, soldiersAt, about, besiegerOf, holderOf } from './war'
 import { crewOn, openGround, guarded } from './crew'
 import { standing } from './diplomacy'
 import { crewParty } from './ledger'
+import { gatesAtRisk } from './company'
 
 /** A problem: a queue item before the queue's `since`, and where on the settlement screen it shows. */
 export interface Problem extends Omit<QueueItem, 'since'> {
@@ -1368,10 +1369,17 @@ function war(s: GameState, out: Problem[]) {
       const from = s.charters[st.bitter.from]?.name ?? 'its old charter'
       const arms = st.stock.arms >= C.military.units.militia.arms && st.colonists.length >= 2
       const who = arms ? Math.max(0, st.colonists.findIndex(c => c.standing !== 'master' && c.job.kind === 'idle')) || Math.max(0, st.colonists.findIndex(c => c.standing !== 'master')) : -1
+      // once the charter is torn up it need not wait that long: it opens its gates to the first
+      // wave of the Company's that lands near it (build brief "diplomacy and conquest", section 10)
+      const gates = gatesAtRisk(s).includes(st)
+      const wave = gates ? s.declaration?.waves.find(wv => !wv.landed) : undefined
+      const open = !gates ? '' : wave
+        ? ` A wave lands in ${plural(wave.turnsToLand, 'turn')}. If it comes ashore within ${C.company.gates.reach} tiles while ${st.name} stands like this, the gates open and the Company takes it without a fight.`
+        : ` If a wave of the Company's comes ashore within ${C.company.gates.reach} tiles while it stands like this, the gates open and the Company takes it without a fight.`
       out.push({
-        key: `garrison:${st.id}`, group: 'garrison', type: 1, title: `${st.name} has no garrison`, short: 'No garrison',
-        body: `Its people did not choose you, and are bitter for ${plural(st.bitter.until - s.turn, 'more turn')}. ${left === 1 ? 'One more turn' : `${left} more turns`} with no armed unit in it and ${crew ? 'they walk out, back to the Crew, with what is left of the hoard' : `it rises, and is ${from}'s again`}. ${arms ? 'Its store holds arms enough to raise militia from one of its own people.' : `Its store holds too few arms to raise militia here. Bring an armed unit in: tap one, hold ${st.name} and let go.`}`,
-        settlement: st.id, tile: st.tile, magnitude: 8 + st.bitter.idle * 4, opens: 'settlement',
+        key: `garrison:${st.id}`, group: 'garrison', type: 1, title: gates ? `${st.name} would open its gates` : `${st.name} has no garrison`, short: gates ? 'Gates would open' : 'No garrison',
+        body: `Its people did not choose you, and are bitter for ${plural(st.bitter.until - s.turn, 'more turn')}. ${left === 1 ? 'One more turn' : `${left} more turns`} with no armed unit in it and ${crew ? 'they walk out, back to the Crew, with what is left of the hoard' : `it rises, and is ${from}'s again`}.${open} ${arms ? 'Its store holds arms enough to raise militia from one of its own people.' : `Its store holds too few arms to raise militia here. Bring an armed unit in: tap one, hold ${st.name} and let go.`}`,
+        settlement: st.id, tile: st.tile, magnitude: 8 + st.bitter.idle * 4 + (gates ? 6 : 0), opens: 'settlement',
         choices: arms ? [{ label: 'Raise militia here', action: { t: 'equip', settlement: st.id, colonist: who, as: 'militia' } }] : [],
       })
     }
@@ -1432,7 +1440,7 @@ function crew(s: GameState, out: Problem[]) {
       if (seen.has(st.id) || guarded(s, st)) continue
       seen.add(st.id)
       // quiet while someone under arms is on the way in
-      if (s.units.some(u => u.owner === 0 && u.order?.kind === 'goto' && u.order.tile === st.tile && (u.kind === 'militia' || u.kind === 'outrider'))) continue
+      if (s.units.some(u => u.owner === 0 && u.order?.kind === 'goto' && u.order.tile === st.tile && isIrregular(u.kind))) continue
       const arms = st.stock.arms >= C.military.units.militia.arms && st.colonists.length >= 2
       const idle = st.colonists.findIndex(c => c.standing !== 'master' && c.job.kind === 'idle')
       const who = arms ? (idle >= 0 ? idle : Math.max(0, st.colonists.findIndex(c => c.standing !== 'master'))) : -1

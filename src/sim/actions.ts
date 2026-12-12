@@ -80,7 +80,9 @@ export type Action =
   | { t: 'offer'; unit: number; predecessor: number; good: GoodId; amount: number; haggle: boolean; want?: GoodId }
   | { t: 'learn'; unit: number; predecessor: number }
   | { t: 'stationAgent'; unit: number; predecessor: number }
-  | { t: 'answerDemand'; accept: boolean }
+  /** Answer the Company's demand: accept or refuse, or one of the assessor's counter-offers, part
+   *  paid in goods (an acceptance of half the rise) or time bought (which leaves it open). */
+  | { t: 'answerDemand'; accept: boolean; counter?: 'goods' | 'time' }
   | { t: 'setSignatoryTarget'; category: SignatoryCategory }
   | { t: 'declare' }
   | { t: 'lowerDifficulty'; difficulty: Difficulty }
@@ -629,7 +631,7 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     }
     case 'answerDemand': {
       if (!s.company.demand) throw new Error('no demand open')
-      answerDemand(s, a.accept, ctx)
+      answerDemand(s, a.accept, ctx, a.counter)
       s.actionsThisTurn++
       return s
     }

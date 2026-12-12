@@ -17,6 +17,8 @@ import { dist, neighbours8, isLand, isCoastal, sailingDistance } from './worldge
 import { spawnHostile, isBlockaded } from './military'
 import { isArmed, isCompany, makeUnit, isHull } from './units'
 import { unitLabel } from './queue'
+import { companyOn, pledgesCome, fieldWardens, pledgedShipsHome, gatesAt } from './company'
+import { opensGates } from './war'
 
 function composeFleet(s: GameState, ctx: TurnContext): FleetUnit[] {
   const n = Math.max(3, Math.round(s.company.fleetStrength))
@@ -40,6 +42,10 @@ export function declareIndependence(s: GameState, ctx: TurnContext) {
   s.charters[0].unlocked.fleet = true
   s.intent = 'Hold the Landing. The fleet is finite.'
   ctx.log({ kind: 'war', text: `The charter is torn up. ${s.company.fleetPool.length} Company units will come in waves. You have ${C.military.declarationWindow} turns to muster.`, why: 'The fleet was sized by everything the Company has been told you did. It cannot grow now.' })
+  // diplomacy pays out (build brief "diplomacy and conquest", section 10): ships that were pledged
+  // put out, and the settlements that joined field their wardens
+  pledgesCome(s, ctx)
+  fieldWardens(s, ctx)
 }
 
 /** The coast a wave may come ashore on: every coastal land tile that is not mountain within the
@@ -168,6 +174,8 @@ function land(s: GameState, wave: Wave, ctx: TurnContext) {
   for (const fu of wave.units) spawnHostile(s, -1, fu.kind, tile, fu.quality)
   wave.at = tile
   ctx.log({ kind: 'war', text: `The Company landed ${wave.units.length} units on the coast.`, tile })
+  // a bitter settlement kept with no garrison opens its gates to the first wave that lands near it
+  for (const st of gatesAt(s, tile)) opensGates(s, st, ctx)
 }
 
 export const fleetSystem: System = {
@@ -175,9 +183,15 @@ export const fleetSystem: System = {
   enabled: () => C.flags.fleet,
   resolve(s: GameState, ctx: TurnContext) {
     const d = s.declaration
+    // the war over, ships that came under a pledge go home
+    if (d && (d.won || d.lost)) pledgedShipsHome(s, ctx)
     if (!d || !d.declared || d.won || d.lost) return
     const since = s.turn - (d.turnDeclared ?? s.turn)
     const pool = s.company.fleetPool ?? []
+    // a pledge not yet kept and wardens not yet fielded, in a game saved by an earlier build, or
+    // from a settlement that joined after the charter was torn up
+    pledgesCome(s, ctx)
+    fieldWardens(s, ctx)
     // waves at sea motor in, narrow and land
     for (const wave of d.waves) {
       if (wave.landed) continue
@@ -202,20 +216,26 @@ export const fleetSystem: System = {
     if (d.intervened === null) {
       d.interventionProgress += s.settlements.filter(x => x.owner === 0).reduce((a, st) => a + (st.buildings.meeting > 0 ? 3 : 0), 0)
       if (d.interventionProgress >= C.military.interventionGrievance) {
-        const candidates = s.charters.filter(c => !c.player && !c.fell && c.relation !== 'war')
+        // a charter that pledged its ships sent them the day the charter was torn up, and that is
+        // d.intervened already. This is the fallback, for when nobody pledged: wartime grievance
+        // buys the ships of one charter at peace, picked by chance (build brief, diplomacy and
+        // conquest, sections 7 and 10). With the Company's flag off, as phases 2 to 4 had it: any
+        // charter not at war, one that pledged first
+        const paysOut = companyOn()
+        const candidates = s.charters.filter(c => !c.player && !c.fell && (paysOut ? c.relation === 'peace' && s.settlements.some(x => x.owner === c.id) : c.relation !== 'war'))
         if (candidates.length) {
-          // a rival that pledged its ships at the table is the one that comes; the pick by chance
-          // is for when nobody has (build brief, diplomacy and conquest, sections 7 and 10)
-          const pledged = candidates.filter(c => inForce(s, charterParty(c.id), 'pledge'))
+          const pledged = paysOut ? [] : candidates.filter(c => inForce(s, charterParty(c.id), 'pledge'))
           const r = pledged.length ? pledged[0] : pick(ctx.rngPlay, candidates)
           d.intervened = r.id
           const cut = Math.floor(pool.length * 0.4)
           pool.splice(pool.length - cut, cut)
           for (const u of s.units) if (u.owner === -1 && u.kind === 'companyShip') u.damage += 2
-          ctx.log({ kind: 'war', text: `${r.name} have put their ships between you and the Company. ${cut} units will never sail.`, why: 'Wartime grievance reached the point where a rival saw a cause worth joining.' })
+          ctx.log({ kind: 'war', ...(paysOut ? { party: charterParty(r.id) } : {}), text: `${r.name} have put their ships between you and the Company. ${cut} units will never sail.`, why: paysOut ? 'Nobody had pledged their ships, and wartime grievance reached the point where a charter at peace with you saw a cause worth joining.' : 'Wartime grievance reached the point where a rival saw a cause worth joining.' })
         }
       }
     }
+    // ships that came under a pledge go home when their charter is at war with the player or gone
+    pledgedShipsHome(s, ctx)
     // the blockade ships leave when no wave is at sea and the pool is empty
     if (!pool.length && !atSea) s.units = s.units.filter(u => !(u.owner === -1 && u.kind === 'companyShip'))
     // win: pool empty, every wave landed, nothing of the Company's left standing
