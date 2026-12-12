@@ -26,6 +26,8 @@ const OTHER_ICONS = [
   'crate', 'cannon', 'sail', 'seal', 'banner',
   // diplomacy: an agreement in force
   'treaty',
+  // the terms a deal is built from at the table, and the scales it is weighed on (src/ui/table.ts)
+  'boundary', 'passage', 'contract', 'swap', 'purse', 'map', 'agent', 'anchor', 'shield', 'swords', 'truce', 'keys', 'scales',
 ] as const
 
 export type IconName = GoodId | typeof OTHER_ICONS[number]

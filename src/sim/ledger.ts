@@ -7,7 +7,7 @@
 // making a circle. The functions that write are called only from inside applyAction: by an action,
 // or by a system in the turn.
 
-import type { GameState, Diplomacy, PartyRecord, PartyId, LedgerLine, LedgerKind, Agreement, AgreementTerm, Charter } from './state'
+import type { GameState, Diplomacy, PartyRecord, PartyId, LedgerLine, LedgerKind, Agreement, AgreementTerm, Charter, Message } from './state'
 import { C } from './constants'
 
 export const COMPANY: PartyId = 'company'
@@ -22,11 +22,11 @@ export function partyOf(id: PartyId): { kind: 'charter' | 'crew' | 'company'; n:
 }
 
 export function emptyDiplomacy(): Diplomacy {
-  return { parties: {}, goodFaith: 0, kept: 0, broken: 0, meeting: null, meetingTurn: 0, agreements: [], nextAgreement: 1, story: 0 }
+  return { parties: {}, goodFaith: 0, kept: 0, broken: 0, meeting: null, meetingTurn: 0, agreements: [], nextAgreement: 1, story: 0, messages: [], nextMessage: 1, between: [], wears: {}, captures: [] }
 }
 
 function emptyRecord(): PartyRecord {
-  return { sighted: null, at: null, met: null, answer: null, lines: [], wear: {}, marks: {}, gifts: [], warned: null, told: [] }
+  return { sighted: null, at: null, met: null, answer: null, lines: [], wear: {}, marks: {}, gifts: [], warned: null, told: [], agent: null, raiderSeen: null, offers: 0, plan: null, maps: 0, pulled: null }
 }
 
 /** The diplomacy block, made if the state has none and every field a later build added filled in:
@@ -94,11 +94,53 @@ export function inForce(s: GameState, id: PartyId, term: AgreementTerm): Agreeme
   return diplomacyOf(s).agreements.find(a => a.party === id && a.term === term)
 }
 
-export function agree(s: GameState, id: PartyId, term: AgreementTerm, turns: number): Agreement {
+/** Put an agreement in force with a party. One of the same term, bound the same way and about the
+ *  same good replaces the one before, so a term renewed is one agreement and not two. */
+export function agree(s: GameState, id: PartyId, term: AgreementTerm, turns: number, more: Partial<Agreement> = {}): Agreement {
   const d = ensureDiplomacy(s)
-  const a: Agreement = { id: d.nextAgreement++, party: id, term, since: s.turn, until: s.turn + turns }
-  d.agreements = [...d.agreements.filter(x => !(x.party === id && x.term === term)), a]
+  const a: Agreement = { id: d.nextAgreement++, party: id, term, since: s.turn, until: more.open ? C.diplomacy.table.forever : s.turn + turns, ...more }
+  d.agreements = [...d.agreements.filter(x => !(x.party === id && x.term === term && (x.by ?? 'both') === (a.by ?? 'both') && x.good === a.good)), a]
   return a
+}
+
+/** Each kind of agreement in a couple of words. */
+export const AGREED: Record<AgreementTerm, string> = {
+  line: 'a line', recall: 'raiders kept home', passage: 'passage', purchase: 'a standing purchase', tribute: 'gold every turn',
+  pact: 'a defence pact', jointWar: 'a war together', truce: 'a truce', agent: 'an agent', pledge: 'a pledge of ships', floor: 'a price kept up',
+}
+
+/** An agreement as a sentence names it: "the line", "the standing purchase of linen". */
+export function agreementName(a: Agreement): string {
+  return a.term === 'purchase' ? `the standing purchase of ${a.good}` : a.term === 'floor' ? `the price kept up on ${a.good}` : a.term === 'recall' ? 'the recall of raiders' : a.term === 'tribute' ? 'the gold paid every turn' : AGREED[a.term].replace(/^an? /, 'the ')
+}
+
+/** Whether a term binds the player: theirs to keep, and theirs to break. */
+export function bindsYou(a: Agreement): boolean { return (a.by ?? 'both') !== 'them' }
+/** Whether a term binds the party it was agreed with. */
+export function bindsThem(a: Agreement): boolean { return (a.by ?? 'both') !== 'you' }
+
+/** A tile the player agreed to leave alone when a rival asked: nobody works it until the time is up
+ *  (a demand to pull back, build brief section 7). */
+export function pulledBack(s: GameState, tile: number): boolean {
+  const d = s.diplomacy
+  if (!d) return false
+  for (const r of Object.values(d.parties)) if (r.pulled && r.pulled.until > s.turn && r.pulled.tiles.includes(tile)) return true
+  return false
+}
+
+/** The price the player has agreed to keep a good above, with anyone: nothing of it is consigned
+ *  while the Company pays less. Null where no such agreement is in force. */
+export function priceFloor(s: GameState, good: string): number | null {
+  let floor: number | null = null
+  for (const a of diplomacyOf(s).agreements) if (a.term === 'floor' && a.good === good && a.price !== undefined) floor = Math.max(floor ?? 0, a.price)
+  return floor
+}
+
+/** How much of a good the player has promised to send each turn under standing purchases. */
+export function promised(s: GameState, good: string): number {
+  let n = 0
+  for (const a of diplomacyOf(s).agreements) if (a.term === 'purchase' && a.by === 'you' && a.good === good) n += a.amount ?? 0
+  return n
 }
 
 /** The charter whose line a settlement founded on a tile would cross: one with a line in force and
@@ -112,17 +154,50 @@ export function lineCrossedAt(s: GameState, tile: number): Charter | null {
   return null
 }
 
+/** The word from a party that is waiting for an answer, if any. */
+export function openMessage(s: GameState, id: PartyId): Message | undefined {
+  return diplomacyOf(s).messages.find(m => m.party === id)
+}
+
+/** Whether a party already has a card open: word waiting, a warning given, or its first meeting.
+ *  At most one a party (build brief section 3, rule 1). */
+export function hasCard(s: GameState, id: PartyId): boolean {
+  const d = diplomacyOf(s)
+  return d.meeting === id || recordOf(s, id).warned !== null || d.messages.some(m => m.party === id)
+}
+
+/** Send word that waits for an answer, with its deadline. Null, and nothing sent, where the party
+ *  already has a card open or has not been met: one card a party, and nobody unmet writes. */
+export function sendMessage(s: GameState, id: PartyId, m: Pick<Message, 'kind' | 'what'> & Partial<Message>): Message | null {
+  if (!hasMet(s, id) || hasCard(s, id)) return null
+  const d = ensureDiplomacy(s)
+  const msg: Message = { id: d.nextMessage++, party: id, since: s.turn, until: s.turn + C.diplomacy.word.deadline, ...m }
+  d.messages = [...d.messages, msg]
+  return msg
+}
+
+/** Take a message off the table, answered or run out. */
+export function closeMessage(s: GameState, id: number) {
+  const d = ensureDiplomacy(s)
+  d.messages = d.messages.filter(m => m.id !== id)
+}
+
 function faith(s: GameState, by: number) {
   const d = ensureDiplomacy(s)
   d.goodFaith = Math.max(C.diplomacy.goodFaith.min, Math.min(C.diplomacy.goodFaith.max, d.goodFaith + by))
 }
 
-/** An agreement that has run its length, kept: it ends, and good faith is the better for it. */
-export function keepAgreement(s: GameState, a: Agreement) {
+/** An agreement that has run its length, kept: it ends, and good faith is the better for it where
+ *  it bound the player, and no more than once in a while with any one party, so good faith is made
+ *  by keeping one's word over time and not by counting papers. Returns whether it counted. */
+export function keepAgreement(s: GameState, a: Agreement): boolean {
   const d = ensureDiplomacy(s)
   d.agreements = d.agreements.filter(x => x.id !== a.id)
+  if (!bindsYou(a) || marked(s, a.party, 'kept')) return false
   d.kept++
   faith(s, C.diplomacy.goodFaith.kept)
+  mark(s, a.party, 'kept', C.diplomacy.goodFaith.keptEvery)
+  return true
 }
 
 /** An agreement broken by the player: it ends, its party remembers, and so does everyone, through
@@ -132,7 +207,7 @@ export function breakAgreement(s: GameState, a: Agreement, text: string) {
   d.agreements = d.agreements.filter(x => x.id !== a.id)
   d.broken++
   faith(s, C.diplomacy.goodFaith.broken)
-  remember(s, a.party, `broke:${a.term}`, text, C.diplomacy.agreement.brokenWeight, C.diplomacy.agreement.brokenTurns, a.term === 'line' ? 'ground' : a.term === 'recall' ? 'shipping' : 'word')
+  remember(s, a.party, `broke:${a.term}`, text, C.diplomacy.agreement.brokenWeight, C.diplomacy.agreement.brokenTurns, a.term === 'line' || a.term === 'passage' ? 'ground' : a.term === 'recall' ? 'shipping' : a.term === 'purchase' || a.term === 'floor' ? 'prices' : 'word')
 }
 
 /** The Company's demand answered: the Company remembers, and so does every Crew settlement that has

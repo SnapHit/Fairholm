@@ -14,7 +14,7 @@ import { allProblems } from '../src/sim/problems'
 import { makeUnit } from '../src/sim/units'
 import type { GameState, Settlement, TileGood, QueueItem, QueueGroup, QueueType, Job } from '../src/sim/state'
 import { dist } from '../src/sim/worldgen'
-import { arrived } from './helpers'
+import { arrived, acquainted } from './helpers'
 
 function landing(seed: string): { s: GameState; st: Settlement } {
   const s = arrived(seed, { size: 'small', difficulty: 'standard' }, 3)
@@ -535,5 +535,45 @@ describe('a ship exploring nearby', () => {
     // it stopped by itself, with nothing near home it could still see from the water
     expect(ended).toBeGreaterThanOrEqual(0)
     expect(items(s).find(it => it.key === `unitIdle:${boat.id}`)?.choices.map(c => c.label)).not.toContain('Explore nearby')
+  })
+})
+
+describe('what was agreed at the table going unfilled', () => {
+  // build brief "diplomacy and conquest" section 7: three turns unfilled is a card with its fix, the
+  // fourth a break. The whole course of it is in tests/table.test.ts; this is the card and its fix
+  it('a standing purchase three turns short is a card; its fix sends a turn of it, and the card goes', () => {
+    const s = acquainted('contract-card')
+    const st = s.settlements.find(x => x.owner === 0)!
+    s.charters[0].gold = 300
+    st.stock.linen = 10
+    applyAction(s, { t: 'propose', party: 'charter:2', deal: { give: [{ kind: 'purchase', good: 'linen', amount: 10, price: s.market.tables[0].linen.price }], ask: [], both: [] } })
+    const a = s.diplomacy!.agreements.find(x => x.term === 'purchase')!
+    expect(card(s, 'contract')).toBeUndefined()
+    a.missed = C.diplomacy.table.missedCard
+    const c = card(s, 'contract')!
+    expect(c.type).toBe(3)
+    expect(c.party).toBe('charter:2')
+    // the stores hold a turn of it, kept or not: the fix sends that
+    expect(c.choices[0].label).toBe('Send 10 linen')
+    const gold = s.charters[0].gold
+    applyAction(s, c.choices[0].action as never)
+    expect(st.stock.linen).toBe(0)
+    expect(s.charters[0].gold).toBe(gold + 10 * a.price!)
+    expect(a.missed).toBe(0)
+    expect(card(s, 'contract')).toBeUndefined()
+  })
+
+  it('a price kept up at a rival\'s asking: spoilage of that good offers no sale that would be refused', () => {
+    const { s, st } = landing('floor-spoil')
+    s.diplomacy!.parties['charter:2'] = { ...s.diplomacy!.parties['charter:2'], sighted: 1, at: st.tile, met: 1, answer: 0, lines: [], wear: {}, marks: {}, gifts: [], warned: null, told: [], agent: null, raiderSeen: null, offers: 0, plan: null, maps: 0, pulled: null }
+    s.diplomacy!.agreements.push({ id: 99, party: 'charter:2', term: 'floor', since: s.turn, until: s.turn + 12, by: 'you', good: 'horses', price: s.market.tables[0].horses.price })
+    st.stock.horses = storageCapacity(st) + 9
+    const c = card(s, 'spoilage', st.id)
+    // every fix on the card, if there is a card, is an action the game takes
+    for (const ch of c?.choices ?? []) {
+      expect((ch.action as { t: string; good?: string }).t === 'consign' && (ch.action as { good?: string }).good === 'horses').toBe(false)
+      const t = structuredClone(s)
+      expect(() => applyAction(t, ch.action as never)).not.toThrow()
+    }
   })
 })

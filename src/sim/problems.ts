@@ -33,12 +33,15 @@ import {
   previewFlows, storageCapacity, surplusRuleFor, canStart, buildingName, effectiveTier, outputModifier,
   isCoastalSettlement, buildable, type Flows,
 } from './settlement'
-import { canConsign, isEmbargoed, dumpedGoods, buyPrice, standingSale, isInputHere, ordersSell } from './market'
+import { canConsign, isEmbargoed, heldAbove, dumpedGoods, buyPrice, standingSale, isInputHere, ordersSell } from './market'
 import { shipRuleState, shipsUnder } from './orders'
 import { offerRuleState, MANUFACTURED } from './predecessors'
 import { isLand, dist } from './worldgen'
 import { isHull } from './units'
 import { bestSites, compass, unseenLandNear } from './autopilot'
+import { diplomacyOf, priceFloor } from './ledger'
+import { partyInfo } from './diplomacy'
+import { makeGoodPlan } from './table'
 
 /** A problem: a queue item before the queue's `since`, and where on the settlement screen it shows. */
 export interface Problem extends Omit<QueueItem, 'since'> {
@@ -462,7 +465,7 @@ function timberSender(s: GameState, st: Settlement): { from: Settlement; gains: 
 /** A good held here to consign, a lot or two of it, to pay for something the treasury cannot buy:
  *  the one worth most as held. Null when nothing is held to sell. */
 function payFor(s: GameState, st: Settlement, want: GoodId): { words: string; choice: QueueChoice } | null {
-  const sell = (GOODS.filter(g => g !== want && C.market.goods[g].traded && !isEmbargoed(s, g) && g !== 'tooling' && g !== 'arms' && g !== 'instruments' && st.stock[g] >= C.market.lotSize) as GoodId[])
+  const sell = (GOODS.filter(g => g !== want && C.market.goods[g].traded && !isEmbargoed(s, g) && !heldAbove(s, g) && g !== 'tooling' && g !== 'arms' && g !== 'instruments' && st.stock[g] >= C.market.lotSize) as GoodId[])
     .sort((a, b) => st.stock[b] * C.market.goods[b].open - st.stock[a] * C.market.goods[a].open)[0]
   if (!sell) return null
   const amount = Math.min(st.stock[sell], C.market.lotSize * 2)
@@ -641,7 +644,7 @@ function spoilage(s: GameState, lk: Look, out: Problem[]) {
   }
   // goods the orders hold, losing what the store cannot keep: let the orders sell just that, every
   // turn, rather than consign it by hand every turn
-  const held = lost.find(([g]) => C.market.goods[g].traded && !isEmbargoed(s, g) && g !== 'tooling' && g !== 'arms' && g !== 'instruments' && surplusRuleFor(st, g).destination.kind === 'hold')
+  const held = lost.find(([g]) => C.market.goods[g].traded && !isEmbargoed(s, g) && !heldAbove(s, g) && g !== 'tooling' && g !== 'arms' && g !== 'instruments' && surplusRuleFor(st, g).destination.kind === 'hold')
   if (held && lasting && canConsign(s, st).ok) {
     const g = held[0]
     moveWords = moveWords || ` Its orders hold the ${g}, so what the store cannot keep is lost each turn.`
@@ -649,7 +652,10 @@ function spoilage(s: GameState, lk: Look, out: Problem[]) {
     // threshold is halved there: what they keep is a lot under the store either way
     choices.push({ label: `Sell the ${g} that would spoil, each turn`, action: { t: 'setGoodRule', settlement: st.id, good: g, rule: { destination: { kind: 'consign' }, threshold: overflowThreshold(st, g, lk.cap) } } })
   }
-  const sellable = lost.find(([g]) => C.market.goods[g].traded && !isEmbargoed(s, g) && st.stock[g] > 0)
+  // a price kept up at a rival's asking: nothing of that good is sold until the price mends, and the card says so
+  const floored = lost.find(([g]) => heldAbove(s, g))
+  if (floored) moveWords += ` You agreed to keep ${floored[0]} above ${priceFloor(s, floored[0])}, and the Company pays less, so none of it is consigned until the price mends.`
+  const sellable = lost.find(([g]) => C.market.goods[g].traded && !isEmbargoed(s, g) && !heldAbove(s, g) && st.stock[g] > 0)
   if (sellable && canConsign(s, st).ok) {
     const n = Math.min(sellable[1], st.stock[sellable[0]])
     choices.push({ label: `Consign ${n} ${sellable[0]}`, action: { t: 'consign', settlement: st.id, good: sellable[0], amount: n } })
@@ -667,6 +673,10 @@ function spoilage(s: GameState, lk: Look, out: Problem[]) {
   // said again should storage stop coming (decision 198)
   const dribble = lost.every(([g, n]) => n < C.market.fullStoreMinSale && ordersSell(s, st, g))
   if (coming && dribble && !root && !moveWords) return
+  // a good kept off the market by a promise to a rival, with nothing else to be done about it: the
+  // loss was agreed to with open eyes, the agreement's own line says how long it runs, and a card
+  // with no fix would only stand at the top of the queue until then (decisions 198 and 224)
+  if (!choices.length && lost.every(([g]) => heldAbove(s, g))) return
   out.push({
     key: `spoilage:${st.id}`, group: 'spoilage', type: 1, title: `${st.name} is losing goods`,
     body: `At the end of the turn it loses ${list(lost.map(([g, n]) => `${n} ${g}`))} to spoilage: its store holds ${lk.cap} of each good.${root}${moveWords}${coming ? ` A ${buildingName({ line: 'storage', tier: Math.min(3, st.buildings.storage + 1) as 1 | 2 | 3 }).toLowerCase()} is on its way.` : ''}`,
@@ -1299,6 +1309,32 @@ function checks(s: GameState, lk: Look): Problem[] {
   return out
 }
 
+/** A standing purchase or a payment agreed at the table that has gone unfilled three turns running:
+ *  one more and it is broken (build brief "diplomacy and conquest", section 7). The fix makes good
+ *  a turn of it from whatever the stores hold, kept or not, or by buying the shortfall; where
+ *  neither the stores nor the purse can, the card says so, and the agreement can be ended now. */
+function contracts(s: GameState, out: Problem[]) {
+  if (!C.flags.diplomacy || !C.flags.diplomacyTable) return
+  const T = C.diplomacy.table
+  for (const a of diplomacyOf(s).agreements) {
+    if ((a.term !== 'purchase' && a.term !== 'tribute') || (a.missed ?? 0) < T.missedCard) continue
+    const who = partyInfo(s, a.party)?.name ?? 'They'
+    const plan = makeGoodPlan(s, a)
+    const n = a.amount ?? 0
+    const selling = a.term === 'purchase' && a.by === 'you'
+    const what = a.term === 'tribute' ? `the ${n} gold a turn you agreed to pay` : selling ? `the ${n} ${a.good} a turn you agreed to sell them` : `the gold for the ${n} ${a.good} a turn they send`
+    const why = selling ? `The stores have not held a turn's worth of it.` : 'The purse has been short.'
+    const fix: QueueChoice[] = plan
+      ? [{ label: selling ? (plan.buy ? `Buy ${plan.buy} and send it` : `Send ${n} ${a.good}`) : `Pay ${plan.cost} gold`, action: { t: 'makeGood', agreement: a.id } }]
+      : [{ label: 'End it now', action: { t: 'endAgreement', agreement: a.id } }]
+    out.push({
+      key: `contract:${a.id}`, group: 'contract', type: 3, title: `${who} have gone ${plural(a.missed ?? 0, 'turn')} without what you agreed`, short: 'An agreement unfilled',
+      body: `${who} have had none of ${what} for ${plural(a.missed ?? 0, 'turn')}. ${why} One more turn and it is broken, which they and everyone else will remember. ${plan ? (selling && plan.buy ? `The stores hold ${n - plan.buy}; the Company sells the other ${plan.buy} for ${plan.cost} gold.` : selling ? 'The stores hold enough to send a turn of it now.' : 'The purse can pay a turn of it now.') : 'Nothing in the stores or the purse would fill it. Ending it now is a break too, and no worse.'}`,
+      party: a.party, magnitude: 6, choices: fix, opens: 'party',
+    })
+  }
+}
+
 /** Every problem in the game: each settlement's, the dumping the orders do, and the units'. */
 export function allProblems(s: GameState): Problem[] {
   const dumpingSet = new Set(dumpedGoods(s).map(d => d.good))
@@ -1307,6 +1343,7 @@ export function allProblems(s: GameState): Problem[] {
   for (const lk of looks) out.push(...checks(s, lk))
   dumping(s, looks, out)
   unitProblems(s, out)
+  contracts(s, out)
   return out
 }
 
@@ -1351,6 +1388,6 @@ export const problemsSystem: System = {
 function toItem(p: Problem, since: number): QueueItem {
   return {
     key: p.key, group: p.group, type: p.type, title: p.title, body: p.body, explain: p.explain, settlement: p.settlement,
-    unit: p.unit, tile: p.tile, magnitude: p.magnitude, since, choices: p.choices, opens: p.opens, short: p.short,
+    unit: p.unit, tile: p.tile, party: p.party, magnitude: p.magnitude, since, choices: p.choices, opens: p.opens, short: p.short,
   }
 }

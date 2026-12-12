@@ -11,7 +11,8 @@
 //
 // The words spoken at a first meeting and what each answer does are in src/sim/meetings.ts.
 
-import type { GameState, TurnContext, QueueItem, PartyId, LedgerKind, GoodId, PredecessorSettlement, Charter, Settlement, Unit } from './state'
+import type { GameState, TurnContext, QueueItem, PartyId, LedgerKind, GoodId, PredecessorSettlement, Charter, Settlement, Unit, Agreement } from './state'
+import { isArmed, isHull } from './units'
 import type { System } from './turn'
 import { C } from './constants'
 import { dist } from './worldgen'
@@ -19,7 +20,7 @@ import { sellPrice } from './market'
 import { pressures, livesBy } from './rivals'
 import {
   COMPANY, charterParty, crewParty, partyOf, ensureDiplomacy, diplomacyOf, recordOf, record, hasMet, marked,
-  agreementsWith, keepAgreement, remember,
+  agreementsWith, keepAgreement, remember, agreementName, mark,
 } from './ledger'
 import { meetingScript, tellStory, storyLeft, storyOpen } from './meetings'
 
@@ -127,7 +128,23 @@ export function groundTaken(s: GameState, p: PredecessorSettlement): number {
   return taken
 }
 
-const TERM_LINES = { line: 'A line agreed, and kept so far', recall: 'Raiders kept home, both ways' }
+/** What an agreement in force reads as on its party's ledger. Gold they pay and ships they have
+ *  pledged are theirs to give and warm nobody; the rest are worth the same, to a ceiling. */
+function termLine(a: Agreement): string | null {
+  switch (a.term) {
+    case 'line': return 'A line agreed, and kept so far'
+    case 'recall': return (a.by ?? 'both') === 'both' ? 'Raiders kept home, both ways' : a.by === 'you' ? 'You keep your raiders out of their waters' : 'They keep their raiders home'
+    case 'passage': return a.by === 'you' ? 'You give them passage' : 'They give you passage'
+    case 'purchase': return `A standing purchase of ${a.good}, kept so far`
+    case 'tribute': return a.by === 'you' ? 'You pay them gold every turn' : null
+    case 'pact': return 'A defence pact'
+    case 'jointWar': return 'At war together'
+    case 'truce': return 'A truce, kept so far'
+    case 'agent': return 'Your agent lives with them'
+    case 'floor': return `You keep your ${a.good} price up`
+    case 'pledge': return null
+  }
+}
 
 /** A party's ledger about the player: what it remembers and what holds while it lasts, each as the
  *  party weighs it. What is forgotten on a turn comes first, newest first; then what lasts. */
@@ -143,7 +160,16 @@ export function ledger(s: GameState, id: PartyId): LedgerEntry[] {
     out.push({ key, text, weight: weight * (doubled ? D.moved : 1), kind, until, since, doubled })
   }
   for (const l of [...r.lines].sort((a, b) => b.since - a.since)) if (l.until > s.turn) add(l.key, l.text, l.weight, l.kind, l.until, l.since)
-  for (const a of agreementsWith(s, id)) add(`agreed:${a.term}`, TERM_LINES[a.term], D.agreement.inForce, 'word', null, a.since)
+  // an agreement in force, each kind once, and no more than the ceiling between them all
+  let inForce = 0
+  const kinds = new Set<string>()
+  for (const a of agreementsWith(s, id)) {
+    const text = termLine(a)
+    if (!text || kinds.has(a.term) || inForce >= D.agreement.inForceMost) continue
+    kinds.add(a.term)
+    inForce += D.agreement.inForce
+    add(`agreed:${a.term}`, text, D.agreement.inForce, 'word', null, a.since)
+  }
   if (info.kind === 'charter') {
     const ch = s.charters[partyOf(id).n]
     const now = pressures(s, ch.id)
@@ -153,6 +179,8 @@ export function ledger(s: GameState, id: PartyId): LedgerEntry[] {
     if (undercut > 0) add('undercut', now.undercut.length ? `Undercut their ${now.undercut[0]}` : 'Undercut their trade', -undercut, 'prices', null, s.turn)
     const raids = Math.round(D.suspicionAtTense * ch.suspicion / C.rivals.tenseAt) * (marked(s, id, 'suspicionDouble') ? D.answers.sableBlunt.factor : 1)
     if (raids > 0) add('raids', 'Raids on their ships, laid at your door', -raids, 'shipping', null, s.turn)
+    const trespass = Math.round(r.wear.trespass ?? 0)
+    if (trespass > 0) add('trespass', 'Your soldiers stand on their ground', -trespass, 'ground', null, s.turn)
     if (ch.relation === 'war') add('war', 'At war with you', D.warWeight, 'word', null, s.turn)
   } else if (info.kind === 'crew') {
     const p = s.predecessors[partyOf(id).n]
@@ -362,8 +390,18 @@ function rivalTurn(s: GameState, ch: Charter, ctx: TurnContext) {
     if (next > 0) r.wear[name] = next
     else delete r.wear[name]
   }
-  wear('crowding', now.crowded, D.wear.crowding, D.wear.crowdingMost, 'crowdingFaster')
+  // crowding stops wearing while the player's people stay back where they were asked to
+  wear('crowding', marked(s, id, 'pulledBack') ? 0 : now.crowded, D.wear.crowding, D.wear.crowdingMost, 'crowdingFaster')
   wear('undercut', now.undercut.length ? 1 : 0, D.wear.undercut, D.wear.undercutMost, 'undercutFaster')
+  // soldiers on their ground without passage agreed (section 7, passage)
+  if (C.flags.diplomacyTable) {
+    const passage = agreementsWith(s, id).some(a => a.term === 'passage' && a.by !== 'you')
+    const on = passage ? 0 : s.units.filter(u => u.owner === 0 && isArmed(u.kind) && !isHull(u.kind) && s.world.tiles[u.tile].owner === ch.id).length
+    const was = r.wear.trespass ?? 0
+    const next = on > 0 ? Math.min(D.table.trespass.most, was + D.table.trespass.rate * on) : Math.max(0, was - D.table.trespass.mend)
+    if (next > 0) r.wear.trespass = next
+    else delete r.wear.trespass
+  }
   if (ch.relation === 'war') return
   const st = standing(s, id)
   const next = st <= D.rival.tenseAt ? 'tense' : 'peace'
@@ -373,11 +411,16 @@ function rivalTurn(s: GameState, ch: Charter, ctx: TurnContext) {
   }
   // war: declared at the worst standing, or when raids laid at the player's door become certainty,
   // with a turn's warning either way
-  const wants = st <= D.rival.warAt || (ch.relation === 'tense' && ch.suspicion >= C.rivals.warAt)
+  // (never under a truce: a truce is kept by them)
+  const wants = !agreementsWith(s, id).some(a => a.term === 'truce') && (st <= D.rival.warAt || (ch.relation === 'tense' && ch.suspicion >= C.rivals.warAt))
+  // a turn's warning, two with an agent of the player's living there
+  // (the agent who sent word is then sent home, so the longer notice is remembered by itself)
+  if (wants && r.warned === null && r.agent) mark(s, id, 'longNotice', D.rival.warningWithAgent + 2)
+  const notice = marked(s, id, 'longNotice') ? D.rival.warningWithAgent : D.rival.warningTurns
   if (wants && r.warned === null) {
     r.warned = s.turn
-    ctx.log({ kind: 'rival', text: `${ch.name} will be at war with you next turn unless something changes.`, why: grievances(s, id) })
-  } else if (wants && r.warned !== null && s.turn - r.warned >= D.rival.warningTurns) {
+    ctx.log({ kind: 'rival', text: `${ch.name} will be at war with you ${notice > 1 ? `in ${notice} turns` : 'next turn'} unless something changes.`, why: notice > 1 ? `${grievances(s, id)} Your agent there sent word a turn early.` : grievances(s, id) })
+  } else if (wants && r.warned !== null && s.turn - r.warned >= notice) {
     ch.relation = 'war'
     r.warned = null
     ctx.log({ kind: 'war', text: `${ch.name} have declared war on you.`, why: grievances(s, id) })
@@ -401,9 +444,16 @@ export const diplomacySystem: System = {
     // an agreement that has run its length was kept
     for (const a of [...d.agreements]) {
       if (a.until > s.turn) continue
-      keepAgreement(s, a)
       const who = partyInfo(s, a.party)?.name ?? 'them'
-      ctx.log({ kind: 'rival', text: a.term === 'line' ? `The line with ${who} has run its length, kept by both.` : `The recall of raiders agreed with ${who} has run its length, kept by both.`, why: 'An agreement kept to its end adds one to your good faith, which every party you have met weighs.' })
+      // a price kept up at their asking was a demand met, not a bargain: it ends, and nothing more
+      if (a.term === 'floor') {
+        d.agreements = d.agreements.filter(x => x.id !== a.id)
+        ctx.log({ kind: 'rival', text: `The year you agreed to keep ${a.good} above ${a.price} for ${who} is up.`, why: 'Your orders sell it to the Company again from now.' })
+        continue
+      }
+      const counted = keepAgreement(s, a)
+      const name = agreementName(a)
+      ctx.log({ kind: 'rival', text: `${name.charAt(0).toUpperCase()}${name.slice(1)} with ${who} has run its length, kept by both.`, why: counted ? 'An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.' : `It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last ${C.diplomacy.goodFaith.keptEvery} turns.` })
     }
     for (const ch of s.charters) {
       if (ch.player || ch.fell) continue
@@ -446,10 +496,13 @@ export const diplomacySystem: System = {
       if (r.warned === null) continue
       const lift = giftToLift(s, id, C.diplomacy.rival.warAt)
       const certain = ch.suspicion >= C.rivals.warAt
+      const notice = (marked(s, id, 'longNotice') ? C.diplomacy.rival.warningWithAgent : C.diplomacy.rival.warningTurns) - (s.turn - r.warned)
+      const when = notice > 1 ? `in ${notice} turns` : 'next turn'
+      const table = C.flags.diplomacyTable && hasMet(s, id)
       out.push({
-        key: `warning:${ch.id}`, group: 'warning', type: 2, title: `${ch.name} will be at war with you next turn`, short: 'War next turn',
-        body: `${grievances(s, id)} ${lift && !certain ? `A gift of ${lift.gold} gold would hold them back.` : hasMet(s, id) ? 'Their sheet says why, line by line.' : 'You have not met them, so there is no one to send word to.'}`,
-        party: id, magnitude: 20, since: r.warned, opens: 'party',
+        key: `warning:${ch.id}`, group: 'warning', type: 2, title: `${ch.name} will be at war with you ${when}`, short: notice > 1 ? `War in ${notice} turns` : 'War next turn',
+        body: `${grievances(s, id)} ${lift && !certain ? `A gift of ${lift.gold} gold would hold them back.` : certain ? 'They hold the raids on their ships to be yours, and nothing sent now will change that.' : table ? 'A deal at the table may still hold them back.' : hasMet(s, id) ? 'Their sheet says why, line by line.' : 'You have not met them, so there is no one to send word to.'}`,
+        party: id, magnitude: 20, since: r.warned, opens: table && !certain ? 'table' : 'party',
         choices: lift && !certain ? [{ label: `Send ${lift.gold} gold`, action: { t: 'gift', party: id, gift: { gold: lift.gold } } }] : [],
       })
     }

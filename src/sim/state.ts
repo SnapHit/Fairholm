@@ -344,11 +344,27 @@ export interface PartyRecord {
   warned: number | null
   /** A Crew settlement: the parts of the first ship's story it has told. */
   told: number[]
+  /** A rival: the colonist of the player's who lives with it as an agent, and since when. */
+  agent: { colonist: Colonist; since: number } | null
+  /** A rival: the turn one of the player's raiders was last seen in its waters. */
+  raiderSeen: number | null
+  /** A rival: how many offers it has made, which sets what it offers next. */
+  offers: number
+  /** A rival: where it means to found next, once it has made up its mind. */
+  plan: number | null
+  /** A rival: how much of the map the player had seen when maps were last exchanged. */
+  maps: number
+  /** A rival: tiles of the player's it asked to be left alone, and until when. */
+  pulled: { tiles: number[]; until: number } | null
 }
 
-export type AgreementTerm = 'line' | 'recall'
+/** The terms that hold over time once agreed. A line and a recall can come from a first meeting;
+ *  the table (build brief section 7) makes all of them. `floor` is a price kept above a mark, which
+ *  a rival's demand asks for. What is done once (a swap, gold, maps, a settlement handed over) is
+ *  done when the deal is struck and leaves no agreement behind. */
+export type AgreementTerm = 'line' | 'recall' | 'passage' | 'purchase' | 'tribute' | 'pact' | 'jointWar' | 'truce' | 'agent' | 'pledge' | 'floor'
 
-/** An agreement in force. Phase 1 makes two at first meetings; the table (phase 2) makes the rest. */
+/** An agreement in force. */
 export interface Agreement {
   id: number
   party: PartyId
@@ -356,6 +372,74 @@ export interface Agreement {
   since: number
   /** The turn it has run its length, kept. */
   until: number
+  /** Who is bound by it: the player, the party, or both. Absent in agreements from before the
+   *  table, which bound both. For a purchase and for tribute, the one bound is the one who sends:
+   *  `you` sells the good, or pays the tribute. */
+  by?: 'you' | 'them' | 'both'
+  /** A purchase or a floor: the good, how much a turn, and the price for each. Tribute: `amount`
+   *  is the gold a turn. */
+  good?: GoodId
+  amount?: number
+  price?: number
+  /** A joint war: the charter both are at war with. */
+  against?: number
+  /** A purchase or tribute: turns running it has gone unfilled. */
+  missed?: number
+  /** It runs until something ends it (an agent, a pledge, a joint war), not to a turn. */
+  open?: boolean
+}
+
+/** One term on the table. `give` terms are what the player gives and `ask` terms what the player
+ *  asks; a term both are bound by (a line, a pact, a truce, maps, a joint war) sits under `both`. */
+export type TermKind = 'line' | 'passage' | 'purchase' | 'goods' | 'gold' | 'tribute' | 'maps' | 'agent' | 'recall' | 'pact' | 'jointWar' | 'truce' | 'cede' | 'pledge'
+
+export interface Term {
+  kind: TermKind
+  /** Goods and purchases: the good, and how much (a turn, for a purchase). Gold and tribute: the
+   *  gold (a turn, for tribute). */
+  good?: GoodId
+  amount?: number
+  /** A purchase: the gold for each. */
+  price?: number
+  /** How long it runs, where it runs. */
+  turns?: number
+  /** Cede: the settlement handed over. An agent: the settlement the colonist leaves. */
+  settlement?: number
+  /** A joint war: the charter it is against. */
+  against?: number
+}
+
+export interface Deal { give: Term[]; ask: Term[]; both: Term[] }
+
+/** Word from a party that cannot wait: a card with a deadline, at most one open a party. */
+export type MessageKind = 'demand' | 'accusation' | 'offer' | 'call'
+
+export interface Message {
+  id: number
+  party: PartyId
+  kind: MessageKind
+  /** Which of its kind: a demand to pull back or to keep a price up; an offer of a purchase, a
+   *  swap, a truce, a pledge or a joint war; a call on a defence pact. */
+  what: 'pullBack' | 'floor' | 'raids' | 'purchase' | 'swap' | 'truce' | 'pledge' | 'jointWar' | 'pact'
+  since: number
+  /** The last turn it can be answered on. Silence then is the answer the card says it is. */
+  until: number
+  deal?: Deal
+  good?: GoodId
+  price?: number
+  tiles?: number[]
+  against?: number
+}
+
+/** What two rivals have agreed between themselves, or that they are at war. */
+export interface RivalDeal {
+  a: number
+  b: number
+  term: 'line' | 'pact' | 'war'
+  since: number
+  until: number
+  /** A pact signed because of what the player has taken. */
+  againstYou?: boolean
 }
 
 export interface Diplomacy {
@@ -371,6 +455,15 @@ export interface Diplomacy {
   nextAgreement: number
   /** How many parts of the first ship's story have been told, in the order they were. */
   story: number
+  /** Word that waits for an answer (section 7). */
+  messages: Message[]
+  nextMessage: number
+  /** What the rivals have agreed among themselves, and what wears between each pair of them,
+   *  keyed 'a-b:what'. */
+  between: RivalDeal[]
+  wears: Record<string, number>
+  /** The turns on which the player took a settlement by force: what a pact against them counts. */
+  captures: number[]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -568,7 +661,7 @@ export interface QueueItem {
   magnitude: number
   since: number                // turn the condition began
   choices: QueueChoice[]
-  opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school' | 'meeting' | 'party'
+  opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school' | 'meeting' | 'party' | 'table'
   /** A few words for the queue bar where the title would not fit: a problem's short form. */
   short?: string
 }

@@ -135,14 +135,23 @@ describe('contact and first meetings', () => {
     expect(ledger(b, charterParty(1)).find(l => l.key === 'meeting')?.weight).toBe(C.diplomacy.answers.harrowBlunt.weight)
   })
 
-  it('the answers that promise an offer wait for the table', () => {
+  it('the answers that promise an offer are there with the table, and left out without it', () => {
     const s = ashore('table-answers')
     const labels = (id: PartyId) => meetingScript(s, id)!.answers.map(a => a.label)
-    expect(C.flags.diplomacyTable).toBe(false)
-    expect(labels(charterParty(1))).not.toContain("Then let's trade.")
-    expect(labels(charterParty(2))).not.toContain("Let's keep our prices friends.")
-    expect(labels(charterParty(1)).length).toBe(2)
+    expect(C.flags.diplomacyTable).toBe(true)
+    expect(labels(charterParty(1))).toContain("Then let's trade.")
+    expect(labels(charterParty(2))).toContain("Let's keep our prices friends.")
+    expect(labels(charterParty(1)).length).toBe(3)
+    expect(labels(charterParty(2)).length).toBe(3)
     expect(labels(charterParty(3)).length).toBe(3)
+    const flags = C.flags as { diplomacyTable: boolean }
+    flags.diplomacyTable = false
+    try {
+      expect(labels(charterParty(1))).not.toContain("Then let's trade.")
+      expect(labels(charterParty(2))).not.toContain("Let's keep our prices friends.")
+      expect(labels(charterParty(1)).length).toBe(2)
+      expect(labels(charterParty(3)).length).toBe(3)
+    } finally { flags.diplomacyTable = true }
   })
 
   it('maps shown lift the fog round their settlements, and a charter shown on a map is glimpsed, not met', () => {
@@ -226,7 +235,8 @@ describe('ledgers and standing', () => {
     expect(s.charters[1].relation).toBe('tense')
     const card = deriveQueue(s, SYSTEMS).shown.flatMap(g => g.items).find(it => it.key === 'warning:1')!
     expect(card.title).toMatch(/will be at war with you next turn/)
-    expect(card.opens).toBe('party')
+    // the card opens the table, where a deal may still stop it (phase 2)
+    expect(card.opens).toBe('table')
     // a gift that lifts them above the mark is offered, and taking it ends the warning
     const t = structuredClone(s)
     expect(card.choices.length).toBe(1)

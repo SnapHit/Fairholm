@@ -15,7 +15,7 @@ import {
   partyInfo, allParties, knowledgeOf, ledger, standing, standingWord, giftProblem, giftNeeded, giftWorth, giftWeight,
   type PartyInfo, type LedgerEntry,
 } from '../sim/diplomacy'
-import { diplomacyOf, recordOf, agreementsWith, hasMet, partyOf, crewParty } from '../sim/ledger'
+import { diplomacyOf, recordOf, agreementsWith, hasMet, partyOf, crewParty, AGREED } from '../sim/ledger'
 import { meetingScript, storyHeard, storyParts, storyLeft, storyOpen } from '../sim/meetings'
 import { sellPrice } from '../sim/market'
 import { BUILD } from '../render/look'
@@ -82,8 +82,6 @@ function stateChip(s: GameState, info: PartyInfo): HTMLElement {
   return h('span', { class: 'state-chip ' + (s.company.demand ? 'tense' : 'peace') }, s.company.demand ? 'A demand' : `${Math.round(s.company.charge * 100)}% charge`)
 }
 
-const TERM_WORDS = { line: 'a line', recall: 'raiders recalled' }
-const TERM_LONG = { line: `A line: neither founds within ${C.diplomacy.line.radius} tiles of the other`, recall: "No raiders in each other's waters" }
 
 const goodWord = (g: GoodId) => GOOD_WORDS[g].toLowerCase()
 
@@ -117,7 +115,7 @@ export function meetingSheet(app: App, s: GameState, id: PartyId): HTMLElement {
 function agreementsLine(s: GameState, id: PartyId): HTMLElement | null {
   const list = agreementsWith(s, id)
   if (!list.length) return null
-  return h('div', { class: 'kn-terms' }, list.map(a => h('span', {}, icon('treaty', 'pill'), `${TERM_WORDS[a.term]}, ${plural(Math.max(0, a.until - s.turn), 'turn')}`)))
+  return h('div', { class: 'kn-terms' }, list.map(a => h('span', {}, icon('treaty', 'pill'), `${AGREED[a.term]}, ${plural(Math.max(0, a.until - s.turn), 'turn')}`)))
 }
 
 function knownCard(app: App, s: GameState, id: PartyId): HTMLElement | null {
@@ -237,7 +235,7 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
   panel.append(goodFaithLine(s), ledgerSection(s, id))
   const terms = agreementsWith(s, id)
   if (terms.length) panel.append(section('In force', h('div', { class: 'ledger' }, terms.map(a =>
-    h('div', { class: 'ledger-row term' }, h('span', { class: 'what' }, icon('treaty', 'pill'), TERM_LONG[a.term]), h('span', { class: 'lasts' }, `${plural(Math.max(0, a.until - s.turn), 'turn')} left`))))))
+    h('div', { class: 'ledger-row term' }, h('span', { class: 'what' }, icon('treaty', 'pill'), AGREED[a.term]), h('span', { class: 'lasts' }, `${plural(Math.max(0, a.until - s.turn), 'turn')} left`))))))
   panel.append(h('div', { class: 'two' },
     section('They want', goodChips(info.wants), h('p', { class: 'temper' }, info.wantsMost)),
     info.livesBy.length ? section('They live by', goodChips(info.livesBy), h('p', { class: 'temper' }, `Moved most by ${info.movedBy.charAt(0).toLowerCase()}${info.movedBy.slice(1)}`))

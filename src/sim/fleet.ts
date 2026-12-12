@@ -8,6 +8,7 @@
 // ship lies on a water tile beside it; wartime grievance can buy a rival's intervention.
 
 import type { GameState, TurnContext, QueueItem, FleetUnit, Wave, CompanyKind, Settlement } from './state'
+import { inForce, charterParty } from './ledger'
 import type { System } from './turn'
 import { C } from './constants'
 import { nationalResolve } from './grievance'
@@ -203,7 +204,10 @@ export const fleetSystem: System = {
       if (d.interventionProgress >= C.military.interventionGrievance) {
         const candidates = s.charters.filter(c => !c.player && !c.fell && c.relation !== 'war')
         if (candidates.length) {
-          const r = pick(ctx.rngPlay, candidates)
+          // a rival that pledged its ships at the table is the one that comes; the pick by chance
+          // is for when nobody has (build brief, diplomacy and conquest, sections 7 and 10)
+          const pledged = candidates.filter(c => inForce(s, charterParty(c.id), 'pledge'))
+          const r = pledged.length ? pledged[0] : pick(ctx.rngPlay, candidates)
           d.intervened = r.id
           const cut = Math.floor(pool.length * 0.4)
           pool.splice(pool.length - cut, cut)

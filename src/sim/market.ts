@@ -4,6 +4,7 @@
 
 import { C, difficultyOf } from './constants'
 import type { GameState, GoodId, PriceTable, PriceEntry, Market, Settlement, TurnContext, QueueItem } from './state'
+import { priceFloor } from './ledger'
 import { GOODS } from './state'
 import type { System } from './turn'
 import { wordForValue } from './labour'
@@ -40,6 +41,13 @@ export function buyPrice(s: GameState, g: GoodId, charter = 0): number {
   let spread = C.market.goods[g].spread
   if (s.charters[0].signatories.includes(1)) spread = Math.max(1, Math.round(spread * 0.5))
   return s.market.tables[charter][g].price + spread
+}
+
+/** Whether the player has agreed with a rival to keep a good's price up, and the Company now pays
+ *  that or less: nothing of it is consigned until the price mends. */
+export function heldAbove(s: GameState, g: GoodId): boolean {
+  const floor = priceFloor(s, g)
+  return floor !== null && s.market.tables[0][g].price <= floor
 }
 
 /** The third soft pressure: freight distance to the water. Freight landers come down offshore of
@@ -84,6 +92,8 @@ export function consign(s: GameState, st: Settlement, g: GoodId, amount: number,
   const result: SaleResult = { units: 0, gold: 0, word: 0, first: e.price, last: e.price, due: s.turn }
   if (!p.traded) return result
   if (isEmbargoed(s, g) && !viaOffice) return result
+  // a price the player has agreed to keep up: nothing is sold at or under it (src/sim/word.ts)
+  if (heldAbove(s, g)) return result
   amount = Math.min(amount, st.stock[g])
   if (amount <= 0) return result
   const smuggling = !!(s.declaration?.declared && !s.declaration.won)
@@ -207,6 +217,7 @@ export function standingSale(s: GameState, st: Settlement, g: GoodId, stock: num
  *  card goes the moment nothing sells the good any more rather than when its price has mended
  *  (DECISIONS.md 194). Tooling, arms and instruments are capability, not cargo, and are kept. */
 export function ordersSell(s: GameState, st: Settlement, g: GoodId): boolean {
+  if (heldAbove(s, g)) return false
   const office = st.buildings.consignment > 0
   if (!office && !canConsign(s, st).ok) return false
   if (!C.market.goods[g].traded) return false

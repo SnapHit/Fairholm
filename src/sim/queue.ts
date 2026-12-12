@@ -47,6 +47,13 @@ const GROUP_TITLES: Record<string, (n: number) => string> = {
   dumping: n => `Your orders dump ${n} goods`,
   exploreDone: n => `${n} explorers have seen it all`,
   haulEmpty: n => `${n} circuits carry nothing`,
+  // word from the other charters (src/sim/word.ts): one card a party, grouped by its kind
+  offer: n => `${n} offers are waiting`,
+  rivalDemand: n => `${n} charters make demands`,
+  accusation: n => `${n} charters accuse you`,
+  pactCall: n => `${n} pacts called on`,
+  warning: n => `${n} charters close to war`,
+  contract: n => `${n} agreements going unfilled`,
 }
 
 /** Queue items that come from units rather than systems. */
@@ -116,7 +123,8 @@ export function bulkFix(g: QueueGroup): { label: string; keys: string[]; same: s
 export function deriveQueue(s: GameState, systems: System[]): DerivedQueue {
   const items = [...collectQueueItems(s, systems), ...unitItems(s)]
     // opportunities that have appeared twice lapse, section 8
-    .filter(it => it.type !== 5 || (s.opportunitiesShown[it.key] ?? 0) <= C.queue.opportunityReturns)
+    // (an offer from another charter has its own deadline, and stays until that is up)
+    .filter(it => it.type !== 5 || it.group === 'offer' || (s.opportunitiesShown[it.key] ?? 0) <= C.queue.opportunityReturns)
   const groups = new Map<string, QueueGroup>()
   for (const it of items) {
     let g = groups.get(it.group)

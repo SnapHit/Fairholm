@@ -13,15 +13,19 @@ import { navalSystem } from './naval'
 import { problemsSystem } from './problems'
 import { foundingSystem } from './autopilot'
 import { diplomacySystem } from './diplomacy'
+import { contractsSystem } from './table'
+import { wordSystem } from './word'
 
 export const SYSTEMS: System[] = [
   settlementSystem,     // 2 production, 3 consumption, 4 growth, 5 construction
   ordersSystem,         // 6 orders
+  contractsSystem,      // 6a standing purchases and payments agreed at the table, before the market sells what is left
   marketSystem,         // 7 market
   labourSystem,         // 8 word and passage
   grievanceSystem,      // 9 grievance
   rivalsSystem,         // 10 rivals
   diplomacySystem,      // 10a what each party makes of the player: ledgers, relations, warnings (build brief, diplomacy and conquest)
+  wordSystem,           // 10b word with a deadline, agents, and the rivals' dealings with each other
   predecessorsSystem,   // 11 predecessors
   fleetSystem,          // 12 fleet
   navalSystem,          // 13a naval contact

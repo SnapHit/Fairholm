@@ -3,6 +3,7 @@
 
 import { C, difficultyOf } from './constants'
 import type { GameState, Settlement, Colonist, Tile, TileGood, BuildingLine, Standing, TurnContext, Speciality } from './state'
+import { pulledBack } from './ledger'
 import type { System } from './turn'
 import { neighbours8 } from './worldgen'
 import { isBlockaded } from './military'
@@ -11,7 +12,10 @@ import { isCoastalSettlement } from './settlement'
 /** The tiles a settlement's people work: the eight around its own, which is worked free and never by
  *  a colonist (DECISIONS.md 9 and 200). Art brief section 3. */
 export function workableTiles(s: GameState, st: Settlement): number[] {
-  return neighbours8(s.world.width, s.world.height, st.tile)
+  const tiles = neighbours8(s.world.width, s.world.height, st.tile)
+  // ground the player agreed to leave alone when a rival asked is not worked until the time is up
+  // (a demand to pull back, src/sim/word.ts)
+  return st.owner === 0 && s.diplomacy?.parties ? tiles.filter(t => !pulledBack(s, t)) : tiles
 }
 
 /** Does a tile yield this good at all, ignoring who works it? */

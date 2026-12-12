@@ -7,7 +7,7 @@
 // and no offered site.
 
 import { C, SCHEMA_VERSION, WORLDGEN_VERSION, difficultyOf } from './constants'
-import type { PartyId } from './state'
+import type { PartyId, Deal } from './state'
 import type { GameState, Settings, Job, BuildId, GoodId, UnitOrder, Charter, SignatoryCategory, Difficulty, Pace, LandKind, HullKind, Purpose, SurplusDestination, GrowthRule, MapSize, LandShape, Unit, TurnContext, GoodRule } from './state'
 import { GOODS, emptyStock } from './state'
 import { seedRng, playRng, fork, next } from './rng'
@@ -27,9 +27,13 @@ import { reveal } from './fog'
 import { offerToPredecessor, learnFromPredecessor, stationAgent, scoutPredecessor } from './predecessors'
 import { buildHull, raidTarget } from './naval'
 import { signatoryList } from './grievance'
-import { emptyDiplomacy, inForce, breakAgreement, charterParty, lineCrossedAt } from './ledger'
+import { emptyDiplomacy, inForce, breakAgreement, charterParty, lineCrossedAt, priceFloor } from './ledger'
 import { noteContact, giveGift, askStory, type Gift } from './diplomacy'
 import { answerMeeting } from './meetings'
+import { strike, endAgreement, makeGood, attackedParty } from './table'
+import { answerWord } from './word'
+import { noteCapture } from './between'
+import { mark } from './ledger'
 
 export type Action =
   | { t: 'assignWorker'; settlement: number; colonist: number; job: Job }
@@ -89,6 +93,14 @@ export type Action =
   | { t: 'gift'; party: PartyId; gift: Gift }
   /** Ask a settlement of the Crew what happened here. */
   | { t: 'askStory'; crew: number }
+  /** Put a deal to a charter at the table. Struck if they take it; refused, with their words, if not. */
+  | { t: 'propose'; party: PartyId; deal: Deal }
+  /** Answer word that is waiting, by the place of the answer among those its card offers. */
+  | { t: 'answerWord'; message: number; choice: number }
+  /** End an agreement before its time. Where it bound the player, that is a break. */
+  | { t: 'endAgreement'; agreement: number }
+  /** Make good a turn of a standing purchase or a payment that has gone unfilled. */
+  | { t: 'makeGood'; agreement: number }
   | { t: 'endTurn' }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -322,6 +334,8 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       const st = settlementOf(s, a.settlement)
       const ok = canConsign(s, st)
       if (!ok.ok) throw new Error(ok.reason)
+      const floor = priceFloor(s, a.good)
+      if (floor !== null && s.market.tables[0][a.good].price <= floor) throw new Error(`You agreed to keep ${a.good} above ${floor}. The Company pays ${s.market.tables[0][a.good].price}.`)
       const r = consign(s, st, a.good, a.amount, ctx)
       if (r.units === 0) throw new Error('nothing consigned')
       s.charters[0].unlocked.market = true
@@ -514,7 +528,16 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     }
     case 'attack': {
       const u = unitOf(s, a.unit)
+      // an attack on a charter at peace is a declaration, and breaks what was agreed with it; a
+      // settlement taken by force is counted, for the pact the others sign against a player who
+      // takes too much (build brief, diplomacy and conquest, section 7)
+      const peace = s.charters.filter(c => !c.player && c.relation !== 'war').map(c => c.id)
+      const held = s.settlements.filter(x => x.owner > 0).map(x => x.id)
       attackWith(s, u, a.tile, ctx)
+      if (C.flags.diplomacy) {
+        for (const id of peace) if (s.charters[id].relation === 'war') { attackedParty(s, charterParty(id), ctx); mark(s, charterParty(id), 'attacked', C.diplomacy.table.forever) }
+        for (const id of held) if (s.settlements[id].owner === 0) noteCapture(s)
+      }
       s.actionsThisTurn++
       return s
     }
@@ -645,6 +668,26 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     }
     case 'askStory': {
       askStory(s, a.crew, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'propose': {
+      strike(s, a.party, a.deal, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'answerWord': {
+      answerWord(s, a.message, a.choice, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'endAgreement': {
+      endAgreement(s, a.agreement, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'makeGood': {
+      makeGood(s, a.agreement, ctx)
       s.actionsThisTurn++
       return s
     }

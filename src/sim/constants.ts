@@ -499,6 +499,17 @@ export const C = {
     },
     /** A settler looks for ground this far from the settlement that sends it, in tiles. */
     settleRange: { min: 3, max: 6 },
+    /** How the competent and strong machines deal with the other charters (src/sim/policy.ts,
+     *  build brief "diplomacy and conquest", phase 2). A colonist goes out to look for them
+     *  `scoutAfter` turns after the founding, once there are `scoutSettlements` settlements and
+     *  the first holds `scoutAtPop` (so the looking costs the colony's first season nothing), for
+     *  at most `scoutFor` of the game. A standing purchase is taken only of a good the colony makes
+     *  `makesOver` times the amount of each turn, and `keepTurns` turns of it are kept back from
+     *  the Company. No offer is taken that asks more than `goldShare` of the purse. Every
+     *  `dealEvery` turns it puts a deal of its own to each charter at peace, with at most
+     *  `sweetener` gold on top. It takes one pledge of ships, and only when the purse holds
+     *  `pledgePurse` times its price. */
+    diplomacy: { scoutAfter: 10, scoutAtPop: 4, scoutSettlements: 2, scoutFor: 0.4, makesOver: 1, keepTurns: 2, goldShare: 0.5, dealEvery: 12, sweetener: 60, pledgePurse: 3 },
     /** A coastal site is worth this much more than an inland one: it can consign by itself. */
     coastalSiteBonus: 10,
     /** A site within this many tiles of a rival's settlement is left alone. */
@@ -631,7 +642,7 @@ export const C = {
     meter: 10,
     /** Rivals: peace above tenseAt, tense at or below it; a rival declares at warAt, and gives
      *  this many turns' warning first. */
-    rival: { tenseAt: -3, warAt: -8, warningTurns: 1 },
+    rival: { tenseAt: -3, warAt: -8, warningTurns: 1, warningWithAgent: 2 },
     /** The Crew, per settlement: close at or above closeAt, trusting from trustingAt, hostile at or
      *  below hostileAt, wary between. */
     crew: { closeAt: 8, trustingAt: 2, hostileAt: -5 },
@@ -639,8 +650,9 @@ export const C = {
     words: [[-10, 'hostile'], [-4, 'cold'], [-2, 'cool'], [0, 'even'], [2, 'warm'], [5, 'friendly'], [8, 'close']] as [number, string][],
     /** Good faith: kept between min and max; an agreement that runs its length kept adds `kept`,
      *  one broken adds `broken`; every party that has met you carries a line worth this share of
-     *  it, rounded toward nought. */
-    goodFaith: { min: -10, max: 10, kept: 1, broken: -2, share: 0.5 },
+     *  it, rounded toward nought. Only an agreement that bound the player counts as kept, and with
+     *  any one party at most one in `keptEvery` turns (DECISIONS.md 221). */
+    goodFaith: { min: -10, max: 10, kept: 1, broken: -2, share: 0.5, keptEvery: 24 },
     /** A line a party is moved most by counts this many times. */
     moved: 2,
     /** Gifts: one worth `per` gold (the gold passage's base price, the price of a person) is worth
@@ -662,9 +674,10 @@ export const C = {
     suspicionAtTense: 3,
     /** At war, while it lasts. */
     warWeight: -4,
-    /** An agreement in force is worth this with its party; one broken costs `brokenWeight` for
-     *  `brokenTurns` turns (section 7, keeping and breaking). */
-    agreement: { inForce: 2, brokenWeight: -4, brokenTurns: 48 },
+    /** An agreement in force is worth this with its party, to at most `inForceMost` however many
+     *  there are (DECISIONS.md 221); one broken costs `brokenWeight` for `brokenTurns` turns
+     *  (section 7, keeping and breaking). */
+    agreement: { inForce: 2, inForceMost: 4, brokenWeight: -4, brokenTurns: 48 },
     /** A line: neither founds within `radius` tiles of the other's settlements, for `turns`. */
     line: { radius: 6, turns: 48 },
     /** Raiders recalled both ways, for this long. */
@@ -702,6 +715,88 @@ export const C = {
     rivalWants: [['tooling', 'horses'], ['linen', 'timber'], ['cordage', 'arms']] as GoodId[][],
     /** The Crew's speakers, by the settlement's index (section 9). */
     speakers: ['Wren', 'Hal', 'Isa', 'Oren', 'Bett', 'Corin', 'Dace', 'Elin', 'Fen', 'Gale', 'Hollis', 'Ives', 'Juno', 'Kit', 'Lark', 'Marlo', 'Nell', 'Orrin', 'Pim', 'Quill'],
+
+    // ---- the table, section 7 (phase 2). Starting worths, each derived in the brief so that a term
+    // is worth about what it costs the giver. Not tuned at the table (TUNING.md) ----
+    table: {
+      /** A party takes a deal when what it gets is worth at least what it gives times
+       *  (`base` less `perStanding` for each point of standing, less `agent` with an agent living
+       *  there), and never less than `least`: at +6 an even deal, at -3 thirty per cent over. */
+      factor: { base: 1.2, perStanding: 0.03, agent: 0.1, least: 0.7 },
+      /** Default lengths, in turns. A truce is the 48 turns peace begins with. */
+      turns: { line: 48, passage: 24, purchase: 24, tribute: 24, recall: 24, pact: 48, truce: 48 },
+      /** An agreement with no end of its own (an agent, a pledge, a joint war) is kept as running
+       *  to this turn: far past any game, and a number a save can hold. */
+      forever: 1000000,
+      /** What each term is worth in gold. A line: to Harrow so much a turn, to others less (a turn
+       *  of a line is about a tile a rival might have founded on). Passage a turn. A standing
+       *  purchase: `contract` a turn to Vane and Marlow on top of its margin. Maps: for each tile
+       *  shown, to at most `mapsMost`. An agent, to the host. A recall: to Sable a turn, to others.
+       *  A defence pact: a turn for each settlement the other holds. A joint war: so much for each
+       *  point of the war it adds, reckoned at `jointWarPoints` until the war meter (phase 3) says
+       *  how many. A settlement: for each person in it, plus its buildings at what they cost
+       *  (`frame` and `tooling` in gold). A pledge. Goods they want count `wanted` times. */
+      worth: {
+        lineHarrow: 15, line: 5, passage: 2, contract: 3, map: 1, mapsMost: 200, agent: 40, recallSable: 10, recall: 4,
+        pact: 3, jointWarPoint: 20, jointWarPoints: 5, cedePerson: 150, frame: 3, tooling: 8, pledge: 400, wanted: 1.25,
+      },
+      /** A truce is worth to a rival at war what the war is costing it: `trucePoint` for each armed
+       *  unit the player fields beyond the war parties it can field itself (its strength over
+       *  `strengthPerParty`), and that much against, where it is the stronger. */
+      trucePoint: 20, strengthPerParty: 4,
+      /** What the player's side of a deal is reckoned at, for the machine players and the offer
+       *  cards: an agreement in force is +2 standing, which gifts price at 60 gold a point. */
+      goodwill: 120,
+      /** A rival's purse, for what it can pay: it gathers `income` gold a turn for each of its
+       *  people, up to `perPop` each. And the most of a good it lives by that it can send at once,
+       *  or each turn under a purchase, for each of its people. */
+      purse: { income: 0.5, perPop: 40 },
+      goods: { perPop: 6, perPopATurn: 0.5 },
+      /** The table's steps for the things a player dials: goods, gold, a price. */
+      steps: { goods: 5, gold: 20, price: 1, purchase: 5, purchaseMost: 20, tribute: 5 },
+      /** A standing purchase or tribute unfilled this many turns running is a problem card; on the
+       *  turn after, it is broken. */
+      missedCard: 3, missedBreak: 4,
+      /** Passage: an armed unit of the player's on a rival's ground without it wears on them this
+       *  much a turn, to at most `most`, and mends at `mend` once it leaves. */
+      trespass: { rate: 0.1, most: 2, mend: 0.05 },
+      /** A raider of the player's this near a rival's settlement or ship has been seen by them. */
+      raiderSeenWithin: 4,
+      /** A settlement handed over by treaty: one colonist for every so many of its abstract people,
+       *  and never fewer than one. */
+      cedePeople: 2,
+    },
+    /** Word from the rivals, section 7. Deadlines are `deadline` turns; a demand refused, or met
+     *  with silence, costs `refused`; an accusation comes at most once in `again` turns and the
+     *  same demand once in `demandAgain`.
+     *  A bluff called and found empty costs the accuser `bluff` with everyone. A rival that has
+     *  met the player makes an offer every `offerEvery` turns (`offerAfterNo` after one declined
+     *  or left to lapse) while it stands at `offerAt` or better; after `pledgeAfter` of the game one that stands at `pledgeAt` offers its ships. A
+     *  price is kept up for `floorTurns` (a year, as the demand says: twelve turns) and ground is
+     *  left alone for `pullBackTurns`. */
+    word: {
+      deadline: 3, refused: { weight: -3, turns: 24 }, again: 24, demandAgain: 60, bluff: { weight: -1, turns: 24 },
+      offerEvery: 36, offerAfterNo: 48, offerAt: 0, pledgeAfter: 1 / 3, pledgeAt: 5, floorTurns: 12, pullBackTurns: 24,
+      /** A demand to pull back names the tiles worked nearest them, and no more than this many. */
+      pullBackMost: 3,
+      /** An offer to buy: this share of what the player makes of the good each turn, at up to this
+       *  much over what the Company pays. */
+      purchaseShare: 0.6, purchasePremium: 1.1,
+    },
+    /** The rivals' dealings with each other, section 7. Each pair talks every `talkEvery` turns.
+     *  What wears between them: crowding as with the player; Sable's raiders on the others' ships,
+     *  `raiding` a turn to `raidingMost`; and the largest of them, by `bigger`. One declares on
+     *  another at `warAt`; a war between them lasts `warTurns` and drains `warDrain` of strength a
+     *  turn from each. The pact against a player who takes too much: `taken` settlements within
+     *  `within` turns, or `share` of all the settlements on the map, for `turns`. A partner in a
+     *  defence pact wears `pactDrain` of strength a turn off whoever is at war with the other. */
+    between: {
+      talkEvery: 12, tenseAt: -3, warAt: -8, raiding: 0.03, raidingMost: 3, bigger: -1, warTurns: 36, warDrain: 0.05,
+      coalition: { taken: 2, within: 48, share: 1 / 3, turns: 48 }, pactDrain: 0.1,
+    },
+    /** A rival plans its next founding once its progress toward it passes this share, so an agent
+     *  has something to report. */
+    planAt: 0.5,
   },
 
   // -------------------------------------------------------------------------------------------
@@ -827,12 +922,15 @@ export const C = {
     /** Meetings, ledgers, good faith and gifts (src/sim/diplomacy.ts). Off, the rivals drift by
      *  chance as they did and nobody is met. */
     diplomacy: true,
-    /** The deal table, phase 2 of the diplomacy build. Off, the first meetings leave out the
-     *  answers that promise an offer, and a party's sheet shows the offer as not yet. */
-    diplomacyTable: false,
-    /** War aims and conquest (phase 3) and agents with rivals (phase 2): not yet on a party's sheet. */
+    /** The deal table, word with a deadline and the rivals' dealings with each other, phase 2 of
+     *  the diplomacy build (src/sim/table.ts, word.ts, between.ts). Off, the first meetings leave
+     *  out the answers that promise an offer, a party's sheet shows the offer as not yet, nothing
+     *  is proposed either way and the rivals agree nothing among themselves. */
+    diplomacyTable: true,
+    /** War aims and conquest (phase 3): not yet on a party's sheet. */
     diplomacyWar: false,
-    diplomacyAgents: false,
+    /** Agents with rivals (phase 2). Off, no agent is placed and none reports. */
+    diplomacyAgents: true,
     fogOfWar: true,                // on since the fog opening, see DECISIONS.md
     massiveValidated: false,       // generated but unvalidated, section 12
   },

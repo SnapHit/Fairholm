@@ -10,10 +10,10 @@
 // stored in the state about the policy; a policy reads the state fresh every turn.
 
 import { C, difficultyOf } from './constants'
-import type { GameState, Settlement, Colonist, Job, BuildingLine, TileGood, GoodId, Unit, BuildId, MapSize } from './state'
+import type { GameState, Settlement, Colonist, Job, BuildingLine, TileGood, GoodId, Unit, BuildId, MapSize, Deal } from './state'
 import type { Action } from './actions'
 import { applyAction } from './actions'
-import { openingAction, playerLander, bestSites } from './autopilot'
+import { openingAction, playerLander, bestSites, nearbyFrontier } from './autopilot'
 import { tileOffers, tileYield, workableTiles, buildingWorkers, workerOutput, clerksRequired, goldPassageCost } from './labour'
 import { foundingProblem, buildable, storageCapacity, isCoastalSettlement } from './settlement'
 import { sellPrice, buyPrice } from './market'
@@ -21,6 +21,11 @@ import { nationalResolve } from './grievance'
 import { neighbours8, isLand, dist, isCoastal } from './worldgen'
 import { isArmed, isHull, isCompany, isAfloat } from './units'
 import { attackOdds, isHostileTo } from './military'
+import { lineCrossedAt, promised, diplomacyOf, hasMet, charterParty } from './ledger'
+import { meetingScript } from './meetings'
+import { worthToYou, weigh, tip } from './table'
+import { isInputHere } from './market'
+import { surplusRuleFor } from './settlement'
 
 export type Policy = 'lazy' | 'competent' | 'strong'
 export const POLICIES: Policy[] = ['lazy', 'competent', 'strong']
@@ -322,7 +327,10 @@ function sellLots(s: GameState, st: Settlement, policy: Policy) {
     if (!p.traded || g === 'tooling' || g === 'arms' || g === 'horses' || g === 'instruments') continue
     if (s.company.embargoed.includes(g)) continue
     const isInput = PRODUCTION.some(line => st.buildings[line] > 0 && (C.buildings.lines[line].input === g || C.buildings.lines[line].secondInput === g))
-    const keep = isInput ? st.orders.surplus.threshold * 2 : 0
+    // what a standing purchase is owed each turn is kept back, over what the surplus rule keeps: a
+    // promise to another charter comes before the Company
+    const owed = promised(s, g)
+    const keep = Math.max(isInput ? st.orders.surplus.threshold * 2 : 0, owed > 0 ? surplusRuleFor(st, g).threshold * (isInput ? 2 : 1) + owed * C.autopilot.diplomacy.keepTurns : 0)
     const surplus = st.stock[g] - keep
     if (surplus < C.market.lotSize) continue
     // not into a price the colony itself has walked down
@@ -338,10 +346,12 @@ function sellLots(s: GameState, st: Settlement, policy: Policy) {
 /** The best ground for a new settlement within reach of the one sending the settler: the first of
  *  `bestSites` (src/sim/autopilot.ts), which the interface rings for the player's own settlers. */
 function bestSite(s: GameState, from: Settlement): number | null {
-  return bestSites(s, from, 1)[0] ?? null
+  // never inside a line agreed with another charter: a machine that makes agreements keeps them
+  return bestSites(s, from, 4).find(t => !lineCrossedAt(s, t)) ?? null
 }
 
-function settlers(s: GameState): Unit[] { return s.units.filter(u => u.owner === 0 && u.kind === 'colonist') }
+/** Colonists out to found. One out scouting (below) is not a settler. */
+function settlers(s: GameState): Unit[] { return s.units.filter(u => u.owner === 0 && u.kind === 'colonist' && u.order?.kind !== 'explore' && !scoutBound(s, u)) }
 
 function sendSettlers(s: GameState, k: Knobs) {
   const own = mine(s)
@@ -351,7 +361,7 @@ function sendSettlers(s: GameState, k: Knobs) {
     if (u.order && u.order.kind === 'goto' && u.tile !== u.order.tile) continue
     // one walking to a settlement joins it on arrival; it is not a settler
     if (u.order && u.order.kind === 'goto' && s.settlements.some(st => st.tile === (u.order as { tile: number }).tile)) continue
-    if (!s.settlements.some(st => st.tile === u.tile) && foundingProblem(s, u.tile) === null && own.length < target) { tryAction(s, { t: 'found', unit: u.id }); continue }
+    if (!s.settlements.some(st => st.tile === u.tile) && foundingProblem(s, u.tile) === null && !lineCrossedAt(s, u.tile) && own.length < target) { tryAction(s, { t: 'found', unit: u.id }); continue }
     // nowhere to found here after all: look again from the nearest settlement
     const near = own.slice().sort((a, b) => dist(s.world.width, a.tile, u.tile) - dist(s.world.width, b.tile, u.tile))[0]
     const site = near ? bestSite(s, near) : null
@@ -540,22 +550,206 @@ function steer(s: GameState, k: Knobs, policy: Policy) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The other charters: go and find them, answer them, and take what is worth taking
+// (build brief "diplomacy and conquest", section 14, phase 2)
+// ---------------------------------------------------------------------------------------------
+
+/** Answer a first meeting. Lazy takes the first answer, as the cards' follower does. The others
+ *  take the answer that leads to dealing: a line with Harrow for the competent player and trade
+ *  for the strong one, prices kept friends with Vane and Marlow, raiders recalled with Sable. */
+function answerMeetings(s: GameState, policy: Policy) {
+  const id = s.diplomacy?.meeting
+  if (!id) return
+  let choice = 0
+  if (policy !== 'lazy') {
+    const script = meetingScript(s, id)
+    const want = policy === 'strong' ? ["Then let's trade.", "Let's keep our prices friends."] : ["Let's keep our prices friends."]
+    // while a charter is still nowhere to be seen, Sable is asked who else is on this water
+    if (s.charters.some(c => !c.player && !hasMet(s, charterParty(c.id)) && charterParty(c.id) !== id && !s.settlements.some(x => x.owner === c.id && x.seen))) want.push('Who else is on this water?')
+    const at = script ? script.answers.findIndex(a => want.includes(a.label)) : -1
+    if (at >= 0) choice = at
+  }
+  tryAction(s, { t: 'answerMeeting', choice })
+}
+
+/** Whether the colony makes enough of a good each turn to keep a standing purchase of it, and uses
+ *  none of it itself: never timber, nor what a workshop of its own works. */
+function makes(s: GameState, g: GoodId, amount: number): boolean {
+  if (g === 'timber' || mine(s).some(st => isInputHere(st, g))) return false
+  return mine(s).reduce((a, st) => a + (st.lastProduced[g] ?? 0), 0) >= amount
+}
+
+/** Keep what was agreed: a standing purchase or a payment that went unfilled last turn is made good
+ *  at once, from the stores or by buying the shortfall, as its card offers. */
+function keepWord(s: GameState, policy: Policy) {
+  if (policy === 'lazy') return
+  for (const a of diplomacyOf(s).agreements) if ((a.missed ?? 0) > 0) tryAction(s, { t: 'makeGood', agreement: a.id })
+}
+
+/** Sit down at the table now and then with each charter met and at peace, and put what is plainly
+ *  worth having: maps, raiders kept home both ways, and, for the competent player, a line. Only what
+ *  they will take as it stands, or with a little gold on top that the purse can spare. */
+function dealOut(s: GameState, policy: Policy) {
+  if (policy === 'lazy' || !C.flags.diplomacyTable) return
+  const D = C.autopilot.diplomacy
+  for (const ch of s.charters) {
+    if (ch.player || ch.fell || ch.relation !== 'peace') continue
+    const id = charterParty(ch.id)
+    if (!hasMet(s, id) || (s.turn + ch.id * 3) % D.dealEvery !== 0) continue
+    const inForce = (term: string) => diplomacyOf(s).agreements.some(a => a.party === id && a.term === term)
+    const deals: Deal[] = []
+    deals.push({ give: [], ask: [], both: [{ kind: 'maps' }] })
+    if (!inForce('recall')) deals.push({ give: [{ kind: 'recall' }], ask: [{ kind: 'recall' }], both: [] })
+    if (policy === 'competent' && !inForce('line') && !mine(s).some(st => lineWouldCross(s, ch.id, st.tile))) deals.push({ give: [], ask: [], both: [{ kind: 'line' }] })
+    for (const deal of deals) {
+      if (weigh(s, id, deal).problem) continue
+      let put = deal
+      if (!weigh(s, id, put).ok) {
+        const t = tip(s, id, deal)
+        const gold = t ? t.deal.give.filter(x => x.kind === 'gold').reduce((a, x) => a + (x.amount ?? 0), 0) : 0
+        if (!t || t.deal.give.length + t.deal.ask.length + t.deal.both.length < deal.give.length + deal.ask.length + deal.both.length + (gold ? 1 : 0)) continue
+        if (gold > D.sweetener || gold > s.charters[0].gold * D.goldShare) continue
+        put = t.deal
+      }
+      if (tryAction(s, { t: 'propose', party: id, deal: put })) break
+    }
+  }
+}
+
+/** Whether a settlement of the player's already stands inside what a line with a charter would
+ *  keep clear: such a line could be agreed, and would be nothing but a way to break one. */
+function lineWouldCross(s: GameState, charter: number, tile: number): boolean {
+  return s.settlements.some(st => st.owner === charter && dist(s.world.width, st.tile, tile) <= C.diplomacy.line.radius)
+}
+
+/** At war with another charter, sue for peace at the table: a truce, and where they want more for
+ *  it, the gold they name, if the purse has it. */
+function seekPeace(s: GameState, policy: Policy) {
+  if (policy === 'lazy' || !C.flags.diplomacyTable) return
+  for (const ch of s.charters) {
+    if (ch.player || ch.fell || ch.relation !== 'war') continue
+    const id = charterParty(ch.id)
+    if (!hasMet(s, id)) continue
+    const deal: Deal = { give: [], ask: [], both: [{ kind: 'truce' }] }
+    if (weigh(s, id, deal).ok) { tryAction(s, { t: 'propose', party: id, deal }); continue }
+    const t = tip(s, id, deal)
+    if (t && t.deal.both.some(x => x.kind === 'truce')) tryAction(s, { t: 'propose', party: id, deal: t.deal })
+  }
+}
+
+/** Answer word that is waiting. A demand is met and an accusation denied; an offer is taken when it
+ *  is worth something by the game's own reckoning and can be kept: a standing purchase only of a
+ *  good the colony makes that much of every turn. Lazy says nothing, and silence answers for it. */
+function answerWord(s: GameState, policy: Policy) {
+  if (policy === 'lazy') return
+  for (const m of [...diplomacyOf(s).messages]) {
+    if (m.kind !== 'offer') { tryAction(s, { t: 'answerWord', message: m.id, choice: 0 }); continue }
+    const deal = m.deal
+    const keepable = !!deal && deal.give.every(t => t.kind !== 'purchase' || makes(s, t.good!, (t.amount ?? 0) * C.autopilot.diplomacy.makesOver))
+      && !deal.both.some(t => t.kind === 'jointWar') && !deal.give.some(t => t.kind === 'gold' && (t.amount ?? 0) > s.charters[0].gold * C.autopilot.diplomacy.goldShare)
+    // one pledge of ships is enough, and only out of a purse that can spare it twice over
+    const pledge = !!deal && deal.ask.some(t => t.kind === 'pledge')
+    const spare = !pledge || (!diplomacyOf(s).agreements.some(a => a.term === 'pledge') && deal!.give.filter(t => t.kind === 'gold').reduce((a, t) => a + (t.amount ?? 0), 0) * C.autopilot.diplomacy.pledgePurse <= s.charters[0].gold)
+    const take = !!deal && keepable && spare && worthToYou(s, m.party, deal) > 0
+    if (!take || !tryAction(s, { t: 'answerWord', message: m.id, choice: 0 })) tryAction(s, { t: 'answerWord', message: m.id, choice: 1 })
+  }
+}
+
+/** A colonist on its way to stand beside another charter's settlement: one out scouting, walking to
+ *  a charter it knows of and has not met. */
+function scoutBound(s: GameState, u: Unit): boolean {
+  if (!u.order || u.order.kind !== 'goto') return false
+  const to = u.order.tile
+  return s.settlements.some(x => x.owner > 0 && dist(s.world.width, x.tile, to) <= 1)
+}
+
+/** Go and look for the other charters: once the first settlement can spare someone, one colonist
+ *  walks out to explore, and to any charter it has been told of or shown on a map, until every
+ *  charter has been met or the looking has gone on long enough, and then walks home. The boat the
+ *  lander carried looks along the coast near home meanwhile. A player learns who else is on the
+ *  coast the same way. */
+function scout(s: GameState, k: Knobs, policy: Policy) {
+  if (policy === 'lazy' || !C.flags.diplomacy) return
+  const own = mine(s)
+  const landing = landingOf(s)
+  if (!landing) return
+  const w = s.world.width
+  const D = C.autopilot.diplomacy
+  const founded = s.telemetry.founded ?? s.turn
+  const target = k.settlements[s.settings.size as MapSize]
+  const unmet = s.charters.some(c => !c.player && !c.fell && !hasMet(s, charterParty(c.id)))
+  const looking = unmet && s.turn - founded >= D.scoutAfter && s.turn - founded < gameTurns(s) * D.scoutFor && !s.declaration?.declared
+  // one standing somewhere with nothing to do, away from home, where it cannot found: it goes on looking
+  if (looking) for (const u of s.units.filter(x => x.owner === 0 && x.kind === 'colonist' && !x.order && !x.path.length)) {
+    if (own.some(st => st.tile === u.tile)) continue
+    if (foundingProblem(s, u.tile) === null && !lineCrossedAt(s, u.tile) && own.length < target) continue
+    tryAction(s, { t: 'setUnitOrder', unit: u.id, order: { kind: 'explore' } })
+  }
+  const out = s.units.filter(u => u.owner === 0 && u.kind === 'colonist' && (u.order?.kind === 'explore' || scoutBound(s, u)))
+  if (looking) {
+    // the boat the lander carried looks along the coast near home while there is any of it unseen
+    for (const u of s.units.filter(x => x.owner === 0 && x.kind === C.lander.boat && !x.order && !Object.keys(x.cargo).length)) {
+      if (nearbyFrontier(s, u).length) tryAction(s, { t: 'setUnitOrder', unit: u.id, order: { kind: 'explore' } })
+    }
+    // a charter known of and not yet met (shown on a map, or told of): walk to where it is
+    for (const u of out) {
+      if (u.order?.kind !== 'explore') continue
+      const known = s.settlements.filter(x => x.owner > 0 && x.seen && !hasMet(s, charterParty(x.owner)) && s.diplomacy?.meeting !== charterParty(x.owner) && dist(w, x.tile, u.tile) > 1)
+        .sort((a, b) => dist(w, a.tile, u.tile) - dist(w, b.tile, u.tile))
+      for (const st of known) {
+        const beside = neighbours8(w, s.world.height, st.tile).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain')
+          .sort((a, b) => dist(w, a, u.tile) - dist(w, b, u.tile))[0]
+        if (beside !== undefined && tryAction(s, { t: 'moveUnit', unit: u.id, path: [beside] })) break
+      }
+    }
+    if (!out.length && landing.colonists.length >= D.scoutAtPop && own.length >= D.scoutSettlements) {
+      let pick = -1, pv = Infinity
+      for (let i = 0; i < landing.colonists.length; i++) {
+        const c = landing.colonists[i]
+        if (c.standing === 'master') continue
+        const v = c.job.kind === 'idle' ? 0 : c.job.kind === 'tile' ? tileYield(s, c.job.tile, c.job.good, c) * (c.job.good === 'food' ? 3 : 1) : 6
+        if (v < pv) { pv = v; pick = i }
+      }
+      if (pick >= 0) tryAction(s, { t: 'equip', settlement: landing.id, colonist: pick, as: 'colonist', order: { kind: 'explore' } })
+    }
+  } else {
+    // home again: to the nearest settlement, and back on the roster there
+    for (const u of out) {
+      const near = own.slice().sort((a, b) => dist(w, a.tile, u.tile) - dist(w, b.tile, u.tile))[0]
+      if (near) tryAction(s, { t: 'moveUnit', unit: u.id, path: [near.tile] })
+    }
+  }
+  // a colonist standing in a settlement with nothing to do and nowhere left to found: back on the
+  // roster (one home from scouting, or a settler with no ground to go to)
+  for (const u of s.units.filter(x => x.owner === 0 && x.kind === 'colonist' && !x.order && !x.path.length)) {
+    const at = own.find(st => st.tile === u.tile)
+    if (at && (own.length >= target || bestSite(s, at) === null)) tryAction(s, { t: 'disband', unit: u.id })
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // The turn
 // ---------------------------------------------------------------------------------------------
 
-/** Everything the policy does in one turn, before the turn ends. The caller ends the turn. */
-export function policyTurn(s: GameState, policy: Policy) {
+/** Everything the policy does in one turn, before the turn ends. The caller ends the turn. With
+ *  `mute`, word from the other charters is left unanswered, so every deadline runs out in silence:
+ *  for the test that the queue keeps under its ceiling whatever the rivals send. */
+export function policyTurn(s: GameState, policy: Policy, opts: { mute?: boolean } = {}) {
   const k: Knobs = C.autopilot.policies[policy] as Knobs
   if (!playOpening(s)) return
-  // a first meeting is answered before anything else, by its first answer: the machine players
-  // take no stance toward anyone yet (the table and the two roads with the Crew give them one)
-  if (s.diplomacy?.meeting) { try { applyAction(s, { t: 'answerMeeting', choice: 0 }) } catch { /* none open after all */ } }
+  // a first meeting is answered before anything else, and word that is waiting after it
+  answerMeetings(s, policy)
+  if (!opts.mute) answerWord(s, policy)
+  keepWord(s, policy)
+  seekPeace(s, policy)
+  dealOut(s, policy)
   answerDemands(s, k, policy)
   for (const st of mine(s)) {
     keepBuilding(s, st, k, policy)
     assignWorkers(s, st, k, policy)
     sellLots(s, st, policy)
   }
+  scout(s, k, policy)
   if (policy !== 'lazy' || mine(s).length < k.settlements[s.settings.size as MapSize]) sendSettlers(s, k)
   steer(s, k, policy)
   spend(s, k, policy)

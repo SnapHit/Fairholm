@@ -15,7 +15,7 @@ import { spawnHostile } from './military'
 import { isArmed, isHull, findPath, advance, maxMoves } from './units'
 import { bestLanding } from './autopilot'
 import { canSee } from './fog'
-import { inForce, charterParty } from './ledger'
+import { inForce, charterParty, recordOf, record, priceFloor } from './ledger'
 
 const RIVAL_GOODS: GoodId[] = ['timber', 'ore', 'metal', 'linen', 'cordage', 'dye', 'attar', 'horses', 'flax', 'hemp', 'madder']
 
@@ -98,10 +98,13 @@ function viableSite(s: GameState, tile: number): boolean {
   return food >= 2
 }
 
-function expand(s: GameState, id: number, ctx: TurnContext) {
+/** Where a rival would found next: ground three to six tiles from one of its settlements, clear of
+ *  the player's by the usual berth, or by a line's reach where one is agreed. Null where there is
+ *  none. */
+function planSite(s: GameState, id: number, ctx: TurnContext): number | null {
   const w = s.world.width
   const own = rivalSettlements(s, id)
-  if (!own.length) return
+  if (!own.length) return null
   const from = pick(ctx.rngPlay, own)
   const cands: number[] = []
   for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
@@ -110,12 +113,28 @@ function expand(s: GameState, id: number, ctx: TurnContext) {
     const i = z * w + x
     const d = Math.max(Math.abs(dx), Math.abs(dz))
     if (d < 3 || d > 6) continue
-    // a line agreed with the player is kept: nothing founded within its reach of theirs
-    const clear = inForce(s, charterParty(id), 'line') ? C.diplomacy.line.radius + 1 : 4
-    if (viableSite(s, i) && !s.settlements.some(st => st.owner === 0 && dist(w, st.tile, i) < clear)) cands.push(i)
+    if (siteStands(s, id, i)) cands.push(i)
   }
-  if (!cands.length) return
-  const tile = pick(ctx.rngPlay, cands)
+  if (!cands.length) return null
+  return pick(ctx.rngPlay, cands)
+}
+
+/** Whether a rival may still found on a tile: fit ground, and clear of the player's settlements. A
+ *  line agreed with the player is kept: nothing founded within its reach of theirs. */
+function siteStands(s: GameState, id: number, tile: number): boolean {
+  const clear = inForce(s, charterParty(id), 'line') ? C.diplomacy.line.radius + 1 : 4
+  return viableSite(s, tile) && !s.settlements.some(st => st.owner === 0 && dist(s.world.width, st.tile, tile) < clear)
+}
+
+function expand(s: GameState, id: number, ctx: TurnContext) {
+  const own = rivalSettlements(s, id)
+  if (!own.length) return
+  // where it had made up its mind to found, if that still stands (an agent with them reports it);
+  // otherwise wherever it can
+  const planned = C.flags.diplomacy ? recordOf(s, charterParty(id)).plan : null
+  if (planned !== null) record(s, charterParty(id)).plan = null
+  const tile = planned !== null && siteStands(s, id, planned) ? planned : planSite(s, id, ctx)
+  if (tile === null) return
   const ch = s.charters[id]
   const st = foundSettlement(s, tile, id, [], `${ch.name.split(' ')[0]} ${['Reach', 'Cross', 'Ford', 'Stand', 'Hollow', 'Rise', 'Bank', 'Gate'][own.length % 8]}`)
   st.abstractPop = 2
@@ -174,6 +193,11 @@ export const rivalsSystem: System = {
       const rivalTotal = s.settlements.filter(x => x.owner > 0).length
       const cap = C.rivals.settlementCap[s.settings.size]
       ch.expansion += C.rivals.expansionBase * diff.rivalExpansion * (0.7 + next(ctx.rngPlay) * 0.6) / drag
+      // once it is well on the way, it makes up its mind where (an agent with them reports it)
+      if (C.flags.diplomacy && ch.expansion >= C.diplomacy.planAt && rivalTotal < cap && recordOf(s, charterParty(ch.id)).plan === null) {
+        const site = planSite(s, ch.id, ctx)
+        if (site !== null) record(s, charterParty(ch.id)).plan = site
+      }
       if (ch.expansion >= 1 && rivalTotal < cap) { ch.expansion = 0; expand(s, ch.id, ctx) }
       else if (ch.expansion >= 1) ch.expansion = 1
       // market footprint: they sell into their own table, and a fraction couples into the player's
@@ -182,7 +206,8 @@ export const rivalsSystem: System = {
         const g = pick(ctx.rngPlay, RIVAL_GOODS)
         const units = pop * C.rivals.marketFootprintPerPop * 0.5
         if (table && table[g]) { table[g].pressure += units; recompute(table[g], g) }
-        if (player[g]) { player[g].pressure += units * C.market.rivalCoupling; recompute(player[g], g) }
+        // a price the player keeps up at a rival's asking, the rivals keep up too (src/sim/word.ts)
+        if (player[g] && priceFloor(s, g) === null) { player[g].pressure += units * C.market.rivalCoupling; recompute(player[g], g) }
       }
       // relations. With diplomacy on, each rival's ledger decides (src/sim/diplomacy.ts, which runs
       // next): crowding and undercutting wear on it turn by turn, and nothing is left to chance.
