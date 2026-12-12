@@ -21,6 +21,7 @@ import { sellPrice } from './market'
 import { syncWorkedTiles } from './settlement'
 import { defaultJob } from './labour'
 import { ensureDiplomacy, diplomacyOf, charterParty, crewParty, COMPANY, hasMet, remember, record, livesBy, inForce } from './ledger'
+import { crewWalkOut } from './crew'
 
 /** Whether wars have aims, a meter, sieges and falls: the diplomacy flag and its own. */
 export function warOn(): boolean { return C.flags.diplomacy && C.flags.diplomacyWar }
@@ -477,6 +478,8 @@ export function chooseFall(s: GameState, settlement: number, choice: FallChoice,
 
 /** A settlement the player kept rises: it goes back to the charter it was taken from. */
 export function rises(s: GameState, st: Settlement, ctx: TurnContext) {
+  // one that was a settlement of the Crew: its people walk out, to their own (src/sim/crew.ts)
+  if (st.bitter?.crew !== undefined) { crewWalkOut(s, st, ctx); return }
   const from = st.bitter?.from ?? -1
   const ch = s.charters[from]
   if (!ch || ch.player) { delete st.bitter; return }

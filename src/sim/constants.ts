@@ -522,6 +522,14 @@ export const C = {
      *  other side makes for, takes peace on its own terms the moment they are conceded, and pays
      *  theirs where that is no more than `goldShare` of the purse. */
     conquest: { from: 0.12, until: 0.36, settlements: 2, crowds: 6, reach: 8, base: 5, units: 2, gold: 100, storm: 0.6, goldShare: 0.5 },
+    /** The two machine players of the Crew's test (src/sim/policy.ts, build brief "diplomacy and
+     *  conquest", section 9), each the competent policy and one stance. The taker raises one
+     *  mounted unit `after` turns from the founding, buying what it lacks while gold stays above
+     *  `gold`, and raids, takes and demands tribute where its odds are `odds` or better. The trader
+     *  sends a gift worth `gift` points to each settlement it has met while gold stays above
+     *  `gold`, places an agent, offers its surplus to any within reach, and takes a guide and
+     *  protection where they are to be had. */
+    crew: { after: 12, gold: 80, odds: 0.6, gift: 2 },
     /** A coastal site is worth this much more than an inland one: it can consign by itself. */
     coastalSiteBonus: 10,
     /** A site within this many tiles of a rival's settlement is left alone. */
@@ -812,6 +820,13 @@ export const C = {
       talkEvery: 12, tenseAt: -3, warAt: -8, raiding: 0.03, raidingMost: 3, bigger: -1, warTurns: 36, warDrain: 0.05,
       coalition: { taken: 2, within: 48, share: 1 / 3, turns: 48 }, pactDrain: 0.1,
     },
+    /** An ultimatum before war (section 7, settled 13 December 2026). Where a broken agreement
+     *  would take a charter to war, it sends word instead, with `deadline` turns to answer. The
+     *  price is what a war to make the player pay would ask (C.war.rival.payPerPerson a head,
+     *  between twice that and payMost). Paid, standing is put `above` its declaring mark and the
+     *  matter is closed; for a line crossed, the tiles worked inside it are left alone for
+     *  `lineTurns` as well. */
+    ultimatum: { deadline: 6, above: 1, lineTurns: 24 },
     /** A rival plans its next founding once its progress toward it passes this share, so an agent
      *  has something to report. */
     planAt: 0.5,
@@ -863,6 +878,69 @@ export const C = {
      *  price for a point: the player's joining theirs is reckoned at one point for each armed land
      *  unit the player fields, to `joinMost`. */
     beside: { perTurn: 0.25, most: 3, joinMost: 5 },
+  },
+
+  // -------------------------------------------------------------------------------------------
+  // The Crew, take or trade: the build brief "diplomacy and conquest" (docs/builds), section 9,
+  // phase 4. Starting points with their reasons. The hoard, the bounty, the trade premium and the
+  // joining conditions were tuned once at the phase's gate against two machine players
+  // (DECISIONS.md, TUNING.md); nothing here has been tuned by a person at the table.
+  // -------------------------------------------------------------------------------------------
+  crew: {
+    /** Each settlement's people, and the cores and attar it never shipped to the Company: worked
+     *  out from its id and tile, so worldgen is untouched and a loaded game reads the same numbers
+     *  as a new one. At open prices a hoard is about 1,000 to 2,000 gold: a raid on one settlement
+     *  should pay about what trading with it pays over the first third of a small game. */
+    pop: { min: 6, max: 12 },
+    hoard: { cores: { min: 40, max: 80 }, attar: { min: 20, max: 40 } },
+    /** The Company's bounty on every core taken from them, paid at once: about half the open
+     *  price. While one was paid in the last `bountyTurns`, the player's own people's grievance
+     *  gathers at `bountyGrievance`: it is hard to resent the Company while doing its work. */
+    bounty: 8,
+    bountyTurns: 24,
+    bountyGrievance: 0.75,
+    /** Wardens: `base` and `perAlarm` for each whole point of alarm, rounded down, of militia
+     *  strength; mounted, and of an outrider's, at a settlement whose speaker leads them (madder)
+     *  or once `mountedAt` stand. The one who fights is stronger by `beside` for each other still
+     *  standing. One beaten is back on their feet after `regroup` turns. */
+    wardens: { base: 1, perAlarm: 3, mountedAt: 3, beside: 0.25, regroup: 6 },
+    /** A raid carries off `share` of the hoard that is left. The settlement raided fortifies: a
+     *  wall of `works` tiers, and its wardens hardened. */
+    raid: { share: 0.5, works: 1 },
+    /** Taken: one colonist for every `peoplePer` of its people, bitter as any kept settlement. */
+    take: { peoplePer: 2 },
+    /** What taking costs. Every Crew settlement hears: `weight` for `turns` with each, alarm up
+     *  `alarm`. The settlement itself remembers it as `struck`, and neither trades nor teaches
+     *  while it does. Charters and the Company hear of a settlement taken as of any conquest. */
+    heard: { weight: -3, turns: 96, alarm: 0.3, struck: -6 },
+    /** Tribute: demanded with an armed unit beside them, and paid where a raid by that unit would
+     *  win at `yieldAt` or better. Their crop at their store rate and `cores` a turn from the hoard
+     *  while it lasts, for as long as their alarm stays above C.predecessors.alarmRefuse. A demand
+     *  met puts their alarm to at least `alarmTo`; each turn of tribute raises every Crew
+     *  settlement's alarm by `alarm`; and with no armed unit of the player's within `within` tiles
+     *  the fear fades by `fade` a turn. */
+    tribute: { cores: 2, alarm: 0.01, yieldAt: 0.5, alarmTo: 0.7, fade: 0.03, within: 2 },
+    /** A hostile settlement's wardens ride against the player's worked ground within `reach`
+     *  tiles every `every` turns: improvements undone, and the tile lost for `season` turns. A tile
+     *  is safe while an armed unit of the player's, or a warden posted, stands in its settlement. */
+    outlying: { reach: 3, every: 8, season: 6 },
+    /** Trade premiums: this much more for each point of standing above nought, to at most `most`,
+     *  on top of C.predecessors.wealthPriceCap. */
+    premium: { perPoint: 0.05, most: 0.4 },
+    /** A guide lifts the fog `radius` tiles round each of the `sites` best stretches of ground to
+     *  found on within `reach` tiles of them, and along the way there. It costs `gold`, a gift's
+     *  price for a point, or nothing where a gift is still remembered. */
+    guide: { reach: 8, sites: 3, radius: 2, gold: 60 },
+    /** Protection: a warden posted at a settlement of the player's within `reach` tiles, for
+     *  `turns`, paid in their crop at their store rate each turn. Its people resist `resist` times
+     *  as hard with a warden among them. Unpaid `unpaid` turns running, the warden goes home. */
+    protection: { reach: 6, turns: 24, resist: 2, unpaid: 3 },
+    /** Joining: asked when standing is `standing` or better, an agent has lived there
+     *  `agentTurns`, alarm is below `alarm`, and no Crew settlement has been taken, raided or made
+     *  to pay in the last `quiet` turns. Its people come as free colonists, one for every
+     *  `peoplePer`, `masters` of them masters of its crop. Asked again `askEvery` turns after a
+     *  "not yet". The Company then asks `gold`, or `charge` on its charge. */
+    joining: { standing: 8, agentTurns: 10, alarm: 0.2, quiet: 96, peoplePer: 1, masters: 2, askEvery: 24, gold: 200, charge: 0.05 },
   },
 
   // -------------------------------------------------------------------------------------------
@@ -1000,6 +1078,13 @@ export const C = {
     diplomacyWar: true,
     /** Agents with rivals (phase 2). Off, no agent is placed and none reports. */
     diplomacyAgents: true,
+    /** The Crew's two roads, phase 4 (src/sim/crew.ts): hoards, wardens, raids, taking, tribute,
+     *  guides, protection, joining and the premiums that grow with standing. Off, a Crew settlement
+     *  can be neither raided nor dealt with beyond the trade it always had, and the game runs. */
+    diplomacyCrew: true,
+    /** An ultimatum before war. Off, a break that takes a charter to its declaring mark is war
+     *  after a turn's warning, as phases 1 to 3 had it. */
+    diplomacyUltimatum: true,
     fogOfWar: true,                // on since the fog opening, see DECISIONS.md
     massiveValidated: false,       // generated but unvalidated, section 12
   },

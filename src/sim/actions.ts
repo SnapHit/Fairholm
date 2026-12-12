@@ -28,7 +28,9 @@ import { offerToPredecessor, learnFromPredecessor, stationAgent, scoutPredecesso
 import { buildHull, raidTarget } from './naval'
 import { signatoryList } from './grievance'
 import { emptyDiplomacy, inForce, breakAgreement, charterParty, lineCrossedAt, priceFloor } from './ledger'
-import { noteContact, giveGift, askStory, type Gift } from './diplomacy'
+import { noteContact, giveGift, askStory, standing, type Gift } from './diplomacy'
+import { crewOn, demandTribute, takeGuide, takeProtection } from './crew'
+import { crewParty } from './ledger'
 import { answerMeeting } from './meetings'
 import { strike, endAgreement, makeGood, attackedParty } from './table'
 import { answerWord } from './word'
@@ -111,6 +113,15 @@ export type Action =
   | { t: 'takeSurrender'; settlement: number }
   /** What happens to the people of a settlement that has fallen: kept, let go, or held for the peace. */
   | { t: 'fall'; settlement: number; choice: FallChoice }
+  /** What the player means to do at a Crew settlement: raid it, take it, or neither. A hold on it
+   *  with an armed unit then does what is planned, at the odds shown. */
+  | { t: 'planCrew'; crew: number; intent: 'raid' | 'take' | null }
+  /** Demand tribute of a Crew settlement, with an armed unit beside it. */
+  | { t: 'demandTribute'; unit: number; crew: number }
+  /** Ask a Crew settlement for a guide to its country. */
+  | { t: 'guide'; crew: number }
+  /** Have a Crew settlement post a warden at one of the player's, paid in its crop. */
+  | { t: 'protection'; crew: number; settlement: number }
   | { t: 'endTurn' }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -719,6 +730,33 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     }
     case 'fall': {
       chooseFall(s, a.settlement, a.choice, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'planCrew': {
+      const p = s.predecessors[a.crew]
+      if (!crewOn()) throw new Error('Raids on the Crew are not in this build yet.')
+      if (!p || p.gone) throw new Error('There is no one there.')
+      if (!p.scouted) throw new Error('Your people have not found them yet.')
+      if (a.intent) p.intent = a.intent
+      else delete p.intent
+      return s
+    }
+    case 'demandTribute': {
+      const u = unitOf(s, a.unit)
+      const p = s.predecessors[a.crew]
+      if (!p) throw new Error('There is no one there.')
+      demandTribute(s, u, p, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'guide': {
+      takeGuide(s, a.crew, ctx)
+      s.actionsThisTurn++
+      return s
+    }
+    case 'protection': {
+      takeProtection(s, a.crew, a.settlement, standing(s, crewParty(a.crew)), ctx)
       s.actionsThisTurn++
       return s
     }

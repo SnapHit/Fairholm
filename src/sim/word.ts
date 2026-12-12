@@ -29,7 +29,10 @@ import { partyInfo, standing } from './diplomacy'
 import { weigh, strike, worthToYou, termName, truceWorth, acceptanceFactor, canSend, purseOf, shortOf, agentHome, warEnds, termTurns } from './table'
 import { betweenTurn, livingRivals, goToWar, dealBetween } from './between'
 import { warOn, warWith, beginWar, aimWords } from './war'
-import { returnsWords } from './conquest'
+import { returnsWords, rivalAim } from './conquest'
+import { payUltimatum, refuseUltimatum } from './ultimatum'
+import { COMPANY } from './ledger'
+import { crewJoins, joiningPeople, hoardOf } from './crew'
 
 const Wd = () => C.diplomacy.word
 const mine = (s: GameState) => s.settlements.filter(x => x.owner === 0)
@@ -78,6 +81,54 @@ export function wordCard(s: GameState, m: Message): WordCard | null {
   const refuse: WordChoice = { label: 'Refuse', hint: `They hold it against you: ${R.weight} for ${R.turns} turns.` }
   const who = info.speaker
   switch (m.what) {
+    case 'ultimatum': {
+      // an ultimatum before war (section 7): a price, a deadline, and what silence means
+      const ch = s.charters[partyOf(m.party).n]
+      const gold = m.gold ?? 0
+      const n = m.tiles?.length ?? 0
+      const k = (ch.id - 1) % C.rivals.count
+      const words = m.broke === 'line' ? `You founded inside our line. ${gold} gold, and your people off that ground, or we take it back ourselves.`
+        : m.broke === 'purchase' || m.broke === 'floor' || m.broke === 'tribute' ? `You signed, and then you stopped. ${gold} gold squares the books. Otherwise we collect it another way.`
+        : m.broke === 'recall' ? `Your raider was in our waters after you gave your word. ${gold} gold, or our ships stop being polite.`
+        : k === 0 ? `You broke what we agreed. ${gold} gold puts it right. Say nothing, and we come for it.`
+        : `You broke what we agreed. ${gold} gold makes it right. Say nothing, and we come for it.`
+      const aim = aimWords(s, rivalAim(s, ch), 'them')
+      const can = gold <= s.charters[0].gold
+      const pay: WordChoice = { label: `Pay ${gold} gold`, hint: `It stops short of war, and the matter is closed. The break still counts with them and in your good faith.${n ? ` The ${n === 1 ? 'tile' : `${n} tiles`} you work inside their line ${n === 1 ? 'is' : 'are'} left alone for ${C.diplomacy.ultimatum.lineTurns} turns.` : ''}` }
+      const no: WordChoice = { label: 'Refuse', hint: `They go to war with you, to ${aim}.` }
+      return {
+        title: `${who} sends an ultimatum`, short: 'An ultimatum', words,
+        // a payment the purse cannot make is not offered: the table may take goods for it
+        choices: can ? [pay, no] : [no],
+        silence: can ? 'Silence is a refusal, and war.' : `Silence is a refusal, and war. Your purse holds ${Math.floor(s.charters[0].gold)} gold: the table may take goods for the rest.`,
+      }
+    }
+    case 'join': {
+      const p = s.predecessors[partyOf(m.party).n]
+      const n = p ? joiningPeople(p) : 0
+      return {
+        title: `${info.name} asks to join you`, short: 'Asking to join',
+        words: `We have talked it over, all of us. We would sooner be with you than beside you. Will you have us?`,
+        choices: [
+          { label: 'Welcome them', hint: `${info.name} is yours: ${n} people of free standing, ${C.crew.joining.masters} of them masters of ${p?.teaches ?? 'their crop'}, its teaching kept, and its hoard of ${p ? hoardOf(p).cores : 0} cores. The Company will ask ${C.crew.joining.gold} gold or ${Math.round(C.crew.joining.charge * 100)} points on its charge.` },
+          { label: 'Not yet', hint: `They stay as they are, and ask again in ${C.crew.joining.askEvery} turns if it all still holds.` },
+        ],
+        silence: 'Silence is not yet.',
+      }
+    }
+    case 'joinDue': {
+      const gold = m.gold ?? C.crew.joining.gold
+      const points = Math.round(C.crew.joining.charge * 100)
+      const can = gold <= s.charters[0].gold
+      const pay: WordChoice = { label: `Pay ${gold} gold`, hint: 'Paid once, and the charge stays where it is.' }
+      const charge: WordChoice = { label: `Take ${points} points on the charge`, hint: `The Company's charge on everything you consign rises from ${Math.round(s.company.charge * 100)} to ${Math.round(s.company.charge * 100) + points} per cent.` }
+      return {
+        title: 'The Company wants its due for the people who joined you', short: "The Company's due",
+        words: `Those people came out on our charter, and by our books they still owe. Their debt is yours now. ${gold} gold, or ${points} points on your charge.`,
+        choices: can ? [pay, charge] : [charge],
+        silence: `Silence is ${points} points on the charge.`,
+      }
+    }
     case 'pullBack': {
       const n = m.tiles?.length ?? 0
       const harrow = partyOf(m.party).n % C.rivals.count === 1
@@ -217,6 +268,23 @@ export function answerWord(s: GameState, messageId: number, choice: number, ctx:
   const ch = s.charters[partyOf(m.party).n]
   const info = partyInfo(s, m.party)!
   const id = m.party
+  const label = card.choices[choice].label
+  if (m.what === 'ultimatum') {
+    if (label.startsWith('Pay')) payUltimatum(s, m, ctx)
+    else refuseUltimatum(s, m, ctx, false)
+    return
+  }
+  if (m.what === 'join') {
+    const p = s.predecessors[partyOf(id).n]
+    closeMessage(s, m.id)
+    if (choice === 0 && p && !p.gone) crewJoins(s, p, ctx)
+    else { mark(s, id, 'joinAsked', C.crew.joining.askEvery); ctx.log({ kind: 'predecessor', text: `You told ${info.name} not yet.`, why: `They stay as they are, and ask again in ${C.crew.joining.askEvery} turns if it all still holds.`, tile: p?.tile }) }
+    return
+  }
+  if (m.what === 'joinDue') {
+    companyDue(s, m, label.startsWith('Pay'), ctx, false)
+    return
+  }
   switch (m.what) {
     case 'pullBack': {
       if (choice === 0) {
@@ -283,8 +351,25 @@ export function answerWord(s: GameState, messageId: number, choice: number, ctx:
   closeMessage(s, m.id)
 }
 
+/** The Company's due for a settlement of the Crew that joined: gold once, or points on its charge. */
+function companyDue(s: GameState, m: Message, pay: boolean, ctx: TurnContext, silent: boolean) {
+  const J = C.crew.joining
+  const gold = m.gold ?? J.gold
+  closeMessage(s, m.id)
+  if (pay && gold <= s.charters[0].gold) {
+    s.charters[0].gold -= gold
+    ctx.log({ kind: 'company', text: `You paid the Company ${gold} gold for the people who joined you.`, why: 'By its books they still owed. Paid once, the charge stays where it is.' })
+    return
+  }
+  s.company.charge = Math.min(1, s.company.charge + J.charge)
+  ctx.log({ kind: 'company', text: `${silent ? 'The Company had no answer from you, and' : 'The Company'} put ${Math.round(J.charge * 100)} points on its charge, to ${Math.round(s.company.charge * 100)} per cent, for the people who joined you.`, why: 'By its books they still owed, and their debt is yours now.' })
+}
+
 /** A message whose time has run out: silence is the answer its card said it was. */
 function silence(s: GameState, m: Message, ctx: TurnContext) {
+  if (m.what === 'ultimatum') { refuseUltimatum(s, m, ctx, true); return }
+  if (m.what === 'join') { mark(s, m.party, 'joinAsked', C.crew.joining.askEvery); closeMessage(s, m.id); return }
+  if (m.what === 'joinDue') { companyDue(s, m, false, ctx, true); return }
   if (m.kind === 'demand') refuse(s, m, ctx, true)
   else if (m.kind === 'accusation') deny(s, m, ctx, true)
   else if (m.kind === 'call') {
@@ -473,6 +558,13 @@ export const wordSystem: System = {
     }
     // word whose time has run out
     for (const m of [...d.messages]) {
+      // word from the Crew or the Company keeps its own time
+      if (partyOf(m.party).kind !== 'charter') {
+        const p = partyOf(m.party).kind === 'crew' ? s.predecessors[partyOf(m.party).n] : null
+        if (m.party !== COMPANY && (!p || p.gone)) closeMessage(s, m.id)
+        else if (s.turn >= m.until) silence(s, m, ctx)
+        continue
+      }
       const ch = partyOf(m.party).kind === 'charter' ? s.charters[partyOf(m.party).n] : null
       const peace = m.what === 'truce' || m.what === 'peace'
       const gone = !ch || ch.fell || (ch.relation === 'war' && !peace) || (ch.relation !== 'war' && peace)
@@ -506,13 +598,14 @@ export const wordSystem: System = {
       if (!card) continue
       const left = Math.max(1, m.until - s.turn)
       const choices: QueueChoice[] = card.choices.map((c, i) => ({ label: c.label, hint: c.hint, action: { t: 'answerWord', message: m.id, choice: i } }))
+      const crew = partyOf(m.party).kind === 'crew'
       out.push({
-        key: `word:${m.id}`, group: m.kind === 'offer' ? 'offer' : m.kind === 'accusation' ? 'accusation' : m.kind === 'call' ? 'pactCall' : 'rivalDemand',
+        key: `word:${m.id}`, group: m.what === 'join' ? 'crewJoin' : m.what === 'joinDue' ? 'companyDue' : m.kind === 'ultimatum' ? 'ultimatum' : m.kind === 'offer' ? 'offer' : m.kind === 'accusation' ? 'accusation' : m.kind === 'call' ? 'pactCall' : 'rivalDemand',
         type: m.kind === 'offer' ? 5 : 2, title: card.title, short: card.short,
         body: `“${card.words}” ${left === 1 ? 'This turn to answer.' : `${left} turns to answer.`} ${card.silence}`,
         // an offer is a chance, and ranked above what is merely idle or stuck: it has three turns
-        party: m.party, tile: partyInfo(s, m.party)?.place ?? undefined, magnitude: m.kind === 'offer' ? C.diplomacy.word.offerRank : 15, since: m.since, choices,
-        opens: m.kind === 'offer' ? 'table' : 'party',
+        party: m.party, tile: partyInfo(s, m.party)?.place ?? undefined, magnitude: m.kind === 'offer' ? C.diplomacy.word.offerRank : m.kind === 'ultimatum' ? 25 : 15, since: m.since, choices,
+        opens: crew ? 'predecessor' : m.kind === 'ultimatum' ? 'table' : m.kind === 'offer' ? 'table' : 'party',
       })
     }
     return out

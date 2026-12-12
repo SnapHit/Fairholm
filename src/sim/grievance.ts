@@ -7,6 +7,7 @@ import type { GameState, TurnContext, QueueItem, Settlement, SignatoryCategory }
 import type { System } from './turn'
 import { C, difficultyOf } from './constants'
 import { buildingWorkers } from './labour'
+import { bountyFactor } from './crew'
 
 export interface Signatory { index: number; category: SignatoryCategory; name: string; effect: string }
 
@@ -40,7 +41,9 @@ export function grievanceGathered(s: GameState, st: Settlement): number {
   else if (st.buildings.press >= 1) g *= C.grievance.pressMultiplier
   g += buildingWorkers(st, 'press') * C.grievance.perWorker * 0.5
   if (s.charters[0].signatories.includes(10)) g *= 1 + C.grievance.signatoryVoiceBonus
-  return Math.min(C.grievance.maxPerSettlement, g)
+  // it is hard to resent the Company while doing its work: grievance gathers more slowly while
+  // its bounty on the Crew's cores is fresh (build brief "diplomacy and conquest", section 9)
+  return Math.min(C.grievance.maxPerSettlement, g) * bountyFactor(s)
 }
 
 /** The grievance a settlement needs for full resolve: so much a head, scaled by the map's pace and

@@ -30,6 +30,13 @@ export function seedRng(seed: string): RngState {
   return s
 }
 
+/** A fraction in [0, 1) worked out from a label alone, the same every time it is asked: for what
+ *  must be derived and never drawn, so that neither stream moves (the Crew's people and hoards,
+ *  src/sim/crew.ts). */
+export function fraction(label: string): number {
+  return next(seedRng(label))
+}
+
 /** Create a play stream from the clock. Never saved. */
 export function playRng(now: number): RngState {
   return seedRng('play:' + now.toString(36) + ':' + (now % 977).toString(36))

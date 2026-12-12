@@ -105,6 +105,8 @@ export function agreementLong(s: GameState, a: Agreement): { icon: IconName; tex
     case 'agent': return { icon: 'agent', text: 'Your agent lives with them' }
     case 'pledge': return { icon: 'sail', text: 'Their ships are pledged to you when you declare' }
     case 'floor': return { icon: a.good ?? 'contract', text: `You keep ${goodWord(a.good!)} above ${a.price} gold` }
+    case 'protection': return { icon: 'shield', text: `Their warden stands at ${a.settlement !== undefined ? s.settlements[a.settlement]?.name ?? 'your settlement' : 'your settlement'}, for ${a.amount} ${goodWord(a.good!)} a turn` }
+    case 'crewTribute': return { icon: 'purse', text: 'They pay you tribute while they are afraid of you' }
   }
 }
 

@@ -13,6 +13,7 @@
 // Everything that writes here is called from inside applyAction: by an action, or by a system in
 // the turn.
 
+import { settleAtTable } from './ultimatum'
 import type { GameState, TurnContext, PartyId, Deal, Term, TermKind, Agreement, GoodId, Settlement, Charter, QueueItem, BuildingLine } from './state'
 import { GOODS } from './state'
 import type { System } from './turn'
@@ -773,6 +774,8 @@ export function strike(s: GameState, id: PartyId, deal: Deal, ctx: TurnContext, 
     kind: 'rival', text: `${theirOffer ? `You took ${info.name}'s offer` : `${info.name} agreed`}: ${[...done, ...back].join('; ')}.`,
     why: `They take a deal when what they get is worth at least ${w.factor.toFixed(2)} times what they give. That falls as their standing with you rises.`, tile: info.place ?? undefined,
   })
+  // an ultimatum of theirs that was waiting is settled by a deal worth what it asked (section 7)
+  settleAtTable(s, id, w.gets, w.gives, ctx)
   if (warOn()) goneIfLast(s, ch.id, ctx)
 }
 

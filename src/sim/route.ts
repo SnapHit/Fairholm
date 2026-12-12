@@ -15,6 +15,7 @@ import { sightMask, canSee, unitVisible, settlementKnown } from './fog'
 import { attackOdds } from './military'
 import { warOn, holderOf } from './war'
 import { unitLabel } from './queue'
+import { crewOn, crewAt } from './crew'
 
 /** What the last step of a route does: walk onto the tile, attack what is on it, or go aboard the
  *  lander that is on it. */
@@ -97,9 +98,14 @@ export function planRoute(s: GameState, u: Unit, end: number): RoutePlan {
   // one the unit's own side holds for the peace is walked into, not attacked
   const foreignSettlement = known ? s.settlements.find(st => st.tile === end && st.owner !== u.owner && (!fog || settlementKnown(st)) && !(warOn() && holderOf(st) === u.owner)) : undefined
   const ownLander = s.units.find(o => o.tile === end && o.owner === u.owner && o.kind === 'lander')
+  // a settlement of the Crew with something planned against it from its sheet: a hold on it with an
+  // armed unit is the raid or the taking, at the odds shown (build brief, diplomacy and conquest,
+  // section 9). With nothing planned it is ground like any other
+  const crew = !foreignUnit && !foreignSettlement && known && crewOn() && u.owner === 0 && isArmed(u.kind) && !isAfloat(u.kind) ? crewAt(s, end) : null
+  const planned = crew && crew.scouted && crew.intent ? crew : null
 
   // ---- an attack -----------------------------------------------------------------------------
-  if (foreignUnit || foreignSettlement) {
+  if (foreignUnit || foreignSettlement || planned) {
     if (!isArmed(u.kind)) {
       return no('cannotAttack', isAfloat(u.kind)
         ? 'Ships fight when they meet; they are not sent to attack.'
@@ -107,9 +113,10 @@ export function planRoute(s: GameState, u: Unit, end: number): RoutePlan {
     }
     const approach = approachTo(s, u, end)
     if (!approach) return wayProblem(s, u, end, no)
-    const owner = foreignUnit ? foreignUnit.owner : foreignSettlement!.owner
+    const owner = foreignUnit ? foreignUnit.owner : foreignSettlement ? foreignSettlement.owner : -2
     const walk = walkTurns(s, u, approach)
-    const what = foreignSettlement ? foreignSettlement.name : owner === -1 ? phrase(foreignUnit!.kind) : `${s.charters[owner]?.name ?? 'a rival'}'s ${bare(foreignUnit!.kind)}`
+    const what = planned ? (planned.intent === 'raid' ? `a raid on ${planned.name}` : `the taking of ${planned.name}`)
+      : foreignSettlement ? foreignSettlement.name : owner === -1 ? phrase(foreignUnit!.kind) : `${s.charters[owner]?.name ?? 'a rival'}'s ${bare(foreignUnit!.kind)}`
     const later = u.moves <= 0
     return {
       ok: true, unit: u.id, end, kind: 'attack', path: approach, unseen: approach.map(k => fog && !s.world.tiles[k].explored), turnEnds: walk.ends,

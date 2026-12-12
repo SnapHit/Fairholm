@@ -12,7 +12,9 @@ import { sellPrice, buyPrice } from './market'
 import { cargoCapacity } from './units'
 import { surplusRuleFor } from './settlement'
 import { chance, pick } from './rng'
-import { marked, crewParty, tradedWithCrew } from './ledger'
+import { marked, crewParty, tradedWithCrew, hasMet } from './ledger'
+import { crewOn, crewShut, crewTurn, standingPremium, learnerAt } from './crew'
+import { standing } from './diplomacy'
 
 /** The goods a surplus rule can offer to a people within reach. */
 export const MANUFACTURED: GoodId[] = ['metal', 'tooling', 'arms', 'linen', 'cordage', 'dye', 'attar', 'cores', 'horses']
@@ -37,6 +39,8 @@ export function predecessorPrice(s: GameState, p: PredecessorSettlement, g: Good
   if (p.agent) price *= C.predecessors.agentTermsBonus
   if (u && u.kind === 'hauler') price *= C.predecessors.haulerBonus
   price *= 1 + Math.min(C.predecessors.wealthPriceCap, p.wealth * C.predecessors.wealthPerTrade)
+  // premiums that grow with standing, on top of that (build brief "diplomacy and conquest", section 9)
+  if (crewOn() && hasMet(s, crewParty(p.id))) price *= 1 + standingPremium(standing(s, crewParty(p.id)))
   return Math.max(1, Math.round(price))
 }
 
@@ -74,6 +78,8 @@ export function offerTerms(s: GameState, p: PredecessorSettlement, u: Unit | nul
 export function offerToPredecessor(s: GameState, u: Unit, pi: number, g: GoodId, amount: number, haggle: boolean, ctx: TurnContext, want: GoodId | null = null) {
   const p = predecessorOf(s, pi)
   if (!adjacent(s, u, p)) throw new Error('not beside them')
+  if (p.gone) throw new Error('There is no one there to trade with.')
+  if (crewOn() && crewShut(s, p) && !p.closed && p.alarm <= C.predecessors.alarmRefuse) throw new Error(crewShut(s, p)!)
   if (p.closed) throw new Error('they are closed to you')
   if (p.alarm > C.predecessors.alarmRefuse) throw new Error('they will not trade while alarmed')
   if (!MANUFACTURED.includes(g)) throw new Error('they buy manufactured goods only')
@@ -129,8 +135,8 @@ export function offerToPredecessor(s: GameState, u: Unit, pi: number, g: GoodId,
  *  the card that says so (src/sim/problems.ts). */
 export function offerRuleState(s: GameState, st: Settlement, pi: number): 'ok' | 'gone' | 'blocked' {
   const p = s.predecessors[pi]
-  if (!p || dist(s.world.width, st.tile, p.tile) > C.predecessors.offerReach) return 'gone'
-  if (p.closed || p.alarm > C.predecessors.alarmRefuse) return 'blocked'
+  if (!p || p.gone || dist(s.world.width, st.tile, p.tile) > C.predecessors.offerReach) return 'gone'
+  if (p.closed || p.alarm > C.predecessors.alarmRefuse || (crewOn() && crewShut(s, p))) return 'blocked'
   return 'ok'
 }
 
@@ -165,10 +171,19 @@ function offerSurplus(s: GameState, ctx: TurnContext) {
 export function learnFromPredecessor(s: GameState, u: Unit, pi: number, ctx: TurnContext) {
   const p = predecessorOf(s, pi)
   if (!adjacent(s, u, p)) throw new Error('not beside them')
-  if (p.closed || p.alarm > C.predecessors.alarmRefuse) throw new Error('they will not teach while alarmed')
-  if (p.taught) throw new Error('they have taught one of yours already')
   if (u.kind !== 'colonist' || !u.colonist) throw new Error('only a colonist can learn')
   if (u.colonist.standing === 'debtor') throw new Error('a debtor cannot be taught')
+  // a settlement that joined the player keeps its teaching for every colonist brought to it
+  if (p.gone?.how === 'joined') {
+    u.colonist.standing = 'master'
+    u.colonist.speciality = p.teaches
+    ctx.log({ kind: 'predecessor', text: `The people of ${p.name} taught your colonist to grow ${p.teaches}.`, why: 'A settlement of the Crew that joined you teaches every colonist you bring to it.', tile: p.tile })
+    return
+  }
+  if (p.gone) throw new Error('The people who could teach that have gone.')
+  if (crewOn() && crewShut(s, p) && !p.closed && p.alarm <= C.predecessors.alarmRefuse) throw new Error('They will not teach people who took from them.')
+  if (p.closed || p.alarm > C.predecessors.alarmRefuse) throw new Error('they will not teach while alarmed')
+  if (p.taught) throw new Error('they have taught one of yours already')
   u.colonist.standing = 'master'
   u.colonist.speciality = p.teaches
   p.taught = true
@@ -180,10 +195,13 @@ export function learnFromPredecessor(s: GameState, u: Unit, pi: number, ctx: Tur
 export function stationAgent(s: GameState, u: Unit, pi: number, ctx: TurnContext) {
   const p = predecessorOf(s, pi)
   if (!adjacent(s, u, p)) throw new Error('not beside them')
+  if (p.gone) throw new Error('There is no one there to live with.')
+  if (crewOn() && crewShut(s, p) && !p.closed && p.alarm <= C.predecessors.alarmRefuse) throw new Error(crewShut(s, p)!)
   if (p.closed) throw new Error('they are closed to you')
   if (p.agent) throw new Error('an agent is already stationed')
   if (u.kind !== 'colonist' || !u.colonist) throw new Error('only a colonist can be an agent')
   p.agent = true
+  p.agentSince = s.turn
   p.scouted = true
   s.units = s.units.filter(x => x !== u)
   ctx.log({ kind: 'predecessor', text: `An agent is stationed with ${p.name}. Better terms, and their alarm rises more slowly.`, tile: p.tile })
@@ -200,6 +218,8 @@ export const predecessorsSystem: System = {
   resolve(s: GameState, ctx: TurnContext) {
     const diff = difficultyOf(s.settings.difficulty)
     for (const p of s.predecessors) {
+      // one that was taken, or joined, is a settlement of the player's now
+      if (p.gone) continue
       // ground taken inside their territory alarms them, and so does a settlement of the player's
       // founded hard against it: the spacing rule keeps rings apart, so the nearest a settlement
       // can stand is with its ring touching theirs, and that counts as much as a tile taken
@@ -233,21 +253,47 @@ export const predecessorsSystem: System = {
       for (const u of s.units) if (u.owner === 0 && adjacent(s, u, p)) { p.scouted = true; s.charters[0].unlocked.predecessors = true }
     }
     offerSurplus(s, ctx)
+    // the Crew's two roads: tribute, wardens posted, hostile settlements, and joining (src/sim/crew.ts)
+    crewTurn(s, standing, ctx)
     if (s.turn >= C.onboarding.unlockBackstop.predecessors) s.charters[0].unlocked.predecessors = true
   },
   queueItems(s: GameState): QueueItem[] {
     const out: QueueItem[] = []
     if (!s.charters[0].unlocked.predecessors) return out
     for (const p of s.predecessors) {
+      if (p.gone) {
+        // a settlement that joined still teaches: a colonist beside it who could learn is a chance
+        const who = p.gone.how === 'joined' && crewOn() ? learnerAt(s, p) : undefined
+        if (who) out.push({ key: `learn:${p.id}`, group: 'learn', type: 5, title: `${p.name} would teach ${p.teaches}`, body: `Your colonist there can learn to grow ${p.teaches} as a master. Its people teach everyone you bring.`, unit: who.id, tile: p.tile, magnitude: 2, since: s.turn, choices: [{ label: 'Learn', action: { t: 'learn', unit: who.id, predecessor: p.id } }], opens: 'settlement', settlement: p.gone.settlement })
+        continue
+      }
       if (p.alarm > C.predecessors.alarmRefuse && !p.closed) {
         out.push({ key: `alarm:${p.id}`, group: 'alarm', type: 3, title: `${p.name} are alarmed`, body: 'They will not trade or teach until their alarm falls. Stop working their ground, or station an agent.', tile: p.tile, magnitude: p.alarm, since: s.turn, choices: [], opens: 'predecessor' })
       }
       // a colonist beside a people who still teach: a chance
       const learner = s.units.find(u => u.owner === 0 && u.kind === 'colonist' && u.colonist && u.colonist.standing !== 'debtor' && adjacent(s, u, p))
-      if (learner && !p.taught && !p.closed && p.alarm <= C.predecessors.alarmRefuse) {
+      if (learner && !p.taught && !p.closed && p.alarm <= C.predecessors.alarmRefuse && !(crewOn() && crewShut(s, p))) {
         out.push({ key: `learn:${p.id}`, group: 'learn', type: 5, title: `${p.name} would teach ${p.teaches}`, body: `Your colonist beside them can learn to grow ${p.teaches} as a master. They teach one colonist, once.`, explain: 'The four crops come only from the predecessor peoples. A master of a crop doubles its yield.', unit: learner.id, tile: p.tile, magnitude: 2, since: s.turn, choices: [{ label: 'Learn', action: { t: 'learn', unit: learner.id, predecessor: p.id } }], opens: 'predecessor' })
       }
     }
     return out
   },
+}
+
+/** What it would be worth, a turn, to sell a Crew settlement what the player's settlements make of
+ *  the goods it takes: a turn's make at its price, as far as one sale to it goes. For its sheet's
+ *  "about so much a turn" (build brief "diplomacy and conquest", mockup 6). */
+export function tradeATurn(s: GameState, p: PredecessorSettlement): number {
+  if (p.gone || p.closed || p.alarm > C.predecessors.alarmRefuse || (crewOn() && crewShut(s, p))) return 0
+  let best = 0, all = 0
+  for (const g of MANUFACTURED) {
+    let made = 0
+    for (const st of s.settlements) if (st.owner === 0) made += st.lastProduced[g] ?? 0
+    if (made <= 0) continue
+    const v = offerTerms(s, p, null, g, made, null).value
+    all += v
+    best = Math.max(best, v)
+  }
+  // they never take the same good twice running, so one good alone sells every other turn
+  return Math.round(all > best ? all : best / 2)
 }

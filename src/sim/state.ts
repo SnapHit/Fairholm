@@ -198,7 +198,12 @@ export interface Settlement {
   /** Kept after it fell: its people did not choose their new charter. Half output and a garrison
    *  needed until the turn it ends; `idle` counts the turns running it has had none. `from` is the
    *  charter it was taken from and goes back to if it rises. */
-  bitter?: { until: number; from: number; idle: number }
+  bitter?: { until: number; from: number; idle: number; crew?: number }
+  /** A warden of the Crew posted here, for their crop each turn (build brief "diplomacy and
+   *  conquest", section 9): from which of their settlements, and since when. */
+  warden?: { crew: number; since: number }
+  /** It was a settlement of the Crew: which one, and whether its people joined or were taken. */
+  crewOf?: { crew: number; how: 'joined' | 'taken' }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -310,6 +315,35 @@ export interface PredecessorSettlement {
   /** The turn one of the player's units or settlements last had this settlement in sight, for
    *  contact (src/sim/diplomacy.ts). Absent in saves from before diplomacy, and until seen. */
   seenTurn?: number
+  // ---- the Crew: take or trade (build brief "diplomacy and conquest", section 9). All optional:
+  // a save from before them reads each as its default, and people and hoard are worked out from
+  // the settlement's id and tile until something changes them (src/sim/crew.ts) ----
+  /** Its people, once something has changed their number. */
+  pop?: number
+  /** What is left of the cores and attar it never shipped, once any has been taken. */
+  hoard?: { cores: number; attar: number }
+  /** Its wall: a tier of works, once it has fortified. */
+  works?: number
+  /** Its wardens are hardened: after a raid, or armed by a charter. */
+  hardened?: boolean
+  /** Wardens beaten and not yet back on their feet, and the turn the last was beaten. */
+  beaten?: { n: number; since: number }
+  /** What the player means to do here, set from its sheet: a hold on it with an armed unit raids
+   *  it or sets about taking it, and does neither while nothing is planned. */
+  intent?: 'raid' | 'take'
+  /** The turn the player's agent came to live here. */
+  agentSince?: number
+  /** How many times it has been raided. */
+  raids?: number
+  /** The last thing the player did to it by force, for its sheet. */
+  last?: { turn: number; what: 'raid' | 'take' | 'tribute' | 'refused'; cores: number; attar: number; bounty: number }
+  /** It is no longer a settlement of the Crew: taken, or joined, on a turn, and which settlement
+   *  of the player's it became. */
+  gone?: { how: 'taken' | 'joined'; turn: number; settlement: number }
+  /** The charter that armed its wardens. */
+  armedBy?: number
+  /** The turn its wardens last raided the player's outlying ground. */
+  rode?: number
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -374,7 +408,7 @@ export interface PartyRecord {
  *  the table (build brief section 7) makes all of them. `floor` is a price kept above a mark, which
  *  a rival's demand asks for. What is done once (a swap, gold, maps, a settlement handed over) is
  *  done when the deal is struck and leaves no agreement behind. */
-export type AgreementTerm = 'line' | 'recall' | 'passage' | 'purchase' | 'tribute' | 'pact' | 'jointWar' | 'truce' | 'agent' | 'pledge' | 'floor'
+export type AgreementTerm = 'line' | 'recall' | 'passage' | 'purchase' | 'tribute' | 'pact' | 'jointWar' | 'truce' | 'agent' | 'pledge' | 'floor' | 'protection' | 'crewTribute'
 
 /** An agreement in force. */
 export interface Agreement {
@@ -399,6 +433,8 @@ export interface Agreement {
   missed?: number
   /** It runs until something ends it (an agent, a pledge, a joint war), not to a turn. */
   open?: boolean
+  /** Protection: the settlement of the player's a warden of the Crew is posted at. */
+  settlement?: number
 }
 
 /** One term on the table. `give` terms are what the player gives and `ask` terms what the player
@@ -424,7 +460,7 @@ export interface Term {
 export interface Deal { give: Term[]; ask: Term[]; both: Term[] }
 
 /** Word from a party that cannot wait: a card with a deadline, at most one open a party. */
-export type MessageKind = 'demand' | 'accusation' | 'offer' | 'call'
+export type MessageKind = 'demand' | 'accusation' | 'offer' | 'call' | 'ultimatum'
 
 export interface Message {
   id: number
@@ -432,7 +468,7 @@ export interface Message {
   kind: MessageKind
   /** Which of its kind: a demand to pull back or to keep a price up; an offer of a purchase, a
    *  swap, a truce, a pledge or a joint war; a call on a defence pact. */
-  what: 'pullBack' | 'floor' | 'raids' | 'purchase' | 'swap' | 'truce' | 'pledge' | 'jointWar' | 'pact' | 'peace'
+  what: 'pullBack' | 'floor' | 'raids' | 'purchase' | 'swap' | 'truce' | 'pledge' | 'jointWar' | 'pact' | 'peace' | 'ultimatum' | 'join' | 'joinDue'
   since: number
   /** The last turn it can be answered on. Silence then is the answer the card says it is. */
   until: number
@@ -443,6 +479,11 @@ export interface Message {
   against?: number
   /** An offer of peace: whose terms it is on. */
   terms?: 'yours' | 'theirs'
+  /** An ultimatum: the gold it asks, the agreement whose breaking brought it, and what its sender
+   *  goes to war for if it is refused. The Company's due when a Crew settlement joins: the gold. */
+  gold?: number
+  broke?: AgreementTerm
+  aim?: WarAim
 }
 
 /** What two rivals have agreed between themselves, or that they are at war. */
@@ -516,6 +557,10 @@ export interface Diplomacy {
   falls: number[]
   /** What the Company is still owed of its cut of a conquest, charged against the next payment. */
   owed: number
+  /** The turn the Company last paid a bounty on cores taken from the Crew, and the turn the player
+   *  last raided, took or demanded tribute of a Crew settlement (section 9). Null until then. */
+  bounty: number | null
+  struck: number | null
 }
 
 // ---------------------------------------------------------------------------------------------

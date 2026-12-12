@@ -15,6 +15,7 @@ import { unitLabel } from './queue'
 import { sightMask } from './fog'
 import { diplomacyOf, charterParty } from './ledger'
 import { warOn, warWith, beginWar, moveMeter, holderOf, settlementFalls, theyHaveWon, besiegerOf, turnsToTerms, holdOf } from './war'
+import { crewOn, crewAt, crewOdds, wardenDefence, wardensOf, crewResist, strikeAt, wardenBeaten, raidSucceeds, crewTaken } from './crew'
 
 const QUALITY: Quality[] = ['raw', 'hardened', 'sworn']
 
@@ -119,7 +120,8 @@ export function fightStrengths(s: GameState, attacker: Unit, tile: number): { A:
 
 /** What an undefended settlement resists with: its people, behind its works. */
 export function peopleResist(st: Settlement): number {
-  return C.military.units.militia.defence * C.military.fortMultipliers[st.buildings.works]
+  // with a warden of the Crew posted among them, they resist the harder (build brief, section 9)
+  return C.military.units.militia.defence * C.military.fortMultipliers[st.buildings.works] * (st.warden ? C.crew.protection.resist : 1)
 }
 
 /** The chance an attack on a tile wins, read off the same resolution `fight` uses: best of
@@ -128,6 +130,9 @@ export function peopleResist(st: Settlement): number {
 export function attackOdds(s: GameState, attacker: Unit, tile: number): number {
   const f = fightStrengths(s, attacker, tile)
   const st = settlementAt(s, tile)
+  // a settlement of the Crew: its wardens, and then, for a taking, its people (src/sim/crew.ts)
+  const crew = !f && !st && crewOn() && attacker.owner === 0 ? crewAt(s, tile) : null
+  if (crew) return crewOdds(s, attacker, crew)
   if (!f) {
     // nobody under arms inside: a charter's people still resist, unless the attacker holds it already
     if (st && st.owner > 0 && st.abstractPop > 0 && !(warOn() && holderOf(st) === attacker.owner)) { const A = unitAttack(attacker, 'settlement'); return A / (A + peopleResist(st)) }
@@ -218,6 +223,8 @@ export function attackWith(s: GameState, u: Unit, tile: number, ctx: TurnContext
   if (!neighbours8(w, h, u.tile).includes(tile)) throw new Error('must be beside the target')
   const target = s.units.find(x => x.tile === tile && x.owner !== 0)
   const st = settlementAt(s, tile)
+  const crew = !target && !st && crewOn() ? crewAt(s, tile) : null
+  if (crew) { attackCrew(s, u, crew, ctx); return }
   const conquest = warOn()
   // a settlement the player already holds for the peace is not attacked again
   if (conquest && !target && st && holderOf(st) === 0) throw new Error('You hold it already.')
@@ -244,6 +251,45 @@ export function attackWith(s: GameState, u: Unit, tile: number, ctx: TurnContext
     else takeSettlement(s, st, 0, ctx)
   }
   s.charters[0].unlocked.military = true
+}
+
+/** A raid on a settlement of the Crew, or a step toward taking it, by what its sheet has planned
+ *  (build brief "diplomacy and conquest", section 9). The unit meets the best of its wardens while
+ *  any stands: a raid that beats them carries off half the hoard and leaves; a taking beats them one
+ *  at a time and then meets the people, as at a charter's settlement. A unit that loses is degraded
+ *  as in any fight. Either is a declaration against that settlement, and every Crew settlement hears. */
+function attackCrew(s: GameState, u: Unit, p: NonNullable<ReturnType<typeof crewAt>>, ctx: TurnContext) {
+  const intent = p.intent
+  if (!intent) throw new Error(`Nothing is planned against ${p.name}. Plan a raid, or to take it, from its sheet first.`)
+  const name = plainLabel(u.kind)
+  u.moves = 0
+  strikeAt(s, p, intent, ctx)
+  s.charters[0].unlocked.military = true
+  const A = unitAttack(u, 'settlement')
+  const D = wardenDefence(s, p)
+  if (D > 0) {
+    const w = wardensOf(s, p)
+    let wins = 0, losses = 0
+    for (let i = 0; i < C.military.exchanges; i++) { if (next(ctx.rngPlay) < A / (A + D)) wins++; else losses++ }
+    const won = wins > losses
+    const why = `Each exchange is won with chance ${Math.round(100 * A / (A + D))} per cent, attack ${Math.round(A * 10) / 10} against defence ${Math.round(D * 10) / 10}: ${w.standing === 1 ? 'one warden' : `${w.standing} wardens`}${w.mounted ? ', mounted' : ''}${w.hardened ? ', hardened' : ''}${w.works ? ', behind their wall' : ''}.`
+    if (!won) {
+      const what = degrade(s, u, u, ctx)
+      ctx.log({ kind: 'war', text: `Your ${name} went against the wardens of ${p.name}: ${wins} exchanges to ${losses}. Your ${name} ${what}.`, why, tile: p.tile })
+      return
+    }
+    promote(s, u, ctx)
+    if (intent === 'raid') { raidSucceeds(s, u, p, ctx, name); return }
+    wardenBeaten(s, p)
+    const left = wardensOf(s, p).standing
+    ctx.log({ kind: 'war', text: `Your ${name} beat a warden of ${p.name}: ${wins} exchanges to ${losses}. ${left === 0 ? 'None stands now. Its people are next.' : left === 1 ? 'One still stands.' : `${left} still stand.`}`, why: `${why} One beaten is back on their feet in ${C.crew.wardens.regroup} turns.`, tile: p.tile })
+    return
+  }
+  if (intent === 'raid') { raidSucceeds(s, u, p, ctx, name); return }
+  // no warden stands: its people, behind whatever wall they have
+  const resist = crewResist(p)
+  if (next(ctx.rngPlay) < A / (A + resist)) crewTaken(s, u, p, ctx)
+  else ctx.log({ kind: 'war', text: `${p.name} held behind its people.`, why: `With no warden standing a settlement still resists with its people: attack ${Math.round(A * 10) / 10} against ${Math.round(resist * 10) / 10}, a chance of ${Math.round(100 * A / (A + resist))} per cent.`, tile: p.tile })
 }
 
 /** The settlement a charter at war with the player makes for (build brief section 8, DECISIONS.md

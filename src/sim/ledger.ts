@@ -29,7 +29,7 @@ export function partyOf(id: PartyId): { kind: 'charter' | 'crew' | 'company'; n:
 }
 
 export function emptyDiplomacy(): Diplomacy {
-  return { parties: {}, goodFaith: 0, kept: 0, broken: 0, meeting: null, meetingTurn: 0, agreements: [], nextAgreement: 1, story: 0, messages: [], nextMessage: 1, between: [], wears: {}, captures: [], wars: {}, falls: [], owed: 0 }
+  return { parties: {}, goodFaith: 0, kept: 0, broken: 0, meeting: null, meetingTurn: 0, agreements: [], nextAgreement: 1, story: 0, messages: [], nextMessage: 1, between: [], wears: {}, captures: [], wars: {}, falls: [], owed: 0, bounty: null, struck: null }
 }
 
 function emptyRecord(): PartyRecord {
@@ -114,6 +114,7 @@ export function agree(s: GameState, id: PartyId, term: AgreementTerm, turns: num
 export const AGREED: Record<AgreementTerm, string> = {
   line: 'a line', recall: 'raiders kept home', passage: 'passage', purchase: 'a standing purchase', tribute: 'gold every turn',
   pact: 'a defence pact', jointWar: 'a war together', truce: 'a truce', agent: 'an agent', pledge: 'a pledge of ships', floor: 'a price kept up',
+  protection: 'a warden posted', crewTribute: 'tribute under threat',
 }
 
 /** An agreement as a sentence names it: "the line", "the standing purchase of linen". */

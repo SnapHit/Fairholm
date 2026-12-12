@@ -25,6 +25,7 @@ import {
 import { meetingScript, tellStory, storyLeft, storyOpen } from './meetings'
 import { warOn, aimWords } from './war'
 import { rivalAim } from './conquest'
+import { breakBehind, sendUltimatum, openUltimatum } from './ultimatum'
 
 // ---- who the parties are ---------------------------------------------------------------------------
 
@@ -145,6 +146,8 @@ function termLine(a: Agreement): string | null {
     case 'agent': return 'Your agent lives with them'
     case 'floor': return `You keep your ${a.good} price up`
     case 'pledge': return null
+    case 'protection': return 'Their warden stands with your people, paid in crop'
+    case 'crewTribute': return null
   }
 }
 
@@ -186,7 +189,7 @@ export function ledger(s: GameState, id: PartyId): LedgerEntry[] {
     if (ch.relation === 'war') add('war', 'At war with you', D.warWeight, 'word', null, s.turn)
   } else if (info.kind === 'crew') {
     const p = s.predecessors[partyOf(id).n]
-    const taken = groundTaken(s, p)
+    const taken = p.gone ? 0 : groundTaken(s, p)
     if (taken > 0) add('ground', `Your people work or crowd ${taken === 1 ? 'a tile' : `${taken} tiles`} of their ground`, -Math.min(D.crewGround.groundMost, Math.ceil(taken / D.crewGround.tilesPerPoint)), 'ground', null, s.turn)
     if (p.agent) add('agent', 'Your agent lives with them', D.crewAgent, 'word', null, s.turn)
   } else {
@@ -405,6 +408,9 @@ function rivalTurn(s: GameState, ch: Charter, ctx: TurnContext) {
     else delete r.wear.trespass
   }
   if (ch.relation === 'war') return
+  // an ultimatum that waits for its answer holds everything else: the war, if there is to be one,
+  // begins when it is refused or its time runs out (src/sim/ultimatum.ts)
+  if (openUltimatum(s, id)) return
   const st = standing(s, id)
   const next = st <= D.rival.tenseAt ? 'tense' : 'peace'
   if (next !== ch.relation) {
@@ -415,6 +421,12 @@ function rivalTurn(s: GameState, ch: Charter, ctx: TurnContext) {
   // with a turn's warning either way
   // (never under a truce: a truce is kept by them)
   const wants = !agreementsWith(s, id).some(a => a.term === 'truce') && (st <= D.rival.warAt || (ch.relation === 'tense' && ch.suspicion >= C.rivals.warAt))
+  // no break starts a war by itself: where a broken agreement is what has brought them to it,
+  // they send an ultimatum, with a price and a deadline, in place of the warning
+  if (wants && ch.suspicion < C.rivals.warAt && hasMet(s, id)) {
+    const broke = breakBehind(s, id)
+    if (broke && sendUltimatum(s, ch, broke, ctx)) return
+  }
   // a turn's warning, two with an agent of the player's living there
   // (the agent who sent word is then sent home, so the longer notice is remembered by itself)
   if (wants && r.warned === null && r.agent) mark(s, id, 'longNotice', D.rival.warningWithAgent + 2)
