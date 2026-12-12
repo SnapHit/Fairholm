@@ -4506,8 +4506,8 @@ road with costs).
 
 ### 232. How a rival fights, and how every war ends
 
-The owner asked that every war be survivable and endable, with the arithmetic of a broken
-agreement left as it is (219, 228).
+The review of phase 2 asked that every war be survivable and endable, and that the arithmetic of a
+broken agreement be left as it is until the owner decides on it (219, 228).
 
 **What.**
 
@@ -4791,8 +4791,8 @@ gate are in decision 238.
 - **Everyone hearing of a conquest at -2 would be -4 with Harrow** if it were weighed as ground, and
   two conquests would be war with it by themselves. It is weighed as word. Decision 231
 - **The mockup's factor has no face,** and its fifth is the brief's quarter. Decision 236
-- **A break is still war at once** with the charter that weighs it double, as the owner asked it be
-  left. What has changed is what that war is: Vane and Marlow over a broken contract go to war to
+- **A break is still war at once** with the charter that weighs it double, left so for the owner to
+  decide. What has changed is what that war is: Vane and Marlow over a broken contract go to war to
   be paid 30 gold a head, say so, take that sum at the table at any time, hold a settlement for
   the peace and never the first, and offer a truce after 36 turns whatever has happened. Harrow
   over a crossed line means to take the settlement nearest its own, lets its people go, and stops

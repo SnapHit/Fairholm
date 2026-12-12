@@ -444,7 +444,16 @@ pace table before and after. Record every value and the table in `DECISIONS.md`.
   and 3. A rig, `scripts/shots-diplomacy.mjs`, modelled on `scripts/interface-pictures.mjs`, makes the
   games and the shots into `shots/diplomacy/`
 - Every line read aloud once against section 12's register: plain, warm, short, modern
-- The smoke checks pass, with the boot check's known failure in this sandbox noted
+- What the reviews of phases 2 and 3 found and left for here:
+  - the toast that carries Undo sits over a card's buttons
+  - the table's worth line reads as arithmetic ("They want 1.11 times what they give: 2576",
+    "Toward Harrow Charter: 0."); say it in words
+  - at 320 wide the queue bar cuts a longer title short (decision 228), and at 320 by 640 the fall
+    sheet's third choice is a scroll away (238)
+  - the charter's colour swatch on the fall sheet and the meeting sheet reads as an empty box for The
+    Sable Company, whose colour is near black: show the banner, or edge the swatch so it reads as a
+    colour
+- The smoke checks pass three runs in a row (decision 237 made them reliable)
 
 ## 12. Lines
 

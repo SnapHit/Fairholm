@@ -110,7 +110,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
             settlement with ring, town and pictures (the settlement screen and its art seams),
             diplomacy (a first meeting, who you know, a party's sheet), table (a deal built
-            term by term, word that is waiting, an agent's report)
+            term by term, word that is waiting, an agent's report), war (declaring with an aim,
+            a war at the head of a party's sheet, a fall's three choices, the marks over a place)
   /io       save (with export and import), telemetry
   main.ts   wiring only
 /public/audio   the four tracks, streamed, never in the initial payload
