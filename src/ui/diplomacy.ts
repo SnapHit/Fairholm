@@ -1,8 +1,9 @@
 // Diplomacy's sheets: the first meeting, who you know, a party's sheet and a gift. Build brief
 // "diplomacy and conquest" (docs/builds), section 6, and its mockups 1 to 3 and 6.
 //
-// Diplomacy is pulled, not pushed: these are sheets the player opens. Only a first meeting and a
-// rival's warning come to the queue. Every feeling has a reason that can be read: a party's sheet
+// Diplomacy is pulled, not pushed: these are sheets the player opens. Only what has a deadline
+// comes to the queue: a first meeting, a rival's warning, and word that waits for an answer. The
+// table, where a deal is built, is src/ui/table.ts. Every feeling has a reason that can be read: a party's sheet
 // is its standing as a meter and, under it, the ledger the meter is the sum of.
 //
 // The paintings are loaded only when a sheet first shows them (public/portraits, packed by
@@ -15,7 +16,9 @@ import {
   partyInfo, allParties, knowledgeOf, ledger, standing, standingWord, giftProblem, giftNeeded, giftWorth, giftWeight,
   type PartyInfo, type LedgerEntry,
 } from '../sim/diplomacy'
-import { diplomacyOf, recordOf, agreementsWith, hasMet, partyOf, crewParty, AGREED } from '../sim/ledger'
+import { diplomacyOf, recordOf, agreementsWith, hasMet, partyOf, crewParty, AGREED, openMessage } from '../sim/ledger'
+import { termProblem } from '../sim/table'
+import { agreementLong, inForceSection, waitingWord, agentSection, betweenSection, draftFor } from './table'
 import { meetingScript, storyHeard, storyParts, storyLeft, storyOpen } from '../sim/meetings'
 import { sellPrice } from '../sim/market'
 import { BUILD } from '../render/look'
@@ -115,7 +118,11 @@ export function meetingSheet(app: App, s: GameState, id: PartyId): HTMLElement {
 function agreementsLine(s: GameState, id: PartyId): HTMLElement | null {
   const list = agreementsWith(s, id)
   if (!list.length) return null
-  return h('div', { class: 'kn-terms' }, list.map(a => h('span', {}, icon('treaty', 'pill'), `${AGREED[a.term]}, ${plural(Math.max(0, a.until - s.turn), 'turn')}`)))
+  return h('div', { class: 'kn-terms' }, list.map(a => {
+    const long = agreementLong(s, a)
+    const what = a.term === 'purchase' ? `${a.good}, ${a.amount} a turn` : a.term === 'floor' ? `${a.good} kept above ${a.price}` : a.term === 'recall' && a.by ? (a.by === 'you' ? 'your raiders kept home' : 'their raiders kept home') : a.term === 'passage' ? (a.by === 'you' ? 'passage for them' : 'passage for you') : AGREED[a.term]
+    return h('span', {}, icon(long.icon, 'pill'), a.open ? what : `${what}, ${plural(Math.max(0, a.until - s.turn), 'turn')}`)
+  }))
 }
 
 function knownCard(app: App, s: GameState, id: PartyId): HTMLElement | null {
@@ -138,7 +145,8 @@ function knownCard(app: App, s: GameState, id: PartyId): HTMLElement | null {
       h('span', { class: 'kn-top' }, h('span', { class: 'kn-name' }, info.name), stateChip(s, info)),
       h('span', { class: 'kn-sub' }, sub),
       standingMeter(s, id),
-      agreementsLine(s, id)))
+      agreementsLine(s, id),
+      openMessage(s, id) ? h('span', { class: 'kn-word' }, 'Word from them is waiting for your answer.') : null))
 }
 
 /** Who you know, mockup 2: every party met, as its badge, name, standing and agreements in force;
@@ -166,6 +174,8 @@ export function knownSheet(app: App, s: GameState): HTMLElement {
   if (charters.length) panel.append(section('Charters', ...charters))
   if (crew.length) panel.append(section('The predecessors', ...crew))
   if (company.length) panel.append(section('The Company', ...company))
+  const between = C.flags.diplomacyTable ? betweenSection(s) : null
+  if (between) panel.append(between)
   return panel
 }
 
@@ -229,13 +239,17 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
   if (info.kind === 'charter' && recordOf(s, id).warned !== null && s.charters[partyOf(id).n].relation !== 'war') {
     const certain = s.charters[partyOf(id).n].suspicion >= C.rivals.warAt
     panel.append(h('p', { class: 'warned' }, certain
-      ? 'They will be at war with you next turn. They hold the raids on their ships to be yours, and nothing sent now will change that.'
-      : `They will be at war with you next turn unless their standing rises above ${C.diplomacy.rival.warAt}, the first mark on the meter.`))
+      ? 'They will be at war with you very soon. They hold the raids on their ships to be yours, and nothing sent now will change that.'
+      : `They will be at war with you very soon unless their standing rises above ${C.diplomacy.rival.warAt}, the first mark on the meter. A gift may do it, or a deal at the table: an agreement in force is worth +${C.diplomacy.agreement.inForce}.`))
   }
+  // word from them that is waiting comes first: it has a deadline
+  const word = C.flags.diplomacyTable ? waitingWord(app, s, id) : null
+  if (word) panel.append(word)
   panel.append(goodFaithLine(s), ledgerSection(s, id))
-  const terms = agreementsWith(s, id)
-  if (terms.length) panel.append(section('In force', h('div', { class: 'ledger' }, terms.map(a =>
-    h('div', { class: 'ledger-row term' }, h('span', { class: 'what' }, icon('treaty', 'pill'), AGREED[a.term]), h('span', { class: 'lasts' }, `${plural(Math.max(0, a.until - s.turn), 'turn')} left`))))))
+  const report = agentSection(s, id)
+  if (report) panel.append(report)
+  const terms = inForceSection(app, s, id)
+  if (terms) panel.append(terms)
   panel.append(h('div', { class: 'two' },
     section('They want', goodChips(info.wants), h('p', { class: 'temper' }, info.wantsMost)),
     info.livesBy.length ? section('They live by', goodChips(info.livesBy), h('p', { class: 'temper' }, `Moved most by ${info.movedBy.charAt(0).toLowerCase()}${info.movedBy.slice(1)}`))
@@ -246,10 +260,15 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
     if (s.company.demand) panel.append(button('Its demand', () => app.open({ kind: 'demand' }), 'primary'))
     return panel
   }
+  const hasAgent = recordOf(s, id).agent !== null
+  const agentTerm = { kind: 'agent' as const }
+  const agentWhy = termProblem(s, id, agentTerm, 'give')
   panel.append(h('div', { class: 'party-acts' },
-    C.flags.diplomacyTable ? button('Make an offer', () => app.toast('The table is not in this build yet.'), 'primary') : soon(app, 'Make an offer', 'Making an offer'),
+    C.flags.diplomacyTable ? button('Make an offer', () => app.openTable(id), 'primary') : soon(app, 'Make an offer', 'Making an offer'),
     button('Send a gift', () => { if (problem) app.toast(problem); else app.open({ kind: 'gift', party: id }) }, C.flags.diplomacyTable ? '' : 'primary'),
-    soon(app, 'Place an agent', 'Placing an agent with a charter'),
+    !C.flags.diplomacyTable || !C.flags.diplomacyAgents ? soon(app, 'Place an agent', 'Placing an agent with a charter')
+      : hasAgent ? button('Call your agent home', () => { const a = agreementsWith(s, id).find(x => x.term === 'agent'); if (a) app.dispatch({ t: 'endAgreement', agreement: a.id }, 'Your agent is coming home') })
+      : button('Place an agent', () => { if (agentWhy) app.toast(agentWhy); else app.openTable(id, { give: [...draftFor(id).give.filter(x => x.kind !== 'agent'), agentTerm], ask: draftFor(id).ask, both: draftFor(id).both }) }),
     soon(app, 'Declare war', 'Declaring war with an aim', 'danger')))
   return panel
 }

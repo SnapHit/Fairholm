@@ -675,7 +675,7 @@ function spoilage(s: GameState, lk: Look, out: Problem[]) {
   if (coming && dribble && !root && !moveWords) return
   // a good kept off the market by a promise to a rival, with nothing else to be done about it: the
   // loss was agreed to with open eyes, the agreement's own line says how long it runs, and a card
-  // with no fix would only stand at the top of the queue until then (decisions 198 and 224)
+  // with no fix would only stand at the top of the queue until then (decisions 198 and 223)
   if (!choices.length && lost.every(([g]) => heldAbove(s, g))) return
   out.push({
     key: `spoilage:${st.id}`, group: 'spoilage', type: 1, title: `${st.name} is losing goods`,

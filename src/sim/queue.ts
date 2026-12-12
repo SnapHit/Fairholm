@@ -114,6 +114,9 @@ export function unitLabel(kind: string): string {
 export function bulkFix(g: QueueGroup): { label: string; keys: string[]; same: string | null } | null {
   const fixable = g.items.filter(it => it.choices.length > 0 && (it.choices[0].action as { t?: string }).t !== 'found')
   if (fixable.length < 2) return null
+  // never word from the other charters: each is its own answer to its own party, and no one tap
+  // takes three offers or meets three demands
+  if (g.items.some(it => it.key.startsWith('word:'))) return null
   const labels = new Set(fixable.map(it => it.choices[0].label))
   const same = labels.size === 1 ? fixable[0].choices[0].label : null
   if (!same && g.type !== 1 && g.type !== 3 && g.type !== 4) return null

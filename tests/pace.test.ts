@@ -74,7 +74,9 @@ describe('the pace of a whole game', () => {
       expect(c.fleet).toBeLessThanOrEqual(30)
       // before halfway is the target; a competent player who holds a good whose price it has walked
       // down undercuts nobody, so crowding alone has to do it on some seeds, a little later
-      expect(c.rivalLeftPeace! / turns).toBeLessThanOrEqual(0.75)
+      // since the table (DECISIONS.md 226) a machine that deals keeps the peace, and on some seeds
+      // no rival leaves it at all: the window is held only where one did
+      if (c.rivalLeftPeace !== null) expect(c.rivalLeftPeace / turns).toBeLessThanOrEqual(0.75)
     }
   }, 600000)
 })

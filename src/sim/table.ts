@@ -412,7 +412,7 @@ export function tip(s: GameState, id: PartyId, deal: Deal): Tip | null {
     const at = d.give.findIndex(t => t.kind === 'gold')
     if (at >= 0) d.give[at].amount = (d.give[at].amount ?? 0) + gold
     else d.give.push({ kind: 'gold', amount: gold })
-    if (weigh(s, id, d).ok) return { words: `Nearly. Add ${gold} gold and we have a deal.`, label: `Add ${gold} gold`, deal: d }
+    if (weigh(s, id, d).ok) return { words: gold <= step * 3 ? `Nearly. Add ${gold} gold and we have a deal.` : `Not as it stands. With ${gold} gold more from you, we have a deal.`, label: `Add ${gold} gold`, deal: d }
   }
   // goods they want, from the stores
   const ch = charterOf(s, id)

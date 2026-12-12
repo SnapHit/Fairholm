@@ -51,7 +51,8 @@ import * as Telemetry from '../io/telemetry'
 import { term } from './glossary'
 import { partyBadge } from './diplomacy'
 import { diplomacyOf, recordOf } from '../sim/ledger'
-import type { PartyId } from '../sim/state'
+import type { PartyId, Deal } from '../sim/state'
+import { setDraft } from './table'
 
 /** A passenger's step from the lander onto the shore beside it, plotted as a route is and drawn as a
  *  boarding is, the other way: the disembark action, which puts the next one off on that tile. */
@@ -510,6 +511,13 @@ export class App {
     const at = recordOf(this.state, id).at
     if (at !== null) this.showAboveSheet(at)
     if (again) this.toast('A first meeting is answered before the turn ends.')
+  }
+
+  /** Sit down at the table with a party: with a deal already on it where one is given (their own
+   *  offer, to change; an agent, to place), or with whatever was being built there before. */
+  openTable(party: PartyId, deal?: Deal) {
+    if (deal) setDraft(party, deal)
+    this.open({ kind: 'table', party })
   }
 
   /** Answer the open meeting by one of its answers. One action, with Undo unless it showed new ground. */
@@ -1401,6 +1409,13 @@ export class App {
     switch (it.opens) {
       case 'meeting': if (it.party !== undefined) { this.open({ kind: 'meeting', party: it.party }); if (it.tile !== undefined) this.showAboveSheet(it.tile) } return
       case 'party': if (it.party !== undefined) this.open({ kind: 'party', party: it.party }); return
+      case 'table': {
+        if (it.party === undefined) return
+        // an offer of theirs opens the table with their deal on it, to change; a warning opens it bare
+        const m = it.key.startsWith('word:') ? diplomacyOf(this.state).messages.find(x => `word:${x.id}` === it.key) : undefined
+        this.openTable(it.party, m?.deal)
+        return
+      }
       case 'settlement': if (it.settlement !== undefined) this.open({ kind: 'settlement', id: it.settlement }); return
       case 'market': this.open({ kind: 'market', settlement: it.settlement ?? 0 }); return
       case 'demand': this.open({ kind: 'demand' }); return
@@ -1711,7 +1726,7 @@ export class App {
     this.scene.setCovered(full)
     this.sheetEl.classList.toggle('open', showing)
     this.sheetEl.classList.toggle('full', full)
-    this.sheetEl.classList.toggle('tall', showing && this.sheet.kind === 'meeting')
+    this.sheetEl.classList.toggle('tall', showing && (this.sheet.kind === 'meeting' || this.sheet.kind === 'table' || this.sheet.kind === 'term'))
     // every sheet over the map, a unit's full detail included, goes away with a tap on the map: the
     // map is reached again with that one tap, and the card the detail grew from comes back
     this.scrim.classList.toggle('show', showing && !full)
@@ -1793,7 +1808,7 @@ export class App {
     const single = g.items.length === 1 ? g.items[0] : null
     // led by an icon for its kind where one fits (build brief phase 4); the coloured edge stays
     // a card about a party is led by its speaker's badge (build brief "diplomacy and conquest")
-    const lead = single?.party !== undefined && g.group === 'firstMeeting' ? partyBadge(this.state, single.party, '', true) : queueIcon(this.state, g.group, (single ?? g.items[0])?.key ?? '')
+    const lead = single?.party !== undefined ? partyBadge(this.state, single.party, '', g.group === 'firstMeeting') : queueIcon(this.state, g.group, (single ?? g.items[0])?.key ?? '')
     const main = h('div', { class: 'card-main' })
     const card = h('div', { class: 'card ' + typeClass + (lead ? ' led' : '') }, lead ? h('span', { class: 'card-lead' }, lead) : null, main)
     main.append(h('div', { class: 'card-title' }, g.title))
@@ -1804,6 +1819,11 @@ export class App {
       // a first meeting's answers, each with its line of effect, the same as on its sheet
       actions.classList.add('answers')
       single.choices.forEach((c, i) => actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.answerMeeting(i)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null)))
+    } else if (single && single.key.startsWith('word:')) {
+      // word with a deadline: its answers, each with what it does, and the table for an offer
+      actions.classList.add('answers')
+      for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.dispatch(c.action as Action, c.label)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
+      actions.append(button(single.opens === 'table' ? 'Change it at the table' : 'Open their sheet', () => this.openItem({ ...single, tile: undefined }), 'small ghost'))
     } else if (single) {
       for (const c of single.choices) actions.append(button(c.label, () => { this.resolved(() => this.dispatch(c.action as Action, c.label)) }, 'small'))
       actions.append(button(single.opens || single.settlement !== undefined || single.unit !== undefined || single.tile !== undefined ? 'Open' : 'Dismiss', () => {

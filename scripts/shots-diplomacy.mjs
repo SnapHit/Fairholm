@@ -11,8 +11,11 @@
 // set by hand and said so below: crowding and undercutting that have worn for a while, a raid laid at
 // the player's door, a kept agreement in the tally, and a rival pushed to its warning.
 //
-// This is phase 1's set. Later phases add their own screens to it, and phase 6 adds landscape, the
-// 20 pixel root font and a device pixel ratio of three.
+// PHASE=1 shoots phase 1's set (meetings, who you know, a party's sheet, gifts) into
+// shots/diplomacy/phase-1. The default is phase 2's: the table, each kind of message card, an agent's
+// report on a rival's sheet and the rivals' agreements in who you know, into shots/diplomacy/phase-2,
+// the main ones again at 320 wide and with the phone held sideways. Phase 6 adds the 20 pixel root
+// font and a device pixel ratio of three.
 //
 // Run with:  CHROMIUM=/opt/pw-browsers/chromium node scripts/shots-diplomacy.mjs
 //            ONLY=meeting shoots only the pictures whose name contains that (or any of a list
@@ -25,7 +28,8 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
 
-const OUT = process.env.OUT || 'shots/diplomacy/phase-1'
+const PHASE = process.env.PHASE || '2'
+const OUT = process.env.OUT || `shots/diplomacy/phase-${PHASE}`
 const SEED = process.env.SEED || 'fairholm-diplomacy'
 const ONLY = process.env.ONLY || ''
 const PORT = 5208
@@ -35,7 +39,7 @@ const VIEWS = [
   { name: '393x742', width: 393, height: 742, dpr: 2, every: true },
   { name: '320x640', width: 320, height: 640, dpr: 2 },
   // a phone held sideways, only when asked for with LANDSCAPE=1: phase 6 shoots it as a matter of course
-  ...(process.env.LANDSCAPE ? [{ name: '844x390', width: 844, height: 390, dpr: 2 }] : []),
+  ...(process.env.LANDSCAPE || PHASE !== '1' ? [{ name: '844x390', width: 844, height: 390, dpr: 2 }] : []),
 ]
 
 const server = await createServer({ server: { port: PORT, strictPort: true }, logLevel: 'silent' })
@@ -103,10 +107,12 @@ async function layout(page) {
   })
 }
 
-async function shoot(page, tag, name, more = false) {
+async function shoot(page, tag, name, more = false, toast = false) {
   const full = `${tag}${name}`
   if (!wanted(full)) return
   await idle(page)
+  // a toast left from the step before is not part of the picture, unless the picture is of it
+  await page.evaluate((keep) => { const el = document.getElementById('toast'); if (el) { el.style.transition = 'none'; if (!keep) el.classList.remove('show') } }, toast)
   await page.screenshot({ path: `${OUT}/${full}.jpg`, type: 'jpeg', quality: 85 })
   const l = await layout(page)
   note(`  ${full}: past the edge ${l.pastCount}${l.past.length ? ' (' + l.past.join('; ') + ')' : ''}; cut off ${l.cutCount}${l.cut.length ? ' (' + l.cut.join('; ') + ')' : ''}${l.small.length ? '; small controls: ' + l.small.join('; ') : ''}${l.broken.length ? '; BROKEN PICTURES: ' + l.broken.join(', ') : ''}`)
@@ -249,7 +255,7 @@ async function warn(page) {
   })
 }
 
-for (const view of VIEWS) {
+for (const view of PHASE === '1' ? VIEWS : []) {
   const tag = view.every ? '' : `${view.name}-`
   const { ctx, page } = await open(view)
   const g = await begin(page)
@@ -345,6 +351,211 @@ for (const view of VIEWS) {
     if (!after.meeting || after.failed) problems.push('the old save did not play on to a meeting')
     await shoot(page, tag, '22-old-save-first-meeting')
   }
+  await ctx.close()
+}
+
+// ---- phase 2: the table, word with a deadline, an agent's report, the rivals' own agreements --------
+
+/** Run something in the page against the rig's game, with the simulation's modules to hand, and put
+ *  the result in front of the player. */
+async function rig(page, fn, arg) {
+  return page.evaluate(async ({ src, arg }) => {
+    const R = window.rig
+    R.led = R.led || await import('/src/sim/ledger.ts')
+    R.table = R.table || await import('/src/sim/table.ts')
+    R.word = R.word || await import('/src/sim/word.ts')
+    R.between = R.between || await import('/src/sim/between.ts')
+    R.turn = R.turn || await import('/src/sim/turn.ts')
+    R.dip = R.dip || await import('/src/sim/diplomacy.ts')
+    const out = await (new Function('R', 'arg', `return (${src})(R, arg)`))(R, arg)
+    R.show()
+    return out
+  }, { src: fn.toString(), arg })
+}
+
+for (const view of PHASE === '1' ? [] : VIEWS) {
+  const tag = view.every ? '' : `${view.name}-`
+  const { ctx, page } = await open(view)
+  const g = await begin(page)
+  note(`${view.name}: turn ${g.turn}, ${g.home}, ${g.settlements} settlements; meeting ${g.targets.filter(t => t.startsWith('charter')).join(', ')}`)
+  // the three charters met, each by an answer that leads to dealing: a line with Harrow, prices kept
+  // friends with Vane and Marlow (who then owe an offer), and Sable asked who else is on this water
+  for (const [id, choice] of [['charter:1', 0], ['charter:2', 0], ['charter:3', 2]]) {
+    const open = await meet(page, id)
+    if (open !== id) { problems.push(`${view.name}: the meeting with ${id} did not open (${open})`); continue }
+    await answer(page, choice)
+  }
+  // what play would have in the stores and the purses by the middle of a game, set by hand
+  await rig(page, (R) => {
+    const { s } = R
+    const st = R.home()
+    st.buildings.storage = 3
+    Object.assign(st.stock, { linen: 140, timber: 90, tooling: 22, cordage: 60, horses: 40, ore: 40, dye: 20 })
+    s.charters[0].gold = 620
+    for (const ch of s.charters.slice(1)) { ch.gold = 320; ch.strength = 9; for (const x of s.settlements.filter(y => y.owner === ch.id)) x.abstractPop = Math.max(x.abstractPop, 9) }
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+  })
+  // the queue, scrolled so the first card from a party stands at the top of what shows
+  const queue = async (name) => {
+    await openSheet(page, { kind: 'queue' })
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const c = [...b.querySelectorAll('.card')].find(x => x.querySelector('.badge')); if (c) b.scrollTop = Math.max(0, c.offsetTop - 8) })
+    await shoot(page, tag, name)
+    const more = await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const cs = [...b.querySelectorAll('.card')].filter(x => x.querySelector('.badge')); if (cs.length < 2) return false; b.scrollTop = Math.max(0, cs[1].offsetTop - 8); return true })
+    if (more) { await page.waitForTimeout(300); await page.screenshot({ path: `${OUT}/${tag}${name}-more.jpg`, type: 'jpeg', quality: 85 }) }
+  }
+  const main = (name) => view.every || ['31', '33', '36', '37', '40', '45', '47'].some(n => name.startsWith(n))
+
+  // 30: an offer, as Vane and Marlow promised at the meeting. Linen is being made, so they would buy it
+  const offer = await rig(page, (R) => {
+    const { s } = R
+    R.home().lastProduced = { ...R.home().lastProduced, linen: 20 }
+    const deal = R.word.purchaseOffer(s, s.charters[2])
+    const m = deal ? R.led.sendMessage(s, 'charter:2', { kind: 'offer', what: 'purchase', deal }) : null
+    return m ? `${deal.give[0].amount} ${deal.give[0].good} a turn at ${deal.give[0].price}` : 'NONE'
+  })
+  note(`${view.name}: Vane and Marlow offer to buy ${offer}`)
+  if (offer === 'NONE') problems.push('no purchase offer could be composed')
+  if (main('30')) await queue('30-card-offer')
+  // 31: their offer on the table, to change
+  await page.evaluate(() => { const a = window.fairholm; const m = a.state.diplomacy.messages[0]; a.closeSheet(); a.openTable(m.party, m.deal) })
+  if (main('31')) await shoot(page, tag, '31-table-their-offer')
+  // accepted, through the card's own answer
+  await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.dispatch({ t: 'answerWord', message: a.state.diplomacy.messages[0].id, choice: 0 }, 'Accept') })
+  // 32: an empty table
+  await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.openTable('charter:1') })
+  if (main('32')) await shoot(page, tag, '32-table-empty')
+  // 33: a deal being built, as the mockup has it: goods every turn and passage given, their pledge
+  // asked, and the pledge is the one thing they will not give
+  await page.evaluate(() => {
+    const a = window.fairholm
+    a.closeSheet()
+    a.openTable('charter:2', { give: [{ kind: 'purchase', good: 'cordage', amount: 10, price: a.state.market.tables[0].cordage.price - 1 }, { kind: 'passage' }], ask: [{ kind: 'pledge' }], both: [] })
+  })
+  if (main('33')) await shoot(page, tag, '33-table-building', true)
+  // 34 and 35: choosing a term for each side
+  await page.evaluate(() => window.fairholm.open({ kind: 'term', party: 'charter:2', side: 'give' }))
+  if (main('34')) await shoot(page, tag, '34-term-give', true)
+  await page.evaluate(() => { const a = window.fairholm; a.back(); a.open({ kind: 'term', party: 'charter:2', side: 'ask' }) })
+  if (main('35')) await shoot(page, tag, '35-term-ask')
+  await page.evaluate(() => { const a = window.fairholm; a.back(); a.open({ kind: 'term', party: 'charter:2', side: 'both' }) })
+  if (main('35')) await shoot(page, tag, '35b-term-both')
+  // 36: the one tap that tips it taken, and the deal they would take
+  await page.evaluate(() => { const a = window.fairholm; a.back(); [...document.querySelectorAll('#sheet .tip .btn')][0]?.click() })
+  if (main('36')) await shoot(page, tag, '36-table-they-would-take-it')
+  // proposed with the button itself, and the toast that says so, with its Undo
+  await page.evaluate(() => { [...document.querySelectorAll('#sheet .table-acts .btn')][0]?.click() })
+  if (main('36')) await shoot(page, tag, '36b-agreed', false, true)
+  // 37: an agent placed with them at the table, and its report on their sheet
+  await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.open({ kind: 'party', party: 'charter:2' }); [...document.querySelectorAll('#sheet .party-acts .btn')].find(b => /Place an agent/.test(b.textContent))?.click() })
+  if (main('37')) await shoot(page, tag, '37-table-agent')
+  const placed = await page.evaluate(() => { const a = window.fairholm; [...document.querySelectorAll('#sheet .table-acts .btn')][0]?.click(); return !!a.state.diplomacy.parties['charter:2'].agent })
+  if (!placed) problems.push(`${view.name}: the agent was not placed`)
+  await rig(page, (R) => {
+    const { s } = R
+    // a few turns on, so they have made up their mind where to found; crowding and undercutting worn in
+    s.charters[2].expansion = 0.62
+    R.led.record(s, 'charter:2').wear.crowding = 1.2
+    R.led.record(s, 'charter:2').wear.undercut = 0.8
+    for (let i = 0; i < 3; i++) { R.home().stock.cordage = 60; R.home().stock.linen = 140; R.actions.applyAction(s, { t: 'endTurn' }) }
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+  })
+  await openSheet(page, { kind: 'party', party: 'charter:2' })
+  if (main('37')) await shoot(page, tag, '37b-party-agent-report', true)
+  if (main('37')) {
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const el = [...b.querySelectorAll('.section-title')].find(x => /agent reports/i.test(x.textContent)); if (el) b.scrollTop = el.offsetTop - 12 })
+    await shoot(page, tag, '37c-agent-report')
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const el = [...b.querySelectorAll('.section-title')].find(x => /in force/i.test(x.textContent)); if (el) b.scrollTop = el.offsetTop - 12 })
+    await shoot(page, tag, '37d-in-force')
+  }
+
+  // 40 on: word with a deadline, one card a party. Each is sent by hand through the game's own
+  // sender, because play takes a hundred turns to bring each about
+  await rig(page, (R) => {
+    const { s } = R
+    const w = s.world.width
+    const worked = s.settlements.filter(x => x.owner === 0).flatMap(st => st.colonists.filter(c => c.job.kind === 'tile').map(c => c.job.tile)).slice(0, 3)
+    R.led.sendMessage(s, 'charter:1', { kind: 'demand', what: 'pullBack', tiles: worked })
+    R.led.sendMessage(s, 'charter:3', { kind: 'accusation', what: 'raids' })
+    void w
+  })
+  if (main('40')) await queue('40-cards-demand-accusation')
+  await openSheet(page, { kind: 'party', party: 'charter:3' })
+  if (main('41')) await shoot(page, tag, '41-party-word-waiting', true)
+  // answered: pulled back, and denied. Then a price to keep up, and a call on a pact
+  await rig(page, (R) => {
+    const { s } = R
+    for (const m of [...s.diplomacy.messages]) R.actions.applyAction(s, { t: 'answerWord', message: m.id, choice: 0 })
+    R.led.sendMessage(s, 'charter:3', { kind: 'demand', what: 'floor', good: 'cordage', price: Math.ceil(s.market.tables[0].cordage.baseline * 0.75) })
+    // a defence pact with Harrow, agreed at the table; then Sable goes to war with them, and they call on it
+    R.led.remember(s, 'charter:1', 'staged', 'Years of a line kept', 7, 200)
+    for (let k = 0; k < 2; k++) s.settlements.filter(x => x.owner === 1).forEach(x => { x.abstractPop = 4 })
+    try { R.actions.applyAction(s, { t: 'propose', party: 'charter:1', deal: { give: [], ask: [], both: [{ kind: 'pact' }] } }) } catch (e) { R.pactError = e.message }
+    R.between.goToWar(s, 3, 1, R.turn.makeContext(s))
+    return R.pactError || 'pact agreed'
+  }).then(r => note(`${view.name}: ${r}`))
+  if (main('42')) await queue('42-cards-floor-call')
+  // answered: agreed, and stood with them. Then Harrow asks the player to join its war with Vane, and
+  // a pledge of ships is offered, and a truce by the charter now at war
+  const later = await rig(page, (R) => {
+    const { s } = R
+    const out = []
+    for (const m of [...s.diplomacy.messages]) { try { R.actions.applyAction(s, { t: 'answerWord', message: m.id, choice: 0 }) } catch (e) { out.push(e.message); R.led.closeMessage(s, m.id) } }
+    // Sable, now at war with the player beside Harrow, offers a truce; Vane a pledge of ships
+    for (let i = 0; i < 2; i++) { const u = R.units.makeUnit(s, 0, 'militia', R.home().tile, R.labour.makeColonist(s, 'free')); u.order = { kind: 'garrison', settlement: R.home().id }; s.units.push(u) }
+    s.charters[3].strength = 3
+    if (s.charters[3].relation === 'war') R.led.sendMessage(s, 'charter:3', { kind: 'offer', what: 'truce', deal: { give: [], ask: [], both: [{ kind: 'truce' }] } })
+    R.led.sendMessage(s, 'charter:2', { kind: 'offer', what: 'pledge', deal: { give: [{ kind: 'gold', amount: Math.ceil(400 * R.table.acceptanceFactor(s, 'charter:2') / 10) * 10 }], ask: [{ kind: 'pledge' }], both: [] } })
+    out.push(`relations ${s.charters.slice(1).map(c => c.relation).join(', ')}; between ${s.diplomacy.between.map(b => `${b.a}-${b.b} ${b.term}`).join(', ')}`)
+    return out.join('; ')
+  })
+  note(`${view.name}: ${later}`)
+  if (main('43')) await queue('43-cards-truce-pledge')
+  // two offers at once are one card in the queue, and the list it opens has each with its answers
+  if (main('43')) { await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.open({ kind: 'queue' }); a.open({ kind: 'group', group: 'offer' }) }); await shoot(page, tag, '43b-offers-open', true) }
+  // the truce taken; and Vane and Marlow at war with Harrow ask the player in
+  await rig(page, (R) => {
+    const { s } = R
+    for (const m of [...s.diplomacy.messages]) { try { R.actions.applyAction(s, { t: 'answerWord', message: m.id, choice: m.what === 'truce' ? 0 : 1 }) } catch { R.led.closeMessage(s, m.id) } }
+    R.between.goToWar(s, 2, 3, R.turn.makeContext(s))
+    R.led.sendMessage(s, 'charter:2', { kind: 'offer', what: 'jointWar', against: 3, deal: { give: [], ask: [{ kind: 'gold', amount: 80 }], both: [{ kind: 'jointWar', against: 3 }] } })
+  })
+  if (main('44')) await queue('44-card-joint-war')
+  // 45: who you know, with what is in force with each and what the others have agreed among themselves
+  await rig(page, (R) => {
+    const { s } = R
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    // a second settlement taken by force, counted as an attack counts it, and a turn for the others to answer
+    R.between.noteCapture(s); R.between.noteCapture(s)
+    R.actions.applyAction(s, { t: 'endTurn' })
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+  })
+  await openSheet(page, { kind: 'known' })
+  if (main('45')) await shoot(page, tag, '45-known', true)
+  if (main('45')) {
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); b.scrollTop = b.scrollHeight })
+    await shoot(page, tag, '45b-known-the-others')
+  }
+  // 46: a standing purchase gone unfilled three turns, as its card
+  await rig(page, (R) => {
+    const { s } = R
+    const a = s.diplomacy.agreements.find(x => x.term === 'purchase')
+    if (a) a.missed = 3
+    return a ? a.good : 'NONE'
+  })
+  if (main('46')) await queue('46-card-unfilled')
+  // 47: a warning, which opens the table, where a deal may still stop it
+  const warned = await rig(page, (R) => {
+    const { s } = R
+    for (const a of s.diplomacy.agreements) a.missed = 0
+    R.led.remember(s, 'charter:2', 'staged', 'A season of undercutting', -14, 60, 'prices')
+    R.actions.applyAction(s, { t: 'endTurn' })
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    return `${s.charters[2].relation}, ${R.led.recordOf(s, 'charter:2').warned === null ? 'NOT warned' : 'warned'}`
+  })
+  note(`${view.name}: Vane and Marlow ${warned}`)
+  if (main('47')) await queue('47-card-warning')
+  await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.openTable('charter:2', { give: [{ kind: 'gold', amount: 200 }], ask: [], both: [{ kind: 'line' }] }) })
+  if (main('47')) await shoot(page, tag, '47b-table-from-warning')
   await ctx.close()
 }
 

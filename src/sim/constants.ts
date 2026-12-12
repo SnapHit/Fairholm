@@ -782,6 +782,9 @@ export const C = {
       /** An offer to buy: this share of what the player makes of the good each turn, at up to this
        *  much over what the Company pays. */
       purchaseShare: 0.6, purchasePremium: 1.1,
+      /** What an offer's card adds to its rank in the queue: enough to stand above what is idle
+       *  or stuck, so a chance with three turns to run is not folded beneath them. */
+      offerRank: 350,
     },
     /** The rivals' dealings with each other, section 7. Each pair talks every `talkEvery` turns.
      *  What wears between them: crowding as with the player; Sable's raiders on the others' ships,

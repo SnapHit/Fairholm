@@ -1270,3 +1270,73 @@ input[type=text] {
 .gift-row .r b { font-size: var(--text-lead); color: var(--gain); font-variant-numeric: lining-nums tabular-nums; }
 .gift-row.off { opacity: var(--gated); }
 .gift-row .wanted { color: var(--chance); font-size: var(--text-tiny); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+
+/* ---- the table: a deal built term by term (src/ui/table.ts, mockup 4) ------------------------------- */
+/* The party's face answers as terms go on: what they say sits under the title, in their own box. */
+.table .sheet-title { flex: 1; }
+.table .says { margin-top: var(--space-3); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--says-surface); font-size: var(--text-body); line-height: 1.35; }
+/* The balance: how far the deal is from a yes. The tick is where they say yes. */
+.balance { margin: var(--space-5) 0 var(--space-2); }
+.balance .track { background: var(--balance-track); }
+.balance .knob { background: var(--warn); transition: left 160ms ease-out; }
+.balance .knob.yes { background: var(--chance); }
+.balance .ends b { color: var(--warn); }
+.balance .ends b.yes { color: var(--chance); }
+.weighing { color: var(--ink-dim); font-size: var(--text-small); margin: 0 0 var(--space-3); }
+.table .section { margin: var(--space-5) 0 var(--space-4); }
+/* One term: its picture, what it is and what it does, the figures a player dials, and its way out. */
+.term-row {
+  display: flex; align-items: center; gap: var(--space-5); margin: var(--space-3) 0; padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  background: var(--surface-raised); border: var(--line-hair) solid var(--answer-line); border-radius: var(--radius-md); min-height: var(--tap-min);
+}
+.term-row.bad { border-color: var(--warn); }
+.term-row.bad .term-sub { color: var(--warn); }
+.term-pic { flex: none; display: flex; }
+.term-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.term-title { font-size: var(--text-lead); line-height: var(--leading-tight); }
+.term-sub { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
+.term-steps { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
+.stepper { display: inline-flex; align-items: center; border: var(--line-hair) solid var(--line); border-radius: var(--radius-pill); background: var(--surface-panel); }
+.stepper button { width: var(--control-h-small); height: var(--control-h-small); border: none; background: transparent; color: var(--ink); font: inherit; font-size: var(--text-head); line-height: 1; cursor: pointer; border-radius: var(--radius-pill); }
+.stepper button:active { background: var(--surface-tint); }
+.stepper .fig { padding: 0 var(--space-2); font-size: var(--text-small); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.term-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; align-self: stretch; min-width: var(--term-worth-w); }
+.term-x { width: var(--control-h-small); height: var(--control-h-small); border: none; background: transparent; color: var(--ink-dim); font: inherit; font-size: var(--text-head); line-height: 1; cursor: pointer; border-radius: var(--radius-pill); }
+.term-x:active { background: var(--surface-tint); }
+.to-them { font-size: var(--text-tiny); font-variant-numeric: lining-nums tabular-nums; padding-right: var(--space-3); }
+.to-them.gain { color: var(--gain); }
+.to-them.loss { color: var(--loss); }
+.add-term { font: inherit; font-size: var(--text-body); color: var(--ink); background: transparent; border: var(--line-hair) solid var(--line); border-radius: var(--radius-pill); padding: var(--space-3) var(--space-7); min-height: var(--control-h-small); cursor: pointer; margin-top: var(--space-2); }
+.add-term:active { background: var(--surface-tint); }
+/* The one change that would tip it, as one tap. */
+.tip { display: flex; align-items: center; gap: var(--space-5); margin: var(--space-5) 0 0; padding: var(--space-5) var(--space-6); background: var(--tip-surface); border-radius: var(--radius-md); }
+.tip span { flex: 1; min-width: 0; }
+.tip .btn { flex: none; max-width: 46%; white-space: normal; }
+.table-acts { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-4); margin-top: var(--space-5); }
+.table-acts .btn { min-height: var(--tap-min); }
+/* Choosing a term: the same rows, each a tap. */
+.term-list { display: flex; flex-direction: column; }
+button.term-row.pick { width: 100%; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+button.term-row.pick:active { filter: brightness(1.1); }
+.term-row.off { opacity: var(--gated); }
+
+/* Word from a party that is waiting, on its own sheet: what they said, how long is left, the answers. */
+.word-box { margin: var(--space-4) 0 var(--space-5); padding: var(--space-5) var(--space-6); background: var(--surface-raised); border-left: var(--line-accent) solid var(--company); border-radius: var(--radius-md); }
+.word-title { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: var(--text-title); line-height: var(--leading-tight); }
+.word-said { font-size: var(--text-lead); line-height: 1.4; margin: var(--space-3) 0; }
+.word-left { color: var(--ink-dim); font-size: var(--text-small); margin: 0 0 var(--space-4); }
+.card-actions.answers > .btn { align-self: flex-start; }
+.known .kn-word { color: var(--warn); font-size: var(--text-small); margin-top: var(--space-3); }
+
+/* An agreement in force, in full, with how long it has to run under it; and an agent's report. */
+.ledger-row.term .what { align-items: flex-start; }
+.ledger-row.term .what .ic { flex: none; margin-top: 0.15em; }
+.ledger-row.term .term-text { display: flex; flex-direction: column; min-width: 0; }
+.ledger-row.term .term-text small { color: var(--ink-faint); font-size: var(--text-tiny); }
+.ledger-row.term .term-text small.unfilled { color: var(--warn); }
+.ledger-row.between.war .term-text { color: var(--ink); }
+.ledger-row.between.against .term-text small, .ledger-row.between.war .lasts { color: var(--ink-dim); }
+.report { display: flex; flex-direction: column; gap: var(--space-3); }
+.report-line { display: flex; align-items: flex-start; gap: var(--space-4); font-size: var(--text-body); }
+.report-line .ic { flex: none; margin-top: 0.15em; }
+.report-line span { min-width: 0; }

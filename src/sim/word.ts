@@ -46,17 +46,24 @@ export interface WordCard {
   silence: string
 }
 
-/** A deal in a sentence, from the player's side: what they would give, and what they would have. */
+/** A deal in plain sentences, from the player's side: who sends what, and what both agree. */
 export function dealWords(s: GameState, deal: Deal): string {
-  const give = [...deal.give.map(t => termName(s, t, 'give'))]
-  const ask = [...deal.ask.map(t => termName(s, t, 'ask'))]
-  const both = deal.both.map(t => termName(s, t, 'both'))
-  const parts: string[] = []
-  if (give.length) parts.push(`You give ${give.join(' and ')}`)
-  if (ask.length) parts.push(`${give.length ? 'they' : 'They'} give ${ask.join(' and ')}`)
-  let out = parts.join('; ')
-  if (both.length) out += `${out ? '. Both agree ' : 'Both agree '}${both.join(' and ')}`
-  return out + '.'
+  const out: string[] = []
+  const say = (t: Deal['give'][number], side: 'give' | 'ask') => {
+    const you = side === 'give', turns = termTurns(t)
+    switch (t.kind) {
+      case 'purchase': return `${you ? 'They buy' : 'They sell you'} ${t.amount} ${t.good} a turn at ${t.price} gold each, for ${turns} turns`
+      case 'gold': return `${you ? 'You pay' : 'They pay'} ${t.amount} gold`
+      case 'tribute': return `${you ? 'You pay' : 'They pay'} ${t.amount} gold a turn for ${turns} turns`
+      case 'goods': return `${you ? 'You send' : 'They send'} ${t.amount} ${t.good}`
+      case 'pledge': return 'Their ships come between you and the Company when you declare'
+      default: return `${you ? 'You give' : 'They give'} ${termName(s, t, side)}${turns ? ` for ${turns} turns` : ''}`
+    }
+  }
+  for (const t of deal.give) out.push(say(t, 'give'))
+  for (const t of deal.ask) out.push(say(t, 'ask'))
+  for (const t of deal.both) out.push(t.kind === 'truce' ? 'The war ends, each keeping what it holds' : t.kind === 'jointWar' ? `You go to war with ${t.against !== undefined ? s.charters[t.against]?.name ?? 'them' : 'them'}` : `Both agree ${termName(s, t, 'both')}`)
+  return out.join('. ') + '.'
 }
 
 /** A message as its card reads it. */
@@ -461,7 +468,8 @@ export const wordSystem: System = {
         key: `word:${m.id}`, group: m.kind === 'offer' ? 'offer' : m.kind === 'accusation' ? 'accusation' : m.kind === 'call' ? 'pactCall' : 'rivalDemand',
         type: m.kind === 'offer' ? 5 : 2, title: card.title, short: card.short,
         body: `“${card.words}” ${left === 1 ? 'This turn to answer.' : `${left} turns to answer.`} ${card.silence}`,
-        party: m.party, tile: partyInfo(s, m.party)?.place ?? undefined, magnitude: m.kind === 'offer' ? 3 : 15, since: m.since, choices,
+        // an offer is a chance, and ranked above what is merely idle or stuck: it has three turns
+        party: m.party, tile: partyInfo(s, m.party)?.place ?? undefined, magnitude: m.kind === 'offer' ? C.diplomacy.word.offerRank : 15, since: m.since, choices,
         opens: m.kind === 'offer' ? 'table' : 'party',
       })
     }

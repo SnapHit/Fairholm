@@ -69,7 +69,7 @@ describe('market pins', () => {
     // was worked free and by a colonist besides, so that colonist works elsewhere, and the player's
     // own linen is sold inside the window: with the rivals switched off it is 8, the player's
     // sales alone, checked on this re-recording. Re-recorded on 12 December 2026 for phase 2 of the
-    // diplomacy build (DECISIONS.md 225): old 9.5650, new 9.4050. A rival now makes up its mind
+    // diplomacy build (DECISIONS.md 224): old 9.5650, new 9.4050. A rival now makes up its mind
     // where it will found next while it is still on the way there, so an agent has something to
     // report, and that draw from the play stream comes earlier than it did; no formula moved, and
     // with the rivals switched off it is still 8
@@ -178,7 +178,7 @@ describe('turn loop pin', () => {
     // by its ledger and not by a roll each turn, so the play stream is drawn from less often and
     // every roll after falls differently. No formula moved. Old: gold 567, word 7.2, foodStore 54,
     // prices { tooling: 5, instruments: 13 }, dispatch 98.
-    // Re-recorded on 12 December 2026 for phase 2 of the diplomacy build (DECISIONS.md 225): a rival
+    // Re-recorded on 12 December 2026 for phase 2 of the diplomacy build (DECISIONS.md 224): a rival
     // picks its next site earlier than it founds, so the play stream falls differently from there.
     // No formula moved. Old: prices { linen: 11 }.
     const s = landed('pin-seed')

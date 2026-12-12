@@ -38,6 +38,7 @@ import { ringPixels } from './ring'
 import { RING_PICTURE } from '../render/look'
 import type { Action } from '../sim/actions'
 import { meetingSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection } from './diplomacy'
+import { tableSheet, termSheet } from './table'
 import { hasMet, crewParty, charterParty, diplomacyOf } from '../sim/ledger'
 import { giftProblem } from '../sim/diplomacy'
 
@@ -59,6 +60,8 @@ export type SheetSpec =
   | { kind: 'signatories' } | { kind: 'predecessor'; id: number } | { kind: 'declaration' }
   /** Diplomacy (src/ui/diplomacy.ts): the first meeting that is open, who you know, one party, a gift. */
   | { kind: 'meeting'; party: PartyId } | { kind: 'known' } | { kind: 'party'; party: PartyId } | { kind: 'gift'; party: PartyId }
+  /** The table (src/ui/table.ts): a deal being built with a party, and a term being chosen for one side of it. */
+  | { kind: 'table'; party: PartyId } | { kind: 'term'; party: PartyId; side: 'give' | 'ask' | 'both' }
   | { kind: 'authoring' }
   | { kind: 'menu' } | { kind: 'newgame' } | { kind: 'intent' } | { kind: 'settings' }
 
@@ -156,6 +159,8 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'meeting': return meetingSheet(app, s, spec.party)
     case 'party': return spec.party.startsWith('crew:') ? predecessorSheet(app, s, Number(spec.party.split(':')[1])) : partySheet(app, s, spec.party)
     case 'gift': return giftSheet(app, s, spec.party)
+    case 'table': return tableSheet(app, s, spec.party)
+    case 'term': return termSheet(app, s, spec.party, spec.side)
     case 'declaration': return declarationSheet(app, s)
     case 'menu': return menuSheet(app, s)
     case 'newgame': return newGameSheet(app, s)
@@ -1441,6 +1446,8 @@ function groupSheet(app: App, group: string): HTMLElement {
   return h('div', { class: 'panel' }, header(app, g.title),
     all ? h('div', { class: 'card-actions' }, all) : null,
     ...g.items.map(it => {
+      // word from a party reads here exactly as its own card does: the badge, the answers, what each does
+      if (it.key.startsWith('word:')) return app.renderGroup({ ...g, items: [it], title: it.title, body: it.body })
       const lead = queueIcon(app.state, it.group, it.key)
       const main = h('div', { class: 'card-main' }, h('div', { class: 'card-title' }, it.title), h('div', { class: 'card-body' }, app.withTerms(it.body)))
       const card = h('div', { class: 'card small-card' + (lead ? ' led' : '') }, lead ? h('span', { class: 'card-lead' }, lead) : null, main)

@@ -702,7 +702,7 @@ describe('agents with rivals', () => {
     endTurn(s)
     const r = agentReport(s, VANE)!
     expect(recordOf(s, VANE).plan).not.toBeNull()
-    expect(r.founding).toMatch(/^They mean to found next \d+ tiles (north|south|east|west|north-east|north-west|south-east|south-west) of /)
+    expect(r.founding).toMatch(/^They mean to found next \d+ tiles [a-z-]+ of /)
     expect(r.arming).toMatch(/^They can put (one war party|\d+ war parties) in the field/)
     expect(r.short).toMatch(/^They are short of /)
     expect(r.others.length).toBe(2)

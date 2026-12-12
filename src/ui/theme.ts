@@ -426,6 +426,13 @@ export const TOKENS: Record<string, string> = {
   '--chip-tense': 'rgba(227,164,74,0.2)',
   '--chip-war': 'rgba(216,85,62,0.24)',
   '--answer-line': 'rgba(233,226,204,0.16)',
+  /** The table (src/ui/table.ts, DECISIONS.md 227): the balance's track, plain so that the knob and
+   *  the word carry the meaning; the box that names the one change that would tip a deal; the
+   *  speech of the party across it; and the width a term's worth to them is set in. */
+  '--balance-track': 'rgba(233,226,204,0.16)',
+  '--tip-surface': '#3b3329',
+  '--says-surface': 'rgba(233,226,204,0.07)',
+  '--term-worth-w': '2.75rem',
   /** The arrow between what goes into a building and what comes out: its width and its line. */
   '--into-w': '0.875rem',
   '--into-h': '0.625',
