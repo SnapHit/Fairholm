@@ -1579,7 +1579,8 @@ async function artGame(page) {
     if (walled) walled.works = 1
     // someone to see each of them by, and the ground about every subject known
     const stand = (tile) => {
-      const spot = s.world.tiles.map((t, i) => i).find(i => worldgen.dist(w, i, tile) === 1 && worldgen.isLand(s.world.tiles[i])) ?? tile
+      // beside it, straight above or to a side where there is ground, so the whole place is in sight
+      const spot = [tile - w, tile - 1, tile + 1, tile + w].find(i => s.world.tiles[i] && worldgen.isLand(s.world.tiles[i])) ?? tile
       const u = units.makeUnit(s, 0, 'colonist', spot, labour.makeColonist(s, 'free'))
       u.order = { kind: 'reserve' }
       s.units.push(u)

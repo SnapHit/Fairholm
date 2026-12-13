@@ -150,7 +150,7 @@ export class Scene {
   /** One set of light uniforms, shared by every material on the map. */
   light: LightUniforms = makeLightUniforms()
   detail: DetailTextures
-  /** The two sheets everything drawn rather than built is drawn from: the early era buildings and
+  /** The two sheets everything drawn rather than built is drawn from: the painted buildings and
    *  the people. Their order here is the order billboards.ts is handed them in. */
   sheets: THREE.IUniform[]
   private sheetManifests: AtlasManifest[]

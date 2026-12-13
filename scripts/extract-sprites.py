@@ -373,6 +373,8 @@ UNITS = [
     dict(name='warden-mounted', source='../../diplomacy/warden-mounted.png', people=1.35, facing='left', keyed=True),
 ]
 
+# No longer what the map draws: every building is now a painting packed by scripts/pack-buildings.py,
+# which takes the beached lander from art/buildings as this job cut it. Kept so the cut can be repeated.
 # Buildings drawn one to a picture, cut to the early settlement sheet's scale (the cabin's wall is
 # seventy pixels, src/render/look.ts) and added to art/settlement-early.png by `buildings`. Each is
 # keyed first by scripts/key-board.py: carpenter.jpg 175 227, landing-lander.jpg 172 253 faded.

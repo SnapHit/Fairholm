@@ -107,7 +107,9 @@ export function buildSettlements(s: GameState, heightAt: (x: number, z: number) 
     // whose it is: the ring under it and the banner before it, in the owner's colour. At overview
     // zoom the mark is the settlement
     const oc = hexRgb(s.charters[st.owner]?.colour ?? '#ffffff')
-    rings.push({ x: cx, z: cz, c: oc })
+    // the ring lies on the ground: where the middle of the tile is under the sea, as a harbour
+    // town's can be, an arc of it on the water reads as a stray mark, and the banner says whose it is
+    if (heightAt(cx, cz) > SPRITE.dryAbove) rings.push({ x: cx, z: cz, c: oc })
     banners.push({ x: cx + BUILD.banner.at[0], z: cz + BUILD.banner.at[1], c: oc })
     marks.push({ x: cx, z: cz, sx: BUILD.mark.size, sy: BUILD.mark.height, sz: BUILD.mark.size, c: oc })
   }
@@ -123,7 +125,7 @@ export function buildSettlements(s: GameState, heightAt: (x: number, z: number) 
       billboards.push(b)
       shade(b, -(p.id + 1))
     }
-    rings.push({ x: cx, z: cz, c: crewColour })
+    if (heightAt(cx, cz) > SPRITE.dryAbove) rings.push({ x: cx, z: cz, c: crewColour })
     marks.push({ x: cx, z: cz, sx: BUILD.mark.crewSize, sy: BUILD.mark.height, sz: BUILD.mark.crewSize, c: crewColour })
   }
 

@@ -5502,6 +5502,255 @@ against 82, inside its 250. Nothing was repainted.
 - **Decisions 251 to 263 were written after most of the code they describe was committed**, as 228,
   238 and 250 say of the phases before
 
+## Diplomacy and conquest, phase 6, the art, 13 December 2026
+
+The first of phase 6's two sessions: every settlement drawn from paintings, the Crew's buildings in
+place of their boxes, and six more icons. The polish is the second session's.
+
+### 264. One scale, set by doors, and the two places it bends
+
+**What.** `scripts/pack-buildings.py` scales every painting so that its door is one height: 28 pixels
+on the map's sheet, 44 in the pictures the street shows. The door table is in the script, one
+number a painting: the height in source pixels of a doorway a person walks through, read off each
+painting against a 100 pixel grid. An open shed has no door, so its number is read from its bench
+and barrels against the cabin's; a hall's double doors, a gate and a loading door are taller than a
+person needs, and a person's share of them is taken. The numbers run from 90 (the shipyard) to 140
+(the cabin), so in doors a cabin is 6.8 wide, a meeting house 7.7, an ironworks 10.1.
+
+A building then stands on the map at `SPRITE.mapShare`, 0.34, of that scale, and a person on the
+street is drawn `STREET_PERSON_DOORS`, two and a half doors, tall.
+
+**Why, and what the brief assumed.** The brief says each painting is cut so its door is a colonist's
+height. As a rule between paintings that is done and it does what the brief wants of it: a cabin
+stands smaller than a hall and a mill larger than both, and the Crew's four are cut to the same
+doors. As a rule between a painting and a figure it cannot be done on either screen. A colonist on
+the map is 0.52 of a tile, so a cabin with a door that tall is three and a half tiles across and a
+late town a dozen; and on the street, where the tallest building is eight doors, a person one door
+tall would be nine points high, too small to tell a master from a debtor by or to carry with a
+finger. So people stand about three doors tall on the map and two and a half on the street, as they
+do in every game that puts people and towns on one map, and the buildings keep their scale against
+one another. Said in the report. What else was possible: one door to a person and a settlement of
+one building, or figures the size of a door. Neither is a game.
+
+The bunkhouse's number, 120, is read from the doors along its side. Read from the door in its near
+end (150) it came out the size of the cabin, and the dwelling a place grows into has to be the
+larger of the two.
+
+### 265. Every settlement is composed from paintings, by one rule
+
+**What.** `src/render/sprites.ts`. `LINE_PIECES` is the one table that names the painting of each
+building line at each tier; the map, the ring, the street and the sheets all read it through
+`linePiece`. A tier with no painting of its own draws its line's. The rope mill borrows the linen
+mill, as the brief's table allows, and the works are the palisade at every tier.
+
+A settlement shows, in this order and at most four (`pieceCount`: two, three from three people,
+four from six, as before):
+
+1. **A dwelling**, always: a cabin, a bunkhouse from six people, the house in the middle era, the
+   town house in the late. The era is `eraOf` for the player's, as it was, and for another charter's
+   its people (8 and 15, where the old kit had 8 and 15 too)
+2. **The palisade**, once there are works
+3. **The lander**, at the settlement it founded, through that settlement's early era
+4. **The buildings that say what the place is for**, the most developed first and otherwise in the
+   order `piecesFor` always gave: carpenter, meeting house, press, school, the frame of what is
+   going up, storage, stable, then the works that make things, then the two offices
+
+**The wharf, or the shipyard at its third tier, is not one of the four.** It stands on the shore,
+toward the first water found south, then east and west, then north, and is drawn the other way
+round where the water is to the left, because the paintings' own water lies to the lower right. The
+other buildings keep clear of it.
+
+**Each kind has its place**, so nothing moves when something else is built: the dwelling in front on
+one side, the palisade in front on the other, the rest behind and then in what is left. The lattice
+is mirrored or not from the settlement's id. A building whose place is water, by the tile or by the
+coast as it is drawn (the shore wanders inside its tile), is given the nearest dry ground that keeps
+it clear of the others (`groundFor`); walking it back toward the middle, as the old sheet did, piled
+a harbour town into one heap.
+
+**Another charter's settlement** is drawn by the same rule from the same paintings. It is abstract
+inside and never builds past the first tier, so its lines are drawn at its era's tier: a rival town
+of the late era is brick and slate too. It differs by its banner and ring and by nothing else.
+
+**What went.** The kit of gabled roofs and boxes, its chimneys, its rampart and its deck
+(`gableGeometry` and the `BUILD` numbers that fed it), the seven early pictures and their sheet
+(`public/textures/settlement-early.png`, `src/render/settlement-atlas.ts`), and the old carpenter's
+shop cut for that sheet. The beached lander stays, at the size it has always stood. The scripts
+that made the old sheet say they no longer make anything the game loads.
+
+**Why most developed first.** The brief asks for the order `piecesFor` already gives. Kept exactly,
+every town in the game shows its carpenter's shop and its meeting house, which every settlement is
+founded with, and a town with an ironworks and a mill shows neither. Sorting that same order by
+tier keeps a young place exactly as the order had it and lets a late one show what it has become.
+**Why the wharf is a fifth.** The deck it replaces was outside the count too, and a harbour town
+that spent one of its four on the wharf and one on the palisade had one left to say what it makes.
+**Why the lander leaves** after the early era: it is 1.9 tiles of pale hull in a town of brick, and
+it took one of the four for the whole game.
+
+### 266. The Crew's settlements
+
+**What.** `layOutCrew`: the hall in the middle and a little forward, so nothing hides it; a house
+behind it, a second from eight people and a third from eleven (their people run 6 to 12); the Bloom
+frames in front and to one side where the settlement grows Bloom, or has 150 of wealth from trade
+whatever it grows ("and as wealth shows"); the wall in front on the other side once it has
+fortified, where it takes the third house's place. At the settlers' scale, from the same sheet. They
+carry the ring in their own colour and fly no banner, and at overview zoom they are a mark in that
+colour, smaller than a charter's: before this they were not drawn at overview at all, their boxes
+being culled with the props.
+
+### 267. The street and the sheets
+
+**What.** The larger pictures are a file each, `public/buildings/<name>.webp`, a door 44 pixels
+tall, the ground kept, drawn by `paintedPicture` in `src/ui/pictures.ts` as an image that is
+fetched when a screen first shows it: the street fetches the buildings a settlement has, the build
+order the ones it could have. Twenty-six of them: every line's, the frame and the lander. The
+dwellings and the Crew's are on no screen and are not packed. `BUILDING_PICTURE`, the table of
+borrowed drawings, is gone; `buildingPiece(line, tier)` reads `LINE_PIECES`, and every sheet that
+draws a building passes the tier it means (the street, Everything here, who works a building, the
+build order's queue and catalogue, the school and the hulls).
+
+The street's height stands for `STREET_DOORS`, 7.9 doors, the warehouse's height, with the ground
+line at 0.8 of it. **The ironworks and the shipyard are nine doors tall and are drawn to fit the
+street** (`buildingShare` stops at one), at 0.88 of their scale. Its people stand a little in front
+of each building's foot (`--lot-door-drop`) so they cover less of it.
+
+**Why a file each** and not a second sheet: the brief says packed separately and loaded like the
+portraits, and the portraits are a file each. A settlement's street shows three to eight buildings,
+so a first visit fetches 70 to 220 kB of the 724 the set weighs. **Why the two are drawn to fit:**
+at their own scale they stand a fifth taller than the street, and the street cannot give them the
+height without every other building shrinking to three fifths of what it is now. The brief's rule
+for a painting that fails at the size it is used is to scale it and record why.
+
+### 268. The ground under a painting
+
+**What.** For the map each painting's patch of grass and dirt is faded out over its outer 46 source
+pixels (`soften` in `scripts/pack-buildings.py`), so a building stands on the land. A pixel fades
+only where three things hold: it is near the outside; the nearest outside lies below or beside it,
+never above (a roof has the sky over it, the ground has it under); and it is the colour of ground:
+grass by its hue, dirt by hue and by being paler and less saturated than timber or thatch. The
+wharf's and the shipyard's painted water fades with their ground, so the jetty runs out into the
+map's own water. The lander's sand fades the same way. The pale line the key leaves along a patch's
+edge goes with it. The street's pictures keep the patch whole, as the brief asks where a building
+is shown on its own.
+
+**What else was possible.** Trimming each patch to the building's footprint: there is no telling a
+dirt yard from a timber floor by colour well enough to cut along it, and a hard edge would have been
+the island again, smaller.
+
+### 269. Weights, and what the first frame loads
+
+| | Before | After |
+| --- | --- | --- |
+| Before the first frame | 595.0 kB in 11 requests | 597.9 kB in 11 |
+| After it, with nothing touched | 175.9 kB (the old sheet 79.1, the units 96.8) | 532.3 kB (the buildings 435.5, the units 96.8) |
+| On first opening a settlement's screen | nothing | its buildings' pictures: 149.8 kB for six |
+
+Measured by `scripts/payload.mjs`, which builds the game, serves it, and lists every request by
+whether it began before the first animation frame the game drew; text counted as gzip sends it. The
+budget is the architecture brief's section 4, about 800 kB. The 2.9 kB the initial payload gained
+is the table of pieces and six icons.
+
+- `public/textures/buildings.webp`: 2048 by 788, 34 pieces, **435.5 kB**, lossy webp at quality 74
+  with its alpha at 90. A door is 28 pixels, which is 158 sheet pixels to a tile: the map at detail
+  zoom on a phone of 2.2 device pixels to one, and the ring's picture a little softer than one to one
+- `public/buildings/*.webp`: 26 pictures, **723.9 kB** in all, 13.8 to 48.3 kB each (the shipyard)
+- `public/textures/units.png`: 96.8 kB, unchanged
+
+**Why webp for the map's sheet, where the units' is an indexed png.** Indexed to 255 colours the
+sheet at a door of 32 pixels is 694 kB against 582 as webp at this quality: these are paintings, not the flat
+colour the units are, and a palette costs them more than it saves. **Why 28 pixels.** At 32 the
+sheet is 582 kB. The whole of it is loaded after the first frame whatever the game holds, so it is
+the one weight here every player pays. **Not done:** a second sheet for the later eras' eight
+paintings, fetched when a settlement first needs one, would take about 150 kB off what a new game
+loads. It wants a third sampler in the billboard shader and a sheet that can arrive in the middle of
+a game; `RISKS.md` has it.
+
+### 270. Whose a settlement is, and how much shade a painting takes
+
+**What.** `BUILD.banner` and `BUILD.ring` in `src/render/look.ts`, built in
+`src/render/settlements.ts`. The banner is a pole and a notched flag in the owner's colour with a
+dark edge, lying in the picture plane in front of the buildings and drawn after them without a
+depth test, so no roof hides it; the old one was a box behind the place, which the paintings would
+have covered. The ring is a flat ring on the ground round the tile in the owner's colour at the
+strength a unit's ring has, under every building; a settlement whose tile's middle is under the sea,
+as a harbour town's can be, has none, because an arc of it on the water read as a stray mark. The
+mark at overview zoom is as it was.
+
+Full sun leaves a painting a little over what was painted (`SPRITE.exposure`, 1.08): the paintings
+are mid brown, and at working zoom against summer ground they sat darker than everything round them.
+
+A painting takes half of a cast shadow (`SPRITE.shadowShare`, a new per picture value in
+`billboards.ts`; a unit still takes all of it). A painting has its own shade in it, and a building
+stood wholly in a wood's shadow was a dark blot beside its neighbour in the sun.
+
+**Why a ring at all.** The brief says a rival's settlement differs by its banner and ring. Most of
+it lies under the buildings, as most of a unit's lies under its feet.
+
+### 271. Six more icons
+
+**What.** `standing` (the ledger a party keeps, its ribbon at the place), `pledge` (a hull under
+sail with a seal on the canvas), `guide` (a lantern on a staff and the way it shows), `joining` (a
+gate standing open), `gift` (a parcel tied with cord) and `ultimatum` (a glass nearly run out), in
+`src/ui/icons.svg` in the set's own style, each looked at at 20 pixels on the dark ground and the
+pale. The earlier phases had drawn the terms' and the aims' (decision 227, and phase 3), so the set
+the brief asks for was these short: a pledge borrowed the sail, a guide the map, a gift the coin,
+and standing and joining had no mark. They lead the pledge at the table, the guide and the gift on
+the Crew's offers, the line that counts what joining needs, the standing word under a party's
+meter, and an ultimatum's card in the bar. Each is decorative, with the words beside it, as every
+icon in the set is.
+
+### 272. The art gate, and what did not work the way the brief assumed
+
+**The gate.**
+
+- **Shots.** `PHASE=6art` in `scripts/shots-diplomacy.mjs`, into `shots/diplomacy/phase-6-art`: one
+  small game, founded by the competent policy and then set by hand and said so (a late town at the
+  Landing with a palisade and a wharf, a grown settlement and a new one beside it, a rival's grown
+  to the middle era, two of the Crew's, one walled), at 393 by 742 and 320 by 640, both at a device
+  pixel ratio of two: the map at working zoom on each of the six and on the three together, at
+  detail zoom by day, at overview zoom; the settlement screen of the three with the street scrolled
+  along; the build order, Everything here, who works a building and the hulls. Every one was looked
+  at. `before/` in that folder holds the same shots from the commit before the paintings, and
+  `before-and-after-map.jpg` and `before-and-after-street.jpg` put a pair side by side
+- **By day and at dusk.** The game has no clock: its light is the season's. The shots are of deep
+  summer, the year's daylight, and of the turn of the leaf, whose low amber sun and long shadows are
+  the nearest it has to dusk
+- **Panning**, a scripted pan of ninety frames across the three settlements at working zoom, each
+  frame drawn at the moving pixel ratio and read back, three runs of 270 frames, under the software
+  renderer this sandbox has (`PAN=1`): the median frame was 223.2, 217.7
+  and 221.0 ms before and 231.4, 227.1 and 229.9 ms after at 393 by 742, and 159.9, 161.7 and 158.8
+  before and 171.7, 166.1 and 169.3 after at 320 by 640. About a twentieth slower, where every
+  fragment is drawn by the processor: a late town is five blended paintings where it was a few
+  dozen opaque boxes, and the Crew's are paintings where they were boxes. The draw calls are as they
+  were but for the ring and the banner's three (14 in the smoke run's mid game), and nothing is
+  built during a gesture
+- **The initial payload**: decision 269
+- `npm run typecheck` clean; `npm test` green, 247 tests in 19 files, five of them new in `tests/buildings.test.ts`
+  (a painting for every line at every tier on both tables, the tiers the brief's table gives, the
+  dwelling by size and era, the palisade and the four, the wharf apart, and a layout that is the same
+  every time); `tests/follower.test.ts` green and the
+  schema 2 save from `main` loads and plays, as both did
+- **Smoke**: three runs in a row after the last change to the code, fourteen lines of fourteen passing
+  in each, the boot check among them
+
+**What did not work the way the brief assumed.**
+
+- **A door cannot be a colonist's height against the figures**, on the map or on the street (264)
+- **The art direction brief still says a settlement is a kit of roofs** (its section 6, and the
+  simplified kit of section 10), and the settlement screen brief still waits for "three sheets of
+  six". This build's brief wins only for the three passages its section 2 names, and these are not
+  among them. The owner asked for the paintings and the build brief's section 5 is plain, so they
+  were built; the two design briefs want a dated line each, which is the owner's to add
+- **`shots/diplomacy/` is ignored by git**, so the gate's shots are in the working tree and not in
+  the commits
+- **At overview zoom a settlement is its mark**, as art brief section 10 has it, so the overview
+  shots show no painting; only the Crew's mark there is new
+- **The name plates on the street run under their neighbours' on a long street** ("Ironworks" beside
+  "Manufactory"). They did before; the buildings are a little narrower now, so it shows on more of
+  them. It is the polish session's
+- **The settlement's own buildings cover more of the ring's middle** than the old sheet's did at a
+  late town. The figures and the pills are drawn over them and stay readable
+- **No redoubt was painted**, so a bastion looks like a palisade on the map and the street
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

@@ -147,6 +147,35 @@ These are finished and might be wrong. Unfinished things are in the README and a
 
 Places where a change in one file breaks something in a distant file without the structure saying so.
 
+- **The paintings of buildings (DECISIONS.md 264 to 270), 13 December 2026.** Four things are held
+  together by hand. `scripts/pack-buildings.py` writes the map's sheet, the street's pictures and
+  `src/render/buildings-atlas.ts` in one run; a painting changed in `art/` and not repacked leaves
+  all three stale together, and nothing in the build says so. The door table in that script is
+  thirty-three numbers read by eye, each good to about a tenth: a number moved changes that
+  building's size on the map, in the ring, on the street and in every sheet at once.
+  `LINE_PIECES` in `src/render/sprites.ts` names a painting for every line and tier, and
+  `tests/buildings.test.ts` holds it to both tables; a new building line with no painting fails
+  there. And the ground's fade is a test of colour (`soften`): a new painting whose roof is pale
+  dirt coloured, or whose ground is not grass or dirt, will fade or not fade in the wrong place,
+  which only `art/settlement/contact-map.jpg` shows
+- **The map's sheet of buildings is 436 kB and is fetched whole after the first frame**, whatever
+  the game holds, where the sheet it replaces was 79. A first game needs perhaps a third of it for
+  its first hundred turns. Splitting the later eras' eight paintings into a sheet of their own,
+  fetched when a settlement first needs one, would take about 150 kB off that; it wants a third
+  sampler in `billboards.ts` (the silhouette pass assumes every building is on sheet nought) and a
+  sheet that can arrive in the middle of a game. Until a sheet arrives its settlements are not
+  drawn at working zoom: their ring and banner are, and the buildings appear when it lands
+- **A painting's foot is a guess.** `anchorY` is four fifths of the way down every painting, the
+  near corner of a building standing on a patch, and `anchorX` the middle of its lower third. The
+  sort between a unit and a building, the tap on a settlement and the shadow each casts all read
+  it. It was looked at on six settlements and never measured a painting at a time
+- **Where a coastal settlement's buildings stand depends on the drawn coast**
+  (`groundFor` reads `heightAt`). Worldgen that moves the shore's wobble moves harbour towns'
+  buildings with it. They are found the same ground every time for the same world
+- **The street's pictures are plain images**, fetched when first shown. On a slow connection a
+  building's lot holds its place (its size is in the table) and is empty until its picture lands;
+  nothing draws a stand-in
+
 - **The problems read ahead of the turn (DECISIONS.md 192).** `previewFlows` in
   `src/sim/settlement.ts` mirrors `produce` in the same file, and the spoilage forecast in
   `src/sim/problems.ts` adds the standing orders' sales (`standingSale`, shared with the market
@@ -461,6 +490,13 @@ A future agent could violate any of these and neither the compiler nor the suite
 
 Including the simplifications. Decisions with a number are explained in `DECISIONS.md`.
 
+- **A door is not a colonist's height against the figures** (264). The paintings are cut to one
+  door between themselves, as the diplomacy and conquest build brief asks; a figure on the map
+  stands about three doors tall and one on the street two and a half.
+- **Settlements are no longer a kit of roofs** (265). Art direction brief sections 6 and 10 still say
+  they are, and the settlement screen brief still waits for three sheets of six; the build brief's
+  section 5 replaced both at the owner's request without reopening them. Each wants a dated line.
+- **The ironworks and the shipyard are drawn to fit the street**, at 0.88 of the one scale (267).
 - **Hold-ring feedback is under the thumb.** The interface brief says selection feedback appears
   above the touch point, never under it. `#holdring` in `style.css` is centred on the contact point.
 - **Player hulls cannot attack.** `attackWith` requires `isArmed`, which excludes hulls. The naval

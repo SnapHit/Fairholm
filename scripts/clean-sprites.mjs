@@ -1,4 +1,9 @@
-// Prepares the drawn pieces for the map: the early era settlement sheet, and the units sheet.
+// Prepares the drawn pieces for the map: the units sheet, and once the early era settlement sheet.
+//
+// The settlement job is kept for the record and no longer makes anything the game loads: from 13
+// December 2026 every building is a painting packed by scripts/pack-buildings.py, and the sheet and
+// the table this job wrote (public/textures/settlement-early.png, src/render/settlement-atlas.ts)
+// are gone. Running it would write them again; do not.
 //
 // Two jobs, one file, because they share the png reading and writing, the trimming and the packing,
 // and because a sheet is a sheet: pieces on a power of two with edge extended gutters and a manifest

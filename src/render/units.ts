@@ -3,7 +3,7 @@
 // squat wedge. Owner colour is carried on the unit.
 //
 // The people are now drawn. A colonist and an improver are the figure on the units sheet, a
-// billboard anchored at the feet and standing on the tile, drawn in one layer with the early era
+// billboard anchored at the feet and standing on the tile, drawn in one layer with the painted
 // buildings so that a person in front of a barn is in front of it and a person behind a longhouse is
 // behind it. Militia, outriders, batteries, hulls and the Company's units keep their forms until
 // their own drawings arrive; nothing is stretched or recoloured to stand in for them.

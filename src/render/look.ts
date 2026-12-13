@@ -32,7 +32,7 @@ export interface SeasonLook {
    *  Azimuth is measured in the ground plane from world +x, and the camera puts +x to the right of
    *  the screen and +z down it, so a negative azimuth near a hundred and sixty degrees is a sun over
    *  the player's left shoulder and shadows falling to the lower right. That is where it has to be:
-   *  the early era settlement sprites carry their light baked in from the upper left, and the whole
+   *  the paintings of the buildings carry their light in them from the upper left, and the whole
    *  map has to agree with them rather than the other way round. The season still swings it, but
    *  across thirty degrees rather than fifty. */
   keyColour: string
@@ -388,9 +388,11 @@ export const SPRITE = {
   /** A building whose place is water is given ground instead: the rings round the middle of the
    *  tile it is looked for on, in tiles, how many places on each, and how far clear of the others
    *  it is worth standing. */
-  shoreRings: [0.45, 0.75, 1.05],
+  shoreRings: [0.45, 0.75, 1.05, 1.35],
+  /** Ground this high over the water, in tiles of height, is dry enough to build on. */
+  dryAbove: 0.04,
   shoreSteps: 12,
-  shoreClear: 0.8,
+  shoreClear: 1.0,
   /** How far the wharf stands from the middle of the tile toward the water, in tiles: on the shore,
    *  with its jetty over the water. */
   wharfReach: 0.78,
@@ -426,8 +428,10 @@ export const SPRITE = {
   /** How tall a building is for the purpose of finding its own light, in tiles. */
   probeHeight: 0.34,
   /** The paintings are already lit, from the upper left, so the map's light is applied to them as a
-   *  colour and a depth rather than as a second lighting pass. This is what full sun does to one. */
-  exposure: 0.96,
+   *  colour and a depth rather than as a second lighting pass. This is what full sun does to one: a
+   *  little over what was painted, because the paintings are mid brown and at working zoom, against
+   *  summer ground, they sat darker than everything round them. */
+  exposure: 1.08,
   /** How much of a cast shadow a painting takes. It has its own shade painted in, and at the whole
    *  of a wood's shadow a building was a dark blot beside its neighbour in the sun. */
   shadowShare: 0.5,

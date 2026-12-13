@@ -268,14 +268,22 @@ export function layOut(
       out.push(quay)
     }
   }
-  const clearOfQuay = (x: number, z: number) => onLand(x, z) && (!quay || Math.hypot(quay.x - x, quay.z - z) >= SPRITE.wharfClear)
-  for (const nm of names) {
+  // ground a building can stand on: land by the tile, above the water as the coast is actually drawn
+  // (the shore wanders inside its tile), and clear of the wharf
+  const clearOfQuay = (x: number, z: number) => onLand(x, z) && heightAt(x, z) > SPRITE.dryAbove && (!quay || Math.hypot(quay.x - x, quay.z - z) >= SPRITE.wharfClear)
+  // those whose own place is good ground stand first, and the rest are found ground clear of them
+  const wanted = names.map(nm => {
     const k = place.get(nm) ?? 0
     const slot = slots[Math.min(slots.length - 1, k)]
     const jx = (hash(id * 31 + k, 2) - 0.5) * SPRITE.jitter
     const jz = (hash(id * 31 + k, 3) - 0.5) * SPRITE.jitter
-    const [x, z] = groundFor(cx + slot[0] * mirror + jx, cz + slot[1] + jz, cx, cz, clearOfQuay, out)
-    out.push(stand(nm, sheet, x, z, heightAt(x, z), id * 13 + k))
+    return { nm, k, x: cx + slot[0] * mirror + jx, z: cz + slot[1] + jz }
+  })
+  for (const w of wanted) if (clearOfQuay(w.x, w.z)) out.push(stand(w.nm, sheet, w.x, w.z, heightAt(w.x, w.z), id * 13 + w.k))
+  for (const w of wanted) {
+    if (clearOfQuay(w.x, w.z)) continue
+    const [x, z] = groundFor(w.x, w.z, cx, cz, clearOfQuay, out)
+    out.push(stand(w.nm, sheet, x, z, heightAt(x, z), id * 13 + w.k))
   }
   return out
 }
@@ -307,7 +315,7 @@ export function layOutCrew(
     if (!BUILDINGS_ATLAS.pieces[name]) return
     let x = cx + at[0] * mirror + (hash(p.id * 31 + k, 2) - 0.5) * SPRITE.jitter
     let z = cz + at[1] + (hash(p.id * 31 + k, 3) - 0.5) * SPRITE.jitter
-    ;[x, z] = groundFor(x, z, cx, cz, onLand, out)
+    ;[x, z] = groundFor(x, z, cx, cz, (px, pz) => onLand(px, pz) && heightAt(px, pz) > SPRITE.dryAbove, out)
     out.push(stand(name, sheet, x, z, heightAt(x, z), p.id * 17 + k))
   })
   return out
