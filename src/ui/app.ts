@@ -41,7 +41,7 @@ import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, DESCENT, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, installTheme } from './theme'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
 import { goodMark, queueIcon, dispatchIcon, UNITS_SHEET, unitPiece } from './pictures'
 import { drawnSize } from '../render/units'
@@ -1383,6 +1383,8 @@ export class App {
     const bar = this.queuebar.offsetHeight
     this.root.style.setProperty('--bar-cover', bar + 'px')
     const showing = this.sheetShowing() && !isFullScreenSheet(this.sheet)
+    // a toast still up moves with the sheet under it
+    if (this.toastEl.classList.contains('show')) this.placeToast()
     if (!showing) { cam.inset = { right: 0, bottom: bar }; return }
     if (this.root.classList.contains('landscape')) cam.inset = { right: this.sheetEl.offsetWidth, bottom: 0 }
     else cam.inset = { right: 0, bottom: Math.max(bar, this.sheetEl.offsetHeight) }
@@ -2008,8 +2010,29 @@ export class App {
     this.toastEl.append(h('span', {}, text))
     if (undo) this.toastEl.append(button('Undo', () => { undo(); }, 'small'))
     this.toastEl.classList.add('show')
+    this.placeToast()
     if (this.toastTimer !== null) clearTimeout(this.toastTimer)
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), undo ? 5000 : 3000)
+  }
+
+  /** Where the toast sits, so that it never lies over something to press (DECISIONS.md 273). With
+   *  no sheet up it is above the bar, as the stylesheet has it. Over a sheet in portrait it is above
+   *  the sheet, on the map, and under the top strip where a tall sheet leaves less room than that.
+   *  With the phone held sideways the sheet is a panel on the right, and the toast keeps to the map
+   *  beside it. */
+  private placeToast() {
+    const t = this.toastEl.style
+    t.removeProperty('bottom'); t.removeProperty('left'); t.removeProperty('max-width')
+    if (!this.sheetShowing() || isFullScreenSheet(this.sheet)) return
+    if (this.root.classList.contains('landscape')) {
+      const free = this.root.clientWidth - this.sheetEl.offsetWidth
+      t.left = `${Math.round(free / 2)}px`
+      t.maxWidth = `${Math.max(0, Math.round(free - 2 * TOAST_GAP_PX))}px`
+      return
+    }
+    const above = this.sheetEl.offsetHeight + TOAST_GAP_PX
+    const most = this.root.clientHeight - this.hud.offsetHeight - this.toastEl.offsetHeight
+    t.bottom = `${Math.round(Math.max(this.queuebar.offsetHeight + TOAST_GAP_PX, Math.min(above, most)))}px`
   }
 
   /** What the turns that ran on by themselves brought: how many passed, the buildings finished,

@@ -99,7 +99,7 @@ function promote(s: GameState, u: Unit, ctx: TurnContext) {
   if (i >= QUALITY.length - 1) return
   let p = C.military.promotionChance
   if (u.owner === 0 && s.charters[0].signatories.includes(7)) p *= 1.6
-  if (chance(ctx.rngPlay, p)) { u.quality = QUALITY[i + 1]; if (u.owner === 0) ctx.log({ kind: 'war', text: `A ${unitLabel(u.kind)} is now ${u.quality}.`, tile: u.tile }) }
+  if (chance(ctx.rngPlay, p)) { u.quality = QUALITY[i + 1]; if (u.owner === 0) ctx.log({ kind: 'war', text: `Your ${plainLabel(u.kind)} is now ${u.quality}.`, tile: u.tile }) }
 }
 
 /** The strengths a fight between this attacker and the best defender on a tile is fought at, after
@@ -179,11 +179,17 @@ export function fight(s: GameState, attacker: Unit, tile: number, ctx: TurnConte
   const what = degrade(s, loser, victor, ctx)
   promote(s, victor, ctx)
   const mine = attacker.owner === 0 || defender.owner === 0
-  if (mine) ctx.log({ kind: 'war', text: `${cap(ownerName(s, attacker.owner))} ${attackerName} attacked ${ownerName(s, defender.owner)} ${defenderName}${st ? ` at ${st.name}` : ''}: ${wins} exchanges to ${losses}. The ${loserName} ${what}.`, why: `Each exchange is won with chance ${Math.round(100 * A / (A + D))} per cent, attack ${Math.round(A * 10) / 10} against defence ${Math.round(D * 10) / 10}.`, tile })
+  if (mine) ctx.log({ kind: 'war', text: `${cap(sideName(s, attacker.owner, attackerName))} attacked ${sideName(s, defender.owner, defenderName)}${st ? ` at ${st.name}` : ''}: ${wins} exchanges to ${losses}. The ${loserName} ${what}.`, why: `Each exchange is won with chance ${Math.round(100 * A / (A + D))} per cent, attack ${Math.round(A * 10) / 10} against defence ${Math.round(D * 10) / 10}.`, tile })
   return won
 }
 
 function ownerName(s: GameState, owner: number): string { return owner === 0 ? 'your' : owner === -1 ? "the Company's" : `${s.charters[owner]?.name ?? 'a rival'}'s` }
+/** Whose a unit is and what it is, for the middle of a sentence: "your militia", "Sable Company's
+ *  battery", and the Company's own by their own name, "the Company siege train", never the Company's
+ *  Company siege train. */
+export function sideName(s: GameState, owner: number, name: string): string {
+  return owner === -1 && name.startsWith('Company') ? `the ${name}` : `${ownerName(s, owner)} ${name}`
+}
 function cap(text: string): string { return text ? text[0].toUpperCase() + text.slice(1) : text }
 /** A unit's name without its article, for the middle of a sentence: "militia", "Company regulars". */
 export function plainLabel(kind: string): string {

@@ -107,9 +107,9 @@ export function buildSettlements(s: GameState, heightAt: (x: number, z: number) 
     // whose it is: the ring under it and the banner before it, in the owner's colour. At overview
     // zoom the mark is the settlement
     const oc = hexRgb(s.charters[st.owner]?.colour ?? '#ffffff')
-    // the ring lies on the ground: where the middle of the tile is under the sea, as a harbour
-    // town's can be, an arc of it on the water reads as a stray mark, and the banner says whose it is
-    if (heightAt(cx, cz) > SPRITE.dryAbove) rings.push({ x: cx, z: cz, c: oc })
+    // the ring lies on the ground, and only on the ground: the part of it that would lie on the
+    // water is left out where the mesh is built, and the banner says whose a harbour town is
+    rings.push({ x: cx, z: cz, c: oc })
     banners.push({ x: cx + BUILD.banner.at[0], z: cz + BUILD.banner.at[1], c: oc })
     marks.push({ x: cx, z: cz, sx: BUILD.mark.size, sy: BUILD.mark.height, sz: BUILD.mark.size, c: oc })
   }
@@ -125,7 +125,7 @@ export function buildSettlements(s: GameState, heightAt: (x: number, z: number) 
       billboards.push(b)
       shade(b, -(p.id + 1))
     }
-    if (heightAt(cx, cz) > SPRITE.dryAbove) rings.push({ x: cx, z: cz, c: crewColour })
+    rings.push({ x: cx, z: cz, c: crewColour })
     marks.push({ x: cx, z: cz, sx: BUILD.mark.crewSize, sy: BUILD.mark.height, sz: BUILD.mark.crewSize, c: crewColour })
   }
 
@@ -134,30 +134,52 @@ export function buildSettlements(s: GameState, heightAt: (x: number, z: number) 
   // ---- the rings: on the ground, under every picture ------------------------------------------------
   if (rings.length) {
     const r = BUILD.ring
-    const geo = new THREE.RingGeometry(r.inner, r.outer, r.segments, 1)
-    geo.rotateX(-Math.PI / 2)
-    // lit where it lies, and never by the offset a standing thing reads its light at (units.ts)
-    const mat = surfaceMaterial(light, 1, false, 0xffffff, r.opacity)
-    mat.depthWrite = false
-    mat.uniforms.uSunLift = { value: 0 }
-    const mesh = new THREE.InstancedMesh(geo, mat, rings.length)
-    rings.forEach((ring, i) => {
+    // one mesh of every ring, a segment at a time, and only the segments that lie over dry ground:
+    // a town on the shore keeps the part of its ring that is on the land, and nothing of it is
+    // drawn out over the water, where an arc read as a stray mark (DECISIONS.md 274)
+    const position: number[] = [], normal: number[] = [], colour: number[] = [], index: number[] = []
+    const n = r.segments
+    const mid = (r.inner + r.outer) / 2
+    for (const ring of rings) {
       // over the highest ground it crosses, so a slope does not swallow half of it
       let top = Math.max(0, heightAt(ring.x, ring.z))
-      for (let k = 0; k < 12; k++) {
-        const a = (k / 12) * Math.PI * 2
+      const dry: boolean[] = []
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2
         top = Math.max(top, heightAt(ring.x + Math.cos(a) * r.outer, ring.z + Math.sin(a) * r.outer))
+        dry.push(heightAt(ring.x + Math.cos(a) * mid, ring.z + Math.sin(a) * mid) > SPRITE.dryAbove && onLand(ring.x + Math.cos(a) * mid, ring.z + Math.sin(a) * mid))
       }
-      pv.set(ring.x, top + r.lift, ring.z)
-      q.identity(); sc.set(1, 1, 1)
-      mesh.setMatrixAt(i, m.compose(pv, q, sc))
-      mesh.setColorAt(i, col.setRGB(ring.c[0] * r.strength, ring.c[1] * r.strength, ring.c[2] * r.strength))
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    mesh.frustumCulled = false
-    mesh.renderOrder = -2
-    close.add(mesh)
+      const y = top + r.lift
+      for (let k = 0; k < n; k++) {
+        if (!dry[k] || !dry[(k + 1) % n]) continue
+        const at = position.length / 3
+        for (const j of [k, k + 1]) {
+          const a = (j / n) * Math.PI * 2
+          for (const rad of [r.inner, r.outer]) {
+            position.push(ring.x + Math.cos(a) * rad, y, ring.z + Math.sin(a) * rad)
+            normal.push(0, 1, 0)
+            colour.push(ring.c[0] * r.strength, ring.c[1] * r.strength, ring.c[2] * r.strength)
+          }
+        }
+        index.push(at, at + 2, at + 1, at + 1, at + 2, at + 3)
+      }
+    }
+    if (index.length) {
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3))
+      geo.setIndex(index)
+      // lit where it lies, and never by the offset a standing thing reads its light at (units.ts)
+      const mat = surfaceMaterial(light, 1, true, 0xffffff, r.opacity)
+      mat.depthWrite = false
+      mat.side = THREE.DoubleSide
+      mat.uniforms.uSunLift = { value: 0 }
+      const mesh = new THREE.Mesh(geo, mat)
+      mesh.frustumCulled = false
+      mesh.renderOrder = -2
+      close.add(mesh)
+    }
   }
 
   // ---- the banners: over the pictures, so they are drawn after them and do not test depth -------------

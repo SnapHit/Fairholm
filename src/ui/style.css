@@ -219,7 +219,11 @@ body {
 #queuebar .top .mark.stuck { background: var(--stuck); }
 #queuebar .top .mark.idle { background: var(--idle); }
 #queuebar .top .mark.chance { background: var(--chance); }
-#queuebar .top .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-small); }
+/* the title takes a second line on a narrow phone rather than ending in dots (DECISIONS.md 275) */
+#queuebar .top .what {
+  min-width: 0; font-size: var(--text-small); line-height: var(--leading); text-wrap: balance;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
 #queuebar .top .count {
   flex: none; font-size: var(--text-tiny); color: var(--ink-dim);
   border: var(--line-hair) solid var(--line); border-radius: var(--radius-pill);
@@ -234,11 +238,9 @@ body {
 }
 #queuebar .uc-head { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 #queuebar .uc-text { flex: 1; min-width: 0; }
-#queuebar .uc-title { display: flex; align-items: baseline; gap: var(--space-4); min-width: 0; }
-#queuebar .uc-title .t {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-weight: var(--weight-medium);
-}
+/* the name is never cut short: where it and its tag do not fit one line, the tag goes under it */
+#queuebar .uc-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); min-width: 0; }
+#queuebar .uc-title .t { min-width: 0; font-weight: var(--weight-medium); line-height: var(--leading-tight); }
 #queuebar .uc-title .tag { flex: none; font-size: var(--text-small); color: var(--ink-dim); }
 #queuebar .uc-title .tag.act {
   font: inherit; font-size: var(--text-small); color: var(--ink); background: var(--surface-raised); border: 0;
@@ -834,8 +836,13 @@ input[type=text] {
   margin: var(--space-1) calc(var(--street-gap) / -2) 0;
   font-size: var(--text-micro); line-height: var(--leading); color: var(--ink-dim); text-align: center;
 }
-/* a built building's name on its own small board, in the title face; in the lander, a second line */
-.lot .name.named { display: flex; justify-content: center; overflow: visible; margin-top: var(--space-2); }
+/* a built building's name on its own small board, in the title face; in the lander, a second line.
+   The board is the one name that may widen its lot: a lot is never narrower than the longest word
+   on its board, so no board runs into the next one's (DECISIONS.md 277) */
+.lot .name.named {
+  display: flex; justify-content: center; overflow: visible; margin: var(--space-2) 0 0;
+  contain: none; align-self: center; width: min-content; min-width: 100%;
+}
 .lot .plate {
   display: inline-flex; flex-direction: column; align-items: center; max-width: 100%;
   padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm);
@@ -1171,7 +1178,18 @@ input[type=text] {
 .mt-who { flex: 1; min-width: 0; padding-bottom: var(--space-6); }
 .mt-who .name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: clamp(var(--text-head), 6.6cqw, var(--text-display)); line-height: var(--leading-tight); text-shadow: var(--shadow-text); }
 .mt-who .role { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-body); }
-.mt-who .swatch { flex: none; width: var(--space-4); height: 0.85em; border-radius: 2px; background: var(--party); box-shadow: 0 0 0 var(--line-hair) var(--answer-line); transform: translateY(1px); }
+/* whose colours these are: a small banner, notched at the foot, in the party's colour with a sheen
+   down it and a pale edge all round, so that a near black charter's reads as a black banner and
+   not as an empty box (DECISIONS.md 276) */
+.mt-who .swatch, .fall-who .swatch {
+  flex: none; width: var(--banner-w); height: var(--banner-h); transform: translateY(var(--banner-drop));
+  filter: drop-shadow(0 0 var(--line-hair) var(--banner-edge)) drop-shadow(0 0 var(--line-hair) var(--banner-edge));
+}
+.mt-who .swatch::before, .fall-who .swatch::before {
+  content: ''; display: block; width: 100%; height: 100%;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--party) 72%, var(--ink)) 0%, var(--party) 55%, color-mix(in srgb, var(--party) 86%, #000) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+}
 .mt-who .where { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .mt-words { font-size: var(--text-lead); line-height: 1.4; margin: var(--space-5) 0 var(--space-5); }
 .mt-answers, .card-actions.answers { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -1380,10 +1398,19 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .fall { padding-top: var(--space-2); }
 .fall-head { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-4) 0 0; }
 .badge.huge { width: var(--badge-huge); height: var(--badge-huge); box-shadow: 0 0 0 var(--badge-ring) color-mix(in srgb, var(--party, var(--line)) 70%, var(--ink) 18%), 0 4px 14px rgba(0,0,0,0.35); }
+/* on a short phone the badge is the size it is on a party's sheet and the words sit closer, so the
+   third answer is in view over the bar without a scroll (DECISIONS.md 278). A media query cannot
+   read a token, so the height is written here: 680 pixels, between a 640 phone and a 742 one */
+@media (max-height: 680px) and (orientation: portrait) {
+  .fall .badge.huge { width: var(--badge-large); height: var(--badge-large); }
+  .fall-head { gap: var(--space-5); padding-top: 0; }
+  .fall .mt-words { margin: var(--space-3) 0; }
+  .fall .answer { padding: var(--space-3) var(--space-5); }
+  .fall .mt-answers { gap: var(--space-2); }
+}
 .fall-who { flex: 1; min-width: 0; }
 .fall-who .name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: clamp(var(--text-head), 6.2cqw, var(--text-display)); line-height: var(--leading-tight); text-shadow: var(--shadow-text); overflow-wrap: anywhere; }
 .fall-who .role { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-body); }
-.fall-who .swatch { flex: none; width: var(--space-4); height: 0.85em; border-radius: 2px; background: var(--party); box-shadow: 0 0 0 var(--line-hair) var(--answer-line); transform: translateY(1px); }
 .fall-who .where { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .fall .mt-words { margin: var(--space-5) 0 var(--space-4); }
 /* The marks over the map: a point above a settlement that its words and its hold stand on. */

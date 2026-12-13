@@ -117,6 +117,21 @@ export const RUN_SUMMARY_MS = 7000
 /** The longest title the queue bar shows whole on a phone; a problem past it shows its short form
  *  and its settlement, or the short form alone (decision 196). */
 export const BAR_TITLE_CHARS = 30
+/** How far the toast keeps from the sheet it sits above, and from the edges of the map beside a
+ *  sheet with the phone held sideways (decision 273). */
+export const TOAST_GAP_PX = 8
+
+/** How the table says what a party asks of a deal, from how much more than its cost it must be worth
+ *  to them (decision 279): the first row at or above their factor gives the words. */
+export const WANT_WORDS: ReadonlyArray<readonly [number, string]> = [
+  [1.05, 'no more than it costs them'],
+  [1.15, 'a little more than it costs them'],
+  [1.3, 'about a quarter more than it costs them'],
+  [1.42, 'about a third more than it costs them'],
+  [1.65, 'about half as much again as it costs them'],
+  [2.25, 'about twice what it costs them'],
+  [Infinity, 'far more than it costs them'],
+]
 
 /** A tile's sheet leads with the place itself, small, drawn by the map's renderer: a box this many
  *  rem square, showing this many tiles across with the tile in the middle (build brief phase 3). */
@@ -438,6 +453,10 @@ export const TOKENS: Record<string, string> = {
   '--chip-tense': 'rgba(227,164,74,0.2)',
   '--chip-war': 'rgba(216,85,62,0.24)',
   '--answer-line': 'rgba(233,226,204,0.16)',
+  '--banner-w': '0.6rem',          // the party's small banner beside its name at a meeting and a fall
+  '--banner-h': '0.95rem',
+  '--banner-drop': '2px',
+  '--banner-edge': 'rgba(233,226,204,0.6)',
   /** War (src/ui/war.ts, DECISIONS.md 236). The badge at the head of a fallen settlement's sheet;
    *  the war meter's track, their way to yours; and the marks over the map: a siege, a place fallen
    *  or held, bitter people. */

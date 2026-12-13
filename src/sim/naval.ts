@@ -9,7 +9,7 @@ import { C } from './constants'
 import { makeUnit, isHull, maxMoves, findPath, advance } from './units'
 import { chance, next, pick } from './rng'
 import { neighbours8, dist, isOpenSea } from './worldgen'
-import { isHostileTo } from './military'
+import { isHostileTo, plainLabel } from './military'
 import { unitLabel } from './queue'
 import { sightMask } from './fog'
 import { isCoastalSettlement } from './settlement'
@@ -69,6 +69,9 @@ function engage(s: GameState, a: Unit, b: Unit, ctx: TurnContext) {
   }
 }
 
+/** A ship as the batteries' line names it: the Company's own by its own name, "the Company landing
+ *  craft", and any other with whose it is, which an unflagged raider does not say. */
+function shipName(s: GameState, u: Unit): string { return u.owner === -1 ? `the ${plainLabel(u.kind)}` : `${ownerOf(s, u)} ${plainLabel(u.kind)}` }
 function ownerOf(s: GameState, u: Unit): string { return u.owner === -1 ? "the Company's" : u.flagged ? `${s.charters[u.owner]?.name}'s` : 'an unflagged' }
 
 /** Coastal batteries fire on adjacent hostile ships, military brief section 11. Every battery
@@ -89,7 +92,7 @@ export function batteryFire(s: GameState, ctx: TurnContext): number {
     for (const ship of ships) {
       let hit = 0
       for (const g of guns) if (chance(ctx.rngPlay, g.kind === 'battery' ? B.hit : B.damagedHit)) hit++
-      if (!hit) { ctx.log({ kind: 'war', text: `The batteries at ${st.name} fired on ${ownerOf(s, ship)} ${unitLabel(ship.kind).toLowerCase()} and missed.`, tile: ship.tile }); continue }
+      if (!hit) { ctx.log({ kind: 'war', text: `The batteries at ${st.name} fired on ${shipName(s, ship)} and missed.`, tile: ship.tile }); continue }
       hits += hit
       ship.damage += hit * C.naval.damagePerLostRound
       // a hull founders by the naval rule; the landing craft is driven off
@@ -98,7 +101,7 @@ export function batteryFire(s: GameState, ctx: TurnContext): number {
       if (gone && ship.owner > 0 && warOn()) moveMeter(s, ship.owner, C.war.meter.ship, `Their ${ship.kind} was sunk off ${st.name}`)
       // a raider hit from the shore is as good as caught
       if (!gone && !ship.flagged && ship.owner > 0) { ship.flagged = true; s.charters[ship.owner].suspicion += C.rivals.suspicionPerRaid }
-      ctx.log({ kind: 'war', text: `The batteries at ${st.name} fired on ${ownerOf(s, ship)} ${unitLabel(ship.kind).toLowerCase()}: ${hit} ${hit === 1 ? 'hit' : 'hits'}. ${gone ? (ship.kind === 'companyShip' ? 'It was driven off.' : 'It foundered.') : 'It lies damaged off the shore.'}`, why: 'Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.', tile: ship.tile, settlement: st.id })
+      ctx.log({ kind: 'war', text: `The batteries at ${st.name} fired on ${shipName(s, ship)}: ${hit} ${hit === 1 ? 'hit' : 'hits'}. ${gone ? (ship.kind === 'companyShip' ? 'It was driven off.' : 'It foundered.') : 'It lies damaged off the shore.'}`, why: 'Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.', tile: ship.tile, settlement: st.id })
     }
   }
   return hits

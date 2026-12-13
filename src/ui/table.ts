@@ -27,6 +27,7 @@ import { livingRivals, rivalView } from '../sim/between'
 import { livesBy } from '../sim/rivals'
 import { sellPrice } from '../sim/market'
 import { h, button, muted, fmt, plural } from './dom'
+import { WANT_WORDS } from './theme'
 import { icon, type IconName } from './icons'
 import { GOOD_WORDS } from './selectors'
 import { section } from './sheets'
@@ -217,8 +218,11 @@ export function tableSheet(app: App, s: GameState, id: PartyId): HTMLElement {
     h('p', { class: 'weighing' }, settles.ok ? `This deal is worth ${fmt(settles.worth)} gold more to them than it costs them. It settles the matter in the gold's place.`
       : `A deal worth that much more to them than it costs them settles it in the gold's place: goods they want, passage, a line. ${w.empty ? 'Nothing is on the table yet.' : `This one is worth ${fmt(Math.max(0, settles.worth))}.`}`)))
   panel.append(balanceMeter(w))
-  panel.append(h('p', { class: 'weighing' }, w.empty ? `They take a deal when what they get is worth ${w.factor.toFixed(2)} times what they give. That falls as their standing with you rises.`
-    : `Worth ${fmt(Math.round(w.gets))} gold to them, for ${fmt(Math.round(w.gives))} they give. They want ${w.factor.toFixed(2)} times what they give${w.gives > 0 ? `: ${fmt(Math.ceil(w.need))}` : ''}.`))
+  // in words, not arithmetic (decision 279)
+  const wants = (WANT_WORDS.find(([at]) => w.factor <= at) ?? WANT_WORDS[WANT_WORDS.length - 1])[1]
+  panel.append(h('p', { class: 'weighing' }, w.empty ? `They say yes to a deal worth ${wants}, and ask less as they come to trust you.`
+    : w.gives > 0 ? `It is worth ${fmt(Math.round(w.gets))} gold to them and costs them ${fmt(Math.round(w.gives))}. They say yes once it is worth ${fmt(Math.ceil(w.need))}, ${wants}.`
+    : `It is worth ${fmt(Math.round(w.gets))} gold to them and costs them nothing.`))
   const group = (title: string, side: Side) => {
     const rows = deal[side].map((_, i) => termRow(app, s, id, deal, side, i, w))
     return section(title, ...rows, h('button', { class: 'add-term', type: 'button', onClick: () => app.open({ kind: 'term', party: id, side }) }, '+ Add a term'))

@@ -5751,6 +5751,65 @@ icon in the set is.
   late town. The figures and the pills are drawn over them and stay readable
 - **No redoubt was painted**, so a bastion looks like a palisade on the map and the street
 
+## Diplomacy and conquest, phase 6, the polish, 13 December 2026
+
+The polish session stopped at a usage limit with its first changes made but not committed or
+recorded. The owner asked for the rest to be finished with as little spent as possible, so the
+commissioning session kept those changes, wrote them up here, made the two copy fixes below, and
+left the full read-aloud of every line and the scripted play on a phone undone.
+
+### 273. The toast keeps clear of what can be pressed
+
+The toast that carries Undo sat over a card's buttons. With a sheet up in portrait it now sits above
+the sheet, on the map, and below the top strip where a tall sheet leaves less room; with the phone
+held sideways it keeps to the map beside the panel. It moves with the sheet while it shows.
+`TOAST_GAP_PX` in `src/ui/theme.ts`.
+
+### 274. A settlement's ring is drawn only over dry ground
+
+A harbour town's ring drew an arc out over the water that read as a stray mark. The rings are one
+mesh now, built a segment at a time, and a segment whose middle lies over water is left out, so a
+town on the shore keeps the part of its ring on the land. Its banner still says whose it is.
+
+### 275. The queue bar's titles take a second line rather than dots
+
+At 320 wide the bar cut longer titles short with dots. A title now wraps to a second line at most,
+and a unit's name never shortens: its tag goes under it where both do not fit.
+
+### 276. A party's colour is a small banner, edged
+
+The Sable Company's near-black swatch read as an empty box on the meeting and fall sheets. It is now
+a small notched banner in the party's colour with a sheen down it and a pale edge all round, so a
+near-black charter's reads as a black banner. Four tokens in `src/ui/theme.ts`.
+
+### 277. A building's name board never runs into the next
+
+On the street, a lot is never narrower than the longest word on its board, so "Ironworks" and
+"Manufactory" no longer run together.
+
+### 278. The fall sheet's third choice is in view on a short phone
+
+On a portrait phone under 680 pixels tall the fall sheet's badge is the size it is on a party's
+sheet and its words sit closer, so the third answer shows over the bar without a scroll. A media
+query cannot read a token, so the height is written in the stylesheet.
+
+### 279. The table says what a party wants in words
+
+"They want 1.11 times what they give: 2576" read as arithmetic. The weighing line now says what
+the deal is worth to them and what it costs them, and the worth at which they say yes, with how
+much more than its cost that is in words ("about a third more than it costs them"), from
+`WANT_WORDS` in `src/ui/theme.ts`. An empty table says the same of any deal, and that they ask less
+as they come to trust you.
+
+### 280. The dispatch names the Company's units once
+
+The written games had "the Company's Company siege train", "the Company's a company landing craft"
+and "A A battery is now sworn". A side in an attack is named by `sideName` in
+`src/sim/military.ts`, which calls the Company's own units by their own name ("the Company siege
+train"); the batteries' line names a ship the same way and still does not say whose an unflagged
+raider is; and a promotion reads "Your battery is now veteran". The recall said twice, also named
+in decision 263, was not found in the lines and is left.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

@@ -43,7 +43,9 @@ import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
 
 const PHASE = process.env.PHASE || '5'
-const OUT = process.env.OUT || `shots/diplomacy/phase-${PHASE === '6art' ? '6-art' : PHASE}`
+const OUT = process.env.OUT || `shots/diplomacy/phase-${PHASE === '6art' ? '6-art' : PHASE === '6' ? '6-polish' : PHASE}`
+/** Whether a phase's set is shot: its own number, or phase 6, the polish, which shoots every phase's. */
+const runs = (n) => PHASE === n || PHASE === '6'
 const SEED = process.env.SEED || 'fairholm-diplomacy'
 const ONLY = process.env.ONLY || ''
 const PORT = 5208
@@ -54,6 +56,9 @@ const VIEWS = [
   { name: '320x640', width: 320, height: 640, dpr: 2 },
   // a phone held sideways, only when asked for with LANDSCAPE=1: phase 6 shoots it as a matter of course
   ...(process.env.LANDSCAPE || PHASE !== '1' ? [{ name: '844x390', width: 844, height: 390, dpr: 2 }] : []),
+  // the polish (section 11): the main ones again with a 20 pixel root font, and at a device pixel
+  // ratio of three, where a portrait that is soft would show it
+  ...(PHASE === '6' ? [{ name: '393x742-font20', width: 393, height: 742, dpr: 2, font: 20 }, { name: '393x742-dpr3', width: 393, height: 742, dpr: 3 }] : []),
   // VIEW=393 shoots only the sizes whose name contains that
 ].filter(v => !process.env.VIEW || v.name.includes(process.env.VIEW))
 
@@ -76,6 +81,7 @@ async function open(view) {
   page.on('requestfailed', r => problems.push(`request failed ${view.name}: ${r.url()}`))
   await page.goto(`http://localhost:${PORT}/`)
   await page.waitForFunction(() => !!window.fairholm && window.fairholm.state, null, { timeout: 60000 })
+  if (view.font) await page.addStyleTag({ content: `html { font-size: ${view.font}px }` })
   await page.waitForTimeout(500)
   return { ctx, page }
 }
@@ -271,7 +277,7 @@ async function warn(page) {
   })
 }
 
-for (const view of PHASE === '1' ? VIEWS : []) {
+for (const view of runs('1') ? VIEWS : []) {
   const tag = view.every ? '' : `${view.name}-`
   const { ctx, page } = await open(view)
   const g = await begin(page)
@@ -392,7 +398,7 @@ async function rig(page, fn, arg) {
   }, { src: fn.toString(), arg })
 }
 
-for (const view of PHASE === '2' ? VIEWS : []) {
+for (const view of runs('2') ? VIEWS : []) {
   const tag = view.every ? '' : `${view.name}-`
   const { ctx, page } = await open(view)
   const g = await begin(page)
@@ -594,7 +600,7 @@ async function mapAt(page, tile, zoom = 44) {
   }, { tile, zoom })
 }
 
-for (const view of PHASE === '3' ? VIEWS : []) {
+for (const view of runs('3') ? VIEWS : []) {
   const tag = view.every ? '' : `${view.name}-`
   const { ctx, page } = await open(view)
   const g = await begin(page)
@@ -852,7 +858,7 @@ for (const view of PHASE === '3' ? VIEWS : []) {
 
 // ---- phase 4: the Crew, take or trade, and the ultimatum before war -------------------------------
 
-for (const view of PHASE === '4' ? VIEWS : []) {
+for (const view of runs('4') ? VIEWS : []) {
   const tag = view.every ? '' : `${view.name}-`
   const { ctx, page } = await open(view)
   const g = await begin(page)
@@ -1191,7 +1197,7 @@ for (const view of PHASE === '4' ? VIEWS : []) {
 
 // ---- phase 5: the Company and the declaration ------------------------------------------------------
 
-for (const view of PHASE === '5' ? VIEWS : []) {
+for (const view of runs('5') ? VIEWS : []) {
   const tag = view.every ? '' : `${view.name}-`
   const { ctx, page } = await open(view)
   const g = await begin(page)
