@@ -43,7 +43,7 @@ import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
 
 const PHASE = process.env.PHASE || '5'
-const OUT = process.env.OUT || `shots/diplomacy/phase-${PHASE}`
+const OUT = process.env.OUT || `shots/diplomacy/phase-${PHASE === '6art' ? '6-art' : PHASE}`
 const SEED = process.env.SEED || 'fairholm-diplomacy'
 const ONLY = process.env.ONLY || ''
 const PORT = 5208
@@ -1511,6 +1511,193 @@ for (const view of PHASE === '5' ? VIEWS : []) {
   }
   await ctx.close()
 }
+
+// ---- phase 6, the art ---------------------------------------------------------------------------
+// PHASE=6art shoots the art's gate (build brief section 11) into shots/diplomacy/phase-6-art: the map
+// at working and at overview zoom, in deep summer (the year's daylight) and at the turn of the leaf
+// (its low amber sun, the nearest the game has to dusk: the light is the season's, there is no clock),
+// showing a settlement just founded, a grown one, a late one with a palisade and a wharf, a rival's and
+// two of the Crew's, then the settlement screen with its ring and street, and the build order's
+// catalogue. One small game, founded by the competent policy and then set by hand, because a late
+// town is two hundred turns of play away: the Landing is given the people and buildings of a late
+// town, two more settlements are founded beside it, one grown and one new, a rival's first settlement
+// is grown to the middle era, one Crew settlement is walled, and a colonist is stood beside each of
+// the others' so they are in sight. PAN=1 measures a scripted pan instead of shooting: ninety frames
+// across the three settlements at working zoom, each drawn and read back, and prints the times.
+
+async function artGame(page) {
+  return page.evaluate(async ({ seed }) => {
+    const a = window.fairholm
+    const actions = await import('/src/sim/actions.ts')
+    const policy = await import('/src/sim/policy.ts')
+    const units = await import('/src/sim/units.ts')
+    const labour = await import('/src/sim/labour.ts')
+    const worldgen = await import('/src/sim/worldgen.ts')
+    const settlement = await import('/src/sim/settlement.ts')
+    a.opening?.dismiss()
+    const s = actions.createGame(seed, { size: 'small', shape: 'continent', difficulty: 'standard', firstGame: false }, 1)
+    const home = () => s.settlements.find(x => x.owner === 0)
+    const play = () => { policy.policyTurn(s, 'competent'); actions.applyAction(s, { t: 'endTurn' }) }
+    for (let g = 0; g < 40 && !home(); g++) play()
+    while (s.turn < 16) play()
+    const w = s.world.width, hgt = s.world.height
+    const H = home()
+    const near = (tile) => worldgen.dist(w, tile, H.tile)
+    const people = (st, n) => { while (st.colonists.length < n) st.colonists.push(labour.makeColonist(s, 'free')) }
+    // the late town
+    people(H, 14)
+    Object.assign(H.buildings, { carpenter: 2, smelter: 3, toolworks: 2, linenWorks: 3, storage: 3, meeting: 1, press: 1, school: 1, works: 2, wharf: 2, stable: 1, consignment: 1, agentOffice: 1 })
+    H.building = null; H.buildQueue = []
+    H.conditions['built'] = H.conditions['built'] ?? s.turn
+    actions.applyAction(s, { t: 'autoAssign', settlement: H.id })
+    // two more beside it, on ground that would take a founding
+    const sites = s.world.tiles.map((t, i) => i).filter(i => near(i) >= 3 && near(i) <= 5).sort((p, q) => near(p) - near(q))
+    const made = []
+    for (const want of ['grown', 'new']) {
+      const tile = sites.find(i => settlement.foundingProblem(s, i) === null && worldgen.neighbours8(w, hgt, i).filter(n => s.world.tiles[n].terrain !== 'water').length >= 6)
+      if (tile === undefined) break
+      const st = settlement.foundSettlement(s, tile, 0, [labour.makeColonist(s, 'free')])
+      if (!s.settlements.includes(st)) s.settlements.push(st)
+      if (want === 'grown') {
+        people(st, 8)
+        Object.assign(st.buildings, { storage: 1, stable: 1, smelter: 1, school: 1 })
+        st.building = { id: { line: 'toolworks', tier: 1 }, frame: 12, tooling: 0 }
+        st.conditions['built'] = s.turn
+        actions.applyAction(s, { t: 'autoAssign', settlement: st.id })
+      }
+      made.push(st)
+    }
+    // a rival's first settlement, grown to the middle era, and the two Crew settlements nearest home:
+    // the nearest that grows Bloom, and the nearest other, walled
+    const rival = s.settlements.filter(x => x.owner !== 0).sort((p, q) => near(p.tile) - near(q.tile))[0]
+    if (rival) { rival.abstractPop = 9; rival.buildings.works = Math.max(1, rival.buildings.works); rival.buildings.storage = 1 }
+    const crewAll = s.predecessors.slice().sort((p, q) => near(p.tile) - near(q.tile))
+    const bloom = crewAll.find(p => p.teaches === 'bloom') ?? crewAll[0]
+    const walled = crewAll.find(p => p !== bloom)
+    if (walled) walled.works = 1
+    // someone to see each of them by, and the ground about every subject known
+    const stand = (tile) => {
+      const spot = s.world.tiles.map((t, i) => i).find(i => worldgen.dist(w, i, tile) === 2 && worldgen.isLand(s.world.tiles[i])) ?? tile
+      const u = units.makeUnit(s, 0, 'colonist', spot, labour.makeColonist(s, 'free'))
+      u.order = { kind: 'reserve' }
+      s.units.push(u)
+    }
+    const subjects = [H.tile, ...made.map(x => x.tile), rival?.tile, bloom?.tile, walled?.tile].filter(t => t !== undefined)
+    for (const t of [rival?.tile, bloom?.tile, walled?.tile]) if (t !== undefined) stand(t)
+    for (const t of subjects) for (let i = 0; i < s.world.tiles.length; i++) if (worldgen.dist(w, i, t) <= 9) s.world.tiles[i].explored = true
+    for (const p of [bloom, walled]) if (p) p.scouted = true
+    actions.applyAction(s, { t: 'setPace', pace: s.settings.pace })
+    // every first meeting answered, so the pictures are of the map
+    for (let k = 0; k < 12 && s.diplomacy?.meeting; k++) actions.applyAction(s, { t: 'answerMeeting', choice: 0 })
+    window.rig = { s, actions, home }
+    window.rig.show = (turn) => {
+      if (turn) s.turn = turn
+      a.state = s
+      a.undoStack = []; a.route = null; a.pick = null; a.sheetHistory = []; a.meetingShown = null
+      a.scene.cam.view.selectedTile = null; a.scene.cam.view.activeUnit = null
+      a.scene.rebuild(s, 'full')
+      a.scene.cam.glideTarget = null; a.scene.cam.stop()
+      a.sheet = { kind: 'queue' }; a.queueExpanded = false
+      a.refresh()
+    }
+    window.rig.show()
+    const mid = (list) => { const xs = list.map(t => t % w), zs = list.map(t => Math.floor(t / w)); return Math.round((Math.min(...zs) + Math.max(...zs)) / 2) * w + Math.round((Math.min(...xs) + Math.max(...xs)) / 2) }
+    return {
+      turn: s.turn, home: H.id, grown: made[0]?.id, fresh: made[1]?.id,
+      tiles: { late: H.tile, grown: made[0]?.tile, new: made[1]?.tile, rival: rival?.tile, 'crew-bloom': bloom?.tile, 'crew-walled': walled?.tile, three: mid([H.tile, ...made.map(x => x.tile)]) },
+    }
+  }, { seed: SEED })
+}
+
+for (const view of PHASE === '6art' ? VIEWS.filter(v => v.name !== '844x390') : []) {
+  const tag = view.every ? '' : `${view.name}-`
+  const { ctx, page } = await open(view)
+  const g = await artGame(page)
+  note(`${view.name}: turn ${g.turn}, subjects ${JSON.stringify(g.tiles)}`)
+  // the year is twelve turns, three to a season: turn 17 is deep summer and turn 20 the turn of the leaf
+  const lights = [['day', 17], ['dusk', 20]]
+  const settle = async () => {
+    await page.waitForFunction(() => { const sc = window.fairholm.scene; return sc.sheets.every(u => u.value && u.value.image && u.value.image.width > 1) }, null, { timeout: 30000 }).catch(() => problems.push('a sheet did not arrive'))
+    await page.waitForTimeout(700)
+  }
+  if (process.env.PAN) {
+    await page.evaluate((turn) => window.rig.show(turn), 17)
+    await settle()
+    const times = await page.evaluate(async ({ from, to }) => {
+      const a = window.fairholm, sc = a.scene, w = a.state.world.width
+      const gl = sc.renderer.getContext()
+      const x0 = from % w, z0 = Math.floor(from / w), x1 = to % w, z1 = Math.floor(to / w)
+      a.closeSheet()
+      const px = new Uint8Array(4)
+      const run = () => {
+        const out = []
+        for (let k = 0; k < 90; k++) {
+          const t = k / 89
+          sc.cam.view.cx = x0 + 0.5 + (x1 - x0) * t; sc.cam.view.cz = z0 + 0.5 + (z1 - z0) * t; sc.cam.view.zoom = 44; sc.cam.apply()
+          const t0 = performance.now()
+          sc.draw(true)
+          // reading a pixel back is what makes the frame finish before the clock is read
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+          out.push(performance.now() - t0)
+        }
+        return out
+      }
+      run()
+      const all = [...run(), ...run(), ...run()].sort((p, q) => p - q)
+      const at = (q) => all[Math.min(all.length - 1, Math.floor(all.length * q))]
+      return { frames: all.length, mean: all.reduce((p, q) => p + q, 0) / all.length, median: at(0.5), p95: at(0.95), worst: all[all.length - 1] }
+    }, { from: g.tiles.late, to: g.tiles.new ?? g.tiles.grown })
+    note(`  pan at working zoom, ${view.name}, drawn at the moving pixel ratio: ${times.frames} frames, mean ${times.mean.toFixed(2)} ms, median ${times.median.toFixed(2)} ms, 95th ${times.p95.toFixed(2)} ms, worst ${times.worst.toFixed(2)} ms`)
+    await ctx.close()
+    continue
+  }
+  for (const [light, turn] of lights) {
+    await page.evaluate((turn) => window.rig.show(turn), turn)
+    await settle()
+    for (const [name, tile] of Object.entries(g.tiles)) {
+      if (tile === undefined || tile === null) continue
+      for (const [zname, zoom] of [['working', 44], ['overview', 16], ['detail', 72]]) {
+        // the overview is of the whole neighbourhood: one of it per light, from the three together
+        if (zname === 'overview' && name !== 'three') continue
+        if (zname === 'detail' && (light !== 'day' || !view.every)) continue
+        if (zname === 'working' && name === 'three' && !view.every) continue
+        const full = `map-${zname}-${light}-${name}`
+        if (!wanted(tag + full)) continue
+        await mapAt(page, tile, zoom)
+        await page.evaluate(() => { const b = document.getElementById('queuebar'); if (b) b.style.visibility = 'hidden' })
+        await shoot(page, tag, full)
+        await page.evaluate(() => { const b = document.getElementById('queuebar'); if (b) b.style.visibility = '' })
+      }
+    }
+  }
+  // the settlement screen: the ring and the street, for each of the three, by day
+  await page.evaluate((turn) => window.rig.show(turn), 17)
+  await settle()
+  const screen = async (name, id, scroll = 0) => {
+    if (id === undefined || !wanted(tag + name)) return
+    await page.evaluate(({ id }) => { const a = window.fairholm; a.closeSheet(); a.open({ kind: 'settlement', id }) }, { id })
+    await page.waitForTimeout(900)
+    await page.waitForFunction(() => [...document.querySelectorAll('#sheet img')].every(i => i.complete), null, { timeout: 15000 }).catch(() => {})
+    if (scroll) await page.evaluate((scroll) => { const t = document.querySelector('.st-town'); if (t) t.scrollLeft = scroll === -1 ? t.scrollWidth : t.clientWidth * scroll }, scroll)
+    await page.waitForTimeout(400)
+    await shoot(page, tag, name)
+  }
+  await screen('screen-late', g.home)
+  await screen('screen-late-street-2', g.home, 0.8)
+  await screen('screen-late-street-3', g.home, 1.6)
+  await screen('screen-late-street-4', g.home, 2.4)
+  await screen('screen-grown', g.grown)
+  await screen('screen-grown-street-2', g.grown, 0.8)
+  await screen('screen-new', g.fresh)
+  for (const [name, spec] of [['sheet-build-order', { kind: 'build', settlement: g.home }], ['sheet-build-order-grown', { kind: 'build', settlement: g.grown }], ['sheet-everything-here', { kind: 'settlementDetail', id: g.home }], ['sheet-who-works', { kind: 'assignBuilding', settlement: g.home, line: 'smelter' }], ['sheet-hulls', { kind: 'hulls', settlement: g.home }]]) {
+    if (!wanted(tag + name) || spec.settlement === undefined && spec.id === undefined) continue
+    await openSheet(page, spec)
+    await page.waitForTimeout(600)
+    await shoot(page, tag, name, view.every)
+  }
+  await ctx.close()
+}
+
 
 console.log(problems.length ? '\nPROBLEMS:\n' + problems.join('\n').slice(0, 4000) : '\nno page errors, nothing past the edge or cut off')
 await browser.close()
