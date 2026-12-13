@@ -5810,6 +5810,43 @@ train"); the batteries' line names a ship the same way and still does not say wh
 raider is; and a promotion reads "Your battery is now veteran". The recall said twice, also named
 in decision 263, was not found in the lines and is left.
 
+## The phone held upright, 13 December 2026
+
+### 281. A page laid out wider than the phone is zoomed back to its own size
+
+On the owner's Android phone in Chrome, everything held upright was drawn at about two fifths of
+its size. His screenshots are Chrome laying the page out 980 pixels wide whatever the screen, which
+is what its Desktop site does, ignoring the viewport tag. A headless phone of 393 by 873 at ratio
+2.75 with the viewport tag taken away shows the same thing: the bar's End turn button is 107 by 47
+device pixels (106 by 45 in his screenshot, 267 by 116 as a mobile page), the opening's lines break
+at the same words, and the settlement screen is the same small ring, gap and small street. His
+phone held sideways is laid out 980 wide as well (the bar's button 97 device pixels tall in the
+reproduction, 95 in his screenshot, 116 as a mobile page); at 1.2 times the window that reads about
+right. Nothing in the game sized itself down: three viewport units and four theme tokens in `vh`,
+and the device pixel ratio only sets how finely the map and the ring's picture are drawn.
+
+`src/ui/fit.ts` now zooms the root by how many times wider the layout is than the window (the
+layout viewport's width against the visual viewport's width times its scale, which a pinch leaves
+alone), when that is at least `FIT_FROM_RATIO` (1.5) in `src/ui/theme.ts`. Upright on a phone it is
+2.3 to 3; sideways, and on a tablet upright, about 1.1 to 1.2, which are left as they are, as is
+every desktop browser and every page laid out at the window's width. Under the zoom a pointer and
+a rect are in the browser's pixels and everything else in the interface's own, so each place that
+reads one turns it into the other (`fromClient`): the map's input, the ring's swipe and picture
+size, carrying a settler, the sheet's grip, the hold ring, the free area of the map and a release
+over the interface. The opening's falling lander and the first view of it measure the window in the
+interface's pixels. Viewport units are zoomed too, so the theme's sheet heights and the stylesheet's
+three units are written against `--vw` and `--vh`, which are the units themselves until the root is
+zoomed and the window's own size in pixels while it is. The short phone's rules of decision 278 were
+a media query, which reads the browser's layout, and are now the root's class `short`, from
+`SHORT_PORTRAIT_PX`; the closer margin for the words, which a later rule had always overridden,
+now applies as 278 meant.
+
+In the reproduction the zoomed page lays out exactly as the mobile page does (the ring 377 pixels,
+the street 270, the bar's button 265 by 115 device pixels), the map's drawing buffer is the mobile
+page's 982 by 2182, and a tap, a hold that plots a route and a settler carried to a tile all land
+where the finger is. Turning Desktop site off in Chrome's menu would also have mended his phone;
+the game no longer depends on it.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

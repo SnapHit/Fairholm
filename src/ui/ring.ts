@@ -21,6 +21,7 @@ import { RING_PICTURE } from '../render/look'
 import { piecesFor, pieceCount, wharfPiece } from '../render/sprites'
 import { h } from './dom'
 import { RING_PICTURES_KEPT, SWIPE_PX, SWIPE_SLOP_PX } from './theme'
+import { fromClient } from './fit'
 import { centreYield, goodWord, standingWords, type RingCell } from './selectors'
 import { standingFigure, yieldPill } from './pictures'
 import type { App } from './app'
@@ -117,7 +118,7 @@ function attachPicture(app: App, s: GameState, st: Settlement, ring: HTMLElement
     holder.replaceChildren(canvas ?? swatches(cells))
     holder.classList.toggle('drawn', !!canvas)
   }
-  if (typeof ResizeObserver === 'undefined') { requestAnimationFrame(() => place(ring.getBoundingClientRect().width)); return }
+  if (typeof ResizeObserver === 'undefined') { requestAnimationFrame(() => place(fromClient(ring.getBoundingClientRect().width))); return }
   const ro = new ResizeObserver((entries) => {
     if (!ring.isConnected) { ro.disconnect(); return }
     for (const e of entries) place(e.contentRect.width)
@@ -209,7 +210,7 @@ function attachRingSwipe(app: App, ring: HTMLElement) {
     id = null
     // a figure carried across the ring is a carry, not a swipe
     if (isCarrying(e.pointerId)) return
-    const dx = e.clientX - x0, dy = e.clientY - y0
+    const dx = fromClient(e.clientX - x0), dy = fromClient(e.clientY - y0)
     if (Math.abs(dx) >= SWIPE_PX && Math.abs(dy) <= SWIPE_SLOP_PX) app.gotoSettlement(dx < 0 ? 1 : -1)
   }
   ring.addEventListener('pointerup', end)

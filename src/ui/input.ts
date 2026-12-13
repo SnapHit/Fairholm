@@ -12,6 +12,7 @@
 
 import { C } from '../sim/constants'
 import { HOLD_MS } from './theme'
+import { fromClient } from './fit'
 import type { MapCamera } from '../render/camera'
 
 export interface InputHandlers {
@@ -64,9 +65,11 @@ export class Input {
     canvas.addEventListener('contextmenu', e => e.preventDefault())
   }
 
+  /** Where the finger is on the map, in the interface's pixels, which the camera's view is in: a
+   *  pointer and a rect are in the browser's, and differ while the root is zoomed (decision 281). */
   private local(e: PointerEvent): [number, number] {
     const r = this.canvas.getBoundingClientRect()
-    return [e.clientX - r.left, e.clientY - r.top]
+    return [fromClient(e.clientX - r.left), fromClient(e.clientY - r.top)]
   }
 
   private down = (e: PointerEvent) => {
@@ -233,7 +236,7 @@ export class Input {
     if (!this.interacted) { this.interacted = true; this.h.onFirstInteraction() }
     const r = this.canvas.getBoundingClientRect()
     const f = Math.exp(-e.deltaY * 0.0015)
-    this.cam.zoomAt(e.clientX - r.left, e.clientY - r.top, f)
+    this.cam.zoomAt(fromClient(e.clientX - r.left), fromClient(e.clientY - r.top), f)
     this.h.onGesture(true)
     this.h.onGesture(false)
   }

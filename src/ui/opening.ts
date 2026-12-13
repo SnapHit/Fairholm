@@ -6,6 +6,7 @@
 
 import { h } from './dom'
 import { OPENING_LINE_MS, OPENING_FADE_MS, OPENING_LINE_FADE_MS, OPENING_FIRST_MS, DESCENT } from './theme'
+import { fromClient } from './fit'
 
 /** The five lines, exactly as the setting brief has them. */
 export const OPENING_LINES = [
@@ -60,7 +61,8 @@ function startDescent(root: HTMLElement, hooks: DescentHooks): () => void {
   let gone = false
   const frame = () => {
     const t = performance.now() - start
-    const W = window.innerWidth, H = window.innerHeight
+    // the window in the interface's pixels, which the falling lander is placed in (decision 281)
+    const W = fromClient(window.innerWidth), H = fromClient(window.innerHeight)
     const to = hooks.target() ?? { x: W / 2, y: H * 0.6, w: W * 0.2 }
     let u = 1
     if (t < keys[0].t) u = 0

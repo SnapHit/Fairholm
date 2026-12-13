@@ -41,7 +41,8 @@ import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, installTheme } from './theme'
+import { fitZoom, fromClient, refit } from './fit'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
 import { goodMark, queueIcon, dispatchIcon, UNITS_SHEET, unitPiece } from './pictures'
 import { drawnSize } from '../render/units'
@@ -136,6 +137,8 @@ export class App {
 
   constructor(root: HTMLElement, state: GameState, resumed: boolean, notice: string | null = null) {
     installTheme()
+    // laid out at the window's own size when the browser lays the page out wider (decision 281)
+    refit()
     // the icons' one sprite, before anything that draws an icon renders
     installIcons()
     this.root = root
@@ -195,6 +198,10 @@ export class App {
     // (not the touch that stopped the run and brought it up)
     document.addEventListener('pointerdown', (e) => { if (!this.runEl.contains(e.target as Node) && performance.now() - this.runShownAt > 400) this.hideRunSummary() }, { capture: true, passive: true })
     new ResizeObserver(() => this.layout()).observe(root)
+    // a turn of the phone can settle the browser's scale after the root has its new size; a pinch
+    // changes the scale too and leaves the fit as it was, so only a changed fit lays out again
+    window.visualViewport?.addEventListener('resize', () => { if (refit()) this.layout() })
+    window.addEventListener('resize', () => { if (refit()) this.layout() })
     this.layout()
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save() })
     Save.requestPersistence()
@@ -220,8 +227,10 @@ export class App {
   // ---- layout ---------------------------------------------------------------------------------
   /** The map is the whole viewport, portrait and landscape alike. Nothing is parked over it. */
   layout() {
+    refit()
     const w = this.root.clientWidth, hh = this.root.clientHeight
     this.root.classList.toggle('landscape', w > hh * 1.2)
+    this.root.classList.toggle('short', hh >= w && hh <= SHORT_PORTRAIT_PX)
     this.canvas.style.width = w + 'px'
     this.canvas.style.height = hh + 'px'
     this.scene.resize(w, hh)
@@ -241,7 +250,7 @@ export class App {
       const x = (home % w) + 0.5, z = Math.floor(home / w) + 0.5
       const [, y0] = this.scene.cam.worldToScreen(x, z)
       const [, y1] = this.scene.cam.worldToScreen(x, z + 1)
-      const rows = Math.round(((DESCENT.landerAtY - 0.5) * window.innerHeight) / Math.max(1, Math.abs(y1 - y0)))
+      const rows = Math.round(((DESCENT.landerAtY - 0.5) * this.root.clientHeight) / Math.max(1, Math.abs(y1 - y0)))
       const north = Math.max(0, Math.floor(home / w) - rows) * w + (home % w)
       if (rows > 0) this.scene.cam.centreOn(north, C.feel.zoom.working)
     }
@@ -1118,7 +1127,7 @@ export class App {
    *  bar or a sheet), or beside a sheet on a phone held sideways, in pixels. */
   private freeArea(): { left: number; top: number; right: number; bottom: number } {
     const W = this.root.clientWidth, H = this.root.clientHeight
-    const top = this.hud.getBoundingClientRect().height
+    const top = fromClient(this.hud.getBoundingClientRect().height)
     const sheet = this.sheetShowing() && !isFullScreenSheet(this.sheet)
     if (this.root.classList.contains('landscape') && sheet) return { left: 0, top, right: W - this.sheetEl.offsetWidth, bottom: H - this.queuebar.offsetHeight }
     const cover = Math.max(this.queuebar.offsetHeight, sheet ? this.sheetEl.offsetHeight : 0)
@@ -1290,8 +1299,9 @@ export class App {
   /** Whether a point on the screen is over the interface rather than the map: the top strip, the
    *  card or the queue bar, a sheet, the audio strip. A release there cancels. */
   private overInterface(px: number, py: number): boolean {
+    // the point is in the interface's pixels and the rects in the browser's (decision 281)
     const r = this.canvas.getBoundingClientRect()
-    const x = r.left + px, y = r.top + py
+    const x = r.left + px * fitZoom, y = r.top + py * fitZoom
     const covers = (el: HTMLElement) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom }
     if (covers(this.hud) || covers(this.queuebar)) return true
     if (this.sheetShowing() && covers(this.sheetEl)) return true
@@ -1403,8 +1413,8 @@ export class App {
     if (k < 0) { this.ring.style.display = 'none'; return }
     const r = this.canvas.getBoundingClientRect()
     this.ring.style.display = 'block'
-    this.ring.style.left = (r.left + px) + 'px'
-    this.ring.style.top = (r.top + py) + 'px'
+    this.ring.style.left = (fromClient(r.left) + px) + 'px'
+    this.ring.style.top = (fromClient(r.top) + py) + 'px'
     this.ring.style.setProperty('--k', String(k))
   }
 
@@ -1832,7 +1842,7 @@ export class App {
     })
     grip.addEventListener('pointermove', (e: PointerEvent) => {
       if (id !== e.pointerId) return
-      const dy = Math.max(0, e.clientY - y0)
+      const dy = Math.max(0, fromClient(e.clientY - y0))
       this.sheetEl.style.transform = `translateY(${dy}px)`
     })
     const end = (e: PointerEvent) => {
@@ -1840,7 +1850,7 @@ export class App {
       id = null
       this.sheetEl.classList.remove('dragging')
       this.sheetEl.style.transform = ''
-      if (e.clientY - y0 >= SHEET_DISMISS_PX) this.closeSheet()
+      if (fromClient(e.clientY - y0) >= SHEET_DISMISS_PX) this.closeSheet()
     }
     grip.addEventListener('pointerup', end)
     grip.addEventListener('pointercancel', end)

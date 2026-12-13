@@ -11,6 +11,7 @@
 import type { App } from './app'
 import type { BuildingLine } from '../sim/state'
 import { CARRY } from './theme'
+import { fromClient } from './fit'
 
 export type CarryTarget = { tile: number } | { line: BuildingLine } | { idle: true }
 
@@ -30,7 +31,9 @@ export function carryable(app: App, settlement: number, colonist: number, figure
 }
 
 function start(app: App, settlement: number, colonist: number, figure: HTMLElement, down: PointerEvent) {
-  const x0 = down.clientX, y0 = down.clientY
+  // in the interface's pixels throughout, which the carried figure is placed in; a pointer and a rect
+  // are in the browser's, and differ while the root is zoomed (decision 281)
+  const x0 = fromClient(down.clientX), y0 = fromClient(down.clientY)
   const pointer = down.pointerId
   let ghost: HTMLElement | null = null
   let x = x0, y = y0
@@ -40,7 +43,7 @@ function start(app: App, settlement: number, colonist: number, figure: HTMLEleme
   const lift = () => {
     // the stand has no size of its own; its picture's height, a little larger as if lifted, goes
     // with the copy, since the street's and the ring's sizes do not reach the body
-    const tall = figure.querySelector('.figure')?.getBoundingClientRect().height ?? 0
+    const tall = fromClient(figure.querySelector('.figure')?.getBoundingClientRect().height ?? 0)
     ghost = figure.cloneNode(true) as HTMLElement
     ghost.classList.remove('settle', 'carryable')
     ghost.classList.add('carried')
@@ -62,7 +65,8 @@ function start(app: App, settlement: number, colonist: number, figure: HTMLEleme
   const tick = () => {
     street = street?.isConnected ? street : document.querySelector('#sheet .st-town')
     if (street) {
-      const r = street.getBoundingClientRect()
+      const b = street.getBoundingClientRect()
+      const r = { left: fromClient(b.left), right: fromClient(b.right), top: fromClient(b.top), bottom: fromClient(b.bottom) }
       if (y >= r.top && y <= r.bottom) {
         if (x < r.left + CARRY.edgePx) street.scrollLeft -= CARRY.edgeStepPx
         else if (x > r.right - CARRY.edgePx) street.scrollLeft += CARRY.edgeStepPx
@@ -72,7 +76,7 @@ function start(app: App, settlement: number, colonist: number, figure: HTMLEleme
   }
   const move = (e: PointerEvent) => {
     if (e.pointerId !== pointer) return
-    x = e.clientX; y = e.clientY
+    x = fromClient(e.clientX); y = fromClient(e.clientY)
     if (!ghost && Math.hypot(x - x0, y - y0) >= CARRY.startPx) lift()
     if (ghost) { e.preventDefault(); place() }
   }

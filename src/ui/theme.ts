@@ -26,6 +26,18 @@ export const SHEET_DISMISS_PX = 72
 /** Nothing the player must hit is ever smaller than this. Feel brief section 5. */
 export const TAP_MIN_PX = 44
 
+/** When a phone's browser lays the page out at least this many times as wide as the window it shows
+ *  it in, the interface is zoomed back up to its own size (src/ui/fit.ts, DECISIONS.md 281). Chrome's
+ *  Desktop site lays out 980 pixels wide whatever the screen: a phone held upright is 2.3 to 3 times
+ *  as narrow, the same phone held sideways 1.1 to 1.2 and a tablet upright about 1.2, which are left
+ *  as they are. */
+export const FIT_FROM_RATIO = 1.5
+
+/** A phone held upright and no taller than this is a short one, and a few sheets sit closer on it
+ *  (DECISIONS.md 278): between a 640 phone and a 742 one. Read from the interface's own size, so it
+ *  holds when the root is zoomed (decision 281). */
+export const SHORT_PORTRAIT_PX = 680
+
 /** The route under the finger (src/ui/route.ts). Its end is a ring the size of the tile and never
  *  smaller than this radius, so it reads from under a thumb; each turn's end is a numbered disc of
  *  this radius; an attack's odds sit in a pill this tall above the end. */
@@ -293,10 +305,15 @@ export const TOKENS: Record<string, string> = {
   '--splash-grow': '2.2',
   '--splash-ms': '1600ms',
   '--hold-ring-hole': '22px',
-  '--sheet-max-h': '72vh',
-  '--sheet-tall-h': '78vh',        // a first meeting: the speaker, their words and three answers over the bar
-  '--sheet-taller-h': '87vh',      // the assessor's demand: the same, and four answers; no place on the map to show above it
-  '--runsum-max-h': '50vh',       // what the turns that ran on brought, at most half the screen
+  // one per cent of the window across and down. The units themselves, except while the root is
+  // zoomed to fit a page laid out wider than the screen, when a zoom would scale them as well and
+  // src/ui/fit.ts writes them as the window's own size in pixels (DECISIONS.md 281)
+  '--vw': '1vw',
+  '--vh': '1vh',
+  '--sheet-max-h': 'calc(var(--vh) * 72)',
+  '--sheet-tall-h': 'calc(var(--vh) * 78)',        // a first meeting: the speaker, their words and three answers over the bar
+  '--sheet-taller-h': 'calc(var(--vh) * 87)',      // the assessor's demand: the same, and four answers; no place on the map to show above it
+  '--runsum-max-h': 'calc(var(--vh) * 50)',       // what the turns that ran on brought, at most half the screen
   '--bar-h': '56px',
   '--sheet-handle-h': '22px',
   '--strip-fade': '64px',
