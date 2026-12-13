@@ -819,7 +819,9 @@ input[type=text] {
   position: absolute; z-index: 1; left: 0; top: var(--lot-ground);
   transform: translateY(calc(-1 * var(--ay) - var(--lot-stagger) * var(--lift)));
 }
-.lot .door { position: absolute; z-index: 2; left: 0; right: 0; top: var(--lot-ground); height: 0; }
+/* the people stand a little in front of the door, on the near edge of the painting's own ground, so
+   they cover less of it */
+.lot .door { position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--lot-ground) + var(--lot-art-h) * var(--lot-door-drop)); height: 0; }
 .lot .door .stand { top: 0; }
 .lot .flag {
   color: var(--warn); font-size: var(--text-small); font-weight: var(--weight-strong); line-height: var(--leading);

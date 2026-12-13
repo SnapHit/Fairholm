@@ -1550,6 +1550,8 @@ async function artGame(page) {
     H.building = null; H.buildQueue = []
     H.conditions['built'] = H.conditions['built'] ?? s.turn
     actions.applyAction(s, { t: 'autoAssign', settlement: H.id })
+    // and some of them at work in its buildings, so the street shows people at its doors
+    ;['smelter', 'smelter', 'carpenter', 'linenWorks', 'toolworks', 'school'].forEach((line, i) => { if (H.colonists[i]) H.colonists[i].job = { kind: 'building', line } })
     // two more beside it, on ground that would take a founding
     const sites = s.world.tiles.map((t, i) => i).filter(i => near(i) >= 3 && near(i) <= 5).sort((p, q) => near(p) - near(q))
     const made = []
@@ -1577,7 +1579,7 @@ async function artGame(page) {
     if (walled) walled.works = 1
     // someone to see each of them by, and the ground about every subject known
     const stand = (tile) => {
-      const spot = s.world.tiles.map((t, i) => i).find(i => worldgen.dist(w, i, tile) === 2 && worldgen.isLand(s.world.tiles[i])) ?? tile
+      const spot = s.world.tiles.map((t, i) => i).find(i => worldgen.dist(w, i, tile) === 1 && worldgen.isLand(s.world.tiles[i])) ?? tile
       const u = units.makeUnit(s, 0, 'colonist', spot, labour.makeColonist(s, 'free'))
       u.order = { kind: 'reserve' }
       s.units.push(u)

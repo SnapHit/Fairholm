@@ -1,6 +1,6 @@
 // Pictures standing on the map: one instanced layer for everything that is drawn rather than built.
 //
-// The early era settlements are drawn (sprites.ts) and now so are the people (units.ts). They share
+// Every settlement is painted (sprites.ts) and so are the people (units.ts). They share
 // this layer rather than each having one, for a reason that is not only tidiness: they overlap each
 // other. A person walks in front of a barn and behind a longhouse, and a picture has no depth to sort
 // against, so the only sort that works is the painter's, back to front down the screen, and that
@@ -152,6 +152,10 @@ export interface Billboard {
   /** How much of it is there, nought to one. One unless something is appearing or going: the
    *  settlement the lander founds comes up out of nothing while the lander itself fades on the shore. */
   fade?: number
+  /** How much of a cast shadow it takes, nought to one; one where it is not given. A painting comes
+   *  with its own shade in it, and one stood wholly in a wood's shadow went to a dark blot beside a
+   *  neighbour in the sun, so the buildings take a share of it (SPRITE.shadowShare). */
+  shade?: number
   /** Drawn through the fog rather than in it: the recall fleet's landers, whose approach is always
    *  visible, military brief section 9. Everything else is in the fog with the ground under it. */
   clear?: boolean
@@ -180,7 +184,9 @@ attribute vec3 aFoot;
 attribute vec4 aStyle;
 attribute vec4 aExtra;
 attribute vec2 aFade;
+attribute float aShade;
 uniform float uTime;
+varying float vShade;
 varying vec2 vUv;
 varying vec2 vLocal;
 varying vec3 vFoot;
@@ -190,6 +196,7 @@ varying vec4 vExtra;
 varying vec2 vFade;
 void main() {
   vFade = aFade;
+  vShade = aShade;
   // a flipped picture reads its sheet from right to left; the quad itself is not turned, so the
   // side the light falls on stays the side the light comes from
   float u = mix(uv.x, 1.0 - uv.x, aExtra.x);
@@ -222,6 +229,7 @@ varying vec3 vTint;
 varying vec4 vStyle;
 varying vec4 vExtra;
 varying vec2 vFade;
+varying float vShade;
 
 void main() {
   // both sheets are sampled, so the mip level is chosen outside any branch
@@ -238,7 +246,7 @@ void main() {
   // whole of it is what a thing in shade looks like. The sample is taken toward the sun by the
   // picture's own height over the tangent of the sun, or it stands in the shadow it is itself casting
   vec3 probe = vFoot + uSunHoriz * (vStyle.z * uSunLift);
-  float sh = 1.0 - (1.0 - sunReach(probe)) * uShadowStrength;
+  float sh = 1.0 - (1.0 - sunReach(probe)) * uShadowStrength * vShade;
   sh *= 1.0 - cloudShadow(vFoot) * ${CLOUD.strength.toFixed(3)};
   float diff = pow(max(0.0, uSunDir.y * (1.0 - ${LIGHT.wrap.toFixed(3)}) + ${LIGHT.wrap.toFixed(3)}), ${LIGHT.diffuseGamma.toFixed(2)});
   vec3 key = uKeyColour * uKeyStrength * diff;
@@ -365,6 +373,7 @@ export function buildBillboards(list: Billboard[], light: LightUniforms, sheets:
   const style = new Float32Array(sorted.length * 4)
   const extra = new Float32Array(sorted.length * 4)
   const fade = new Float32Array(sorted.length * 2)
+  const shade = new Float32Array(sorted.length)
   const blank = sheets[0]
   const material = new THREE.ShaderMaterial({
     vertexShader: BILLBOARD_VS,
@@ -404,7 +413,9 @@ export function buildBillboards(list: Billboard[], light: LightUniforms, sheets:
     extra[i * 4 + 3] = b.bob
     fade[i * 2] = b.fade ?? 1
     fade[i * 2 + 1] = b.clear ? 1 : 0
+    shade[i] = b.shade ?? 1
   })
+  geo.setAttribute('aShade', new THREE.InstancedBufferAttribute(shade, 1))
   geo.setAttribute('aRect', new THREE.InstancedBufferAttribute(rect, 4))
   geo.setAttribute('aFoot', new THREE.InstancedBufferAttribute(foot, 3))
   geo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(style, 4))
@@ -491,7 +502,7 @@ void main() {
 
 /** The silhouettes: for every unit with an owner whose picture a building's picture in front of it
  *  covers, one quad placed exactly as the unit's own, drawn in the owner's colour only where both
- *  drawings are solid. The buildings come from the settlement sheet, index 0; the units from theirs.
+ *  drawings are solid. The buildings come from their own sheet, index 0; the units from theirs.
  *  Drawn just after the sorted layer, so the sort itself is untouched. Null when nothing is covered. */
 export function buildSilhouettes(units: Billboard[], buildings: Billboard[], light: LightUniforms, sheets: THREE.IUniform[], sizes: [number, number][]): THREE.InstancedMesh | null {
   const pairs: { u: Billboard; b: Billboard }[] = []

@@ -111,14 +111,7 @@ const CASES = [
     Object.assign(look.SURFACE.roughness, window.__rough)
     Object.assign(look.SURFACE.landform, window.__landform)
   }],
-  ['flat-roofs', 'item 13, props with actual form', async () => {
-    const look = await import('/src/render/look.ts')
-    look.BUILD.pitch = 0.995
-    window.fairholm.scene.rebuild(window.fairholm.state, 'dynamic')
-  }, async () => {
-    const look = await import('/src/render/look.ts')
-    look.BUILD.pitch = window.__pitch
-  }],
+  // 'flat-roofs' (item 13) went with the kit of roofs it flattened: every settlement is painted now
   ['no-variation', 'item 11, per-instance scale, rotation and hue', async () => {
     const look = await import('/src/render/look.ts')
     look.PROPS.hueJitter = 0
@@ -149,7 +142,6 @@ await page.evaluate(async () => {
   window.__height = { ...look.SURFACE.height }
   window.__rough = { ...look.SURFACE.roughness }
   window.__landform = { ...look.SURFACE.landform }
-  window.__pitch = look.BUILD.pitch
   window.__hue = look.PROPS.hueJitter
   window.__value = look.PROPS.valueJitter
   window.__emergent = look.PROPS.emergentEvery
@@ -213,7 +205,6 @@ const reset = async () => {
     Object.assign(look.SURFACE.height, window.__height)
     Object.assign(look.SURFACE.roughness, window.__rough)
     Object.assign(look.SURFACE.landform, window.__landform)
-    look.BUILD.pitch = window.__pitch
     look.PROPS.hueJitter = window.__hue
     look.PROPS.valueJitter = window.__value
     look.PROPS.emergentEvery = window.__emergent

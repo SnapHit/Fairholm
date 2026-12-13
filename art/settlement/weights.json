@@ -1,0 +1,31 @@
+{
+ "sheet": 445976,
+ "street": {
+  "frame": 27604,
+  "carpenter": 23168,
+  "sawmill": 36412,
+  "smelter": 24898,
+  "foundry": 40670,
+  "ironworks": 41246,
+  "toolworks": 22728,
+  "armoury": 27768,
+  "linen": 28220,
+  "mill": 29492,
+  "rope": 23656,
+  "dye": 24210,
+  "still": 24716,
+  "finishing": 25296,
+  "meeting": 25820,
+  "press": 25406,
+  "school": 26014,
+  "granary": 23188,
+  "warehouse": 36228,
+  "stable": 25174,
+  "wharf": 21426,
+  "shipyard": 48280,
+  "palisade": 25470,
+  "agent": 31040,
+  "consignment": 21958,
+  "lander-beached": 13808
+ }
+}

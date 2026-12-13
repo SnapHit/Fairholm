@@ -86,11 +86,16 @@ export const SLOT_W_PX = 56
  *  nothing. Each is a canvas of up to about two megabytes at the picture's largest. */
 export const RING_PICTURES_KEPT = 4
 
-/** The town, settlement screen brief section 2: how many pixels of the settlement sheet the street's
- *  height stands for, so every building is drawn at one scale (the tallest, the hall, is 214 of them
- *  from the ground to its ridge), and where in that height the ground line is, as a share of it. */
-export const STREET_SHEET_PX = 240
-export const STREET_GROUND = 0.9
+/** The town, settlement screen brief section 2: how many doors tall the street's height stands
+ *  for, so every building is drawn at one scale (the paintings are each cut so a door is one height,
+ *  scripts/pack-buildings.py; the tallest that is not drawn to fit, the warehouse, is 7.9 of them);
+ *  where in that height the ground line is, as a share of it; and how tall a person on the street is
+ *  drawn, in doors. A person at a door's true height is too small to tell a master from a debtor
+ *  by, or to pick up with a finger, so the street's people stand two and a half doors tall, as the
+ *  map's stand three (DECISIONS.md 264). */
+export const STREET_DOORS = 7.9
+export const STREET_GROUND = 0.8
+export const STREET_PERSON_DOORS = 2.5
 
 /** The goods on the settlement screen: a store this full, or about to be, is drawn warm. */
 export const STORE_WARM = 0.8
@@ -296,6 +301,8 @@ export const TOKENS: Record<string, string> = {
   '--lot-name-h': 'calc(var(--text-micro) * var(--leading) * 2)',
   '--town-min': 'calc(var(--lot-art-min) + var(--lot-name-h) + var(--space-4))',
   '--lot-ground-share': String(STREET_GROUND),
+  /** How far in front of a building's foot its people stand, as a share of the street's height. */
+  '--lot-door-drop': '0.09',
   /** How far the street's stagger lifts a building at most, the gap between buildings, how much of a
    *  building's height the ground shows behind, and over how much of that the ground fades in. */
   '--lot-stagger': '6px',

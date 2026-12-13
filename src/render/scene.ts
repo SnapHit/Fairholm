@@ -39,7 +39,7 @@ import { ShadowBake, type Occluder } from './shadow'
 import { detailTextures, type DetailTextures } from './textures'
 import { spriteSheet, buildBillboards, buildSilhouettes, setBillboardFade, placeBillboard, manifestFrom, pictureBox, pictureCover, type AtlasManifest, type BillboardTag, type Billboard } from './billboards'
 import { SelectionMark } from './selection'
-import { SETTLEMENT_ATLAS } from './settlement-atlas'
+import { BUILDINGS_ATLAS } from './buildings-atlas'
 import UNITS_ATLAS_JSON from '../../public/textures/units.json'
 import { seasonLook, sunVector, hexRgb, PROPS, SHADOW, FOG, FOUND_PREVIEW, SITE_MARKS, ARRIVAL, WAVE_COAST, MOVE, RING_PICTURE } from './look'
 import { sightOf } from '../sim/fog'
@@ -208,7 +208,7 @@ export class Scene {
     this.renderer.setClearColor(displayColour(new THREE.Color(...hex(C.art.palette.deepWater))))
     this.cam = new MapCamera(1, 1)
     this.detail = detailTextures(() => this.requestDraw())
-    this.sheetManifests = [SETTLEMENT_ATLAS, UNITS_ATLAS]
+    this.sheetManifests = [BUILDINGS_ATLAS, UNITS_ATLAS]
     this.sheets = this.sheetManifests.map(m => spriteSheet(m, () => this.requestDraw()))
     applyLook(this.light, seasonLook(1))
     this.selRing = makeRing(0xf4efe2, 0.52)
@@ -433,7 +433,7 @@ export class Scene {
     if (this.billboards) this.scene.add(this.billboards)
     // no unit is ever fully hidden: a unit a building covers shows through it as a silhouette
     if (this.silhouettes) { this.scene.remove(this.silhouettes); this.silhouettes.geometry.dispose(); (this.silhouettes.material as THREE.Material).dispose() }
-    this.silhouettes = buildSilhouettes(ub.billboards, sb.billboards.filter(b => b.tag?.kind === 'settlement'), this.light, this.sheets, this.sheetManifests.map(m => m.size))
+    this.silhouettes = buildSilhouettes(ub.billboards, sb.billboards, this.light, this.sheets, this.sheetManifests.map(m => m.size))
     if (this.silhouettes) this.scene.add(this.silhouettes)
     this.applyFades()
     this.applyTierVisibility()

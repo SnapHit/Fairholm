@@ -337,74 +337,100 @@ export const PROPS = {
   fineRestore: 60,
 }
 
-// ---- settlements ------------------------------------------------------------------------------------
+// ---- settlements: whose they are ----------------------------------------------------------------------
 
 export const BUILD = {
-  /** A roof is two planes meeting at a ridge, so from directly overhead it is two rectangles at
-   *  different angles catching different light. A flat box never reads as a roof. */
-  pitch: 0.6,
-  wallHeight: 0.05,
-  ridgeRise: 0.1,
-  /** How far the settlement's lattice spreads inside its tile, and how much of its own cell a
-   *  building fills. Fewer and larger reads better from above than many and small: at working zoom a
-   *  settlement is forty-four pixels across in total. */
-  spread: 0.88,
-  fill: 0.82,
-  maxBuildings: 9,
-  /** Roof colours by era. Early is cut timber and thatch, middle worked stone and slate, late metal
-   *  and brick. Two tones each so a settlement is not one colour. */
-  eras: [
-    { roofA: '#6b4f2c', roofB: '#8a6a38', wall: '#54401f', trim: '#c0a468' },
-    { roofA: '#565c66', roofB: '#727880', wall: '#5e594d', trim: '#9aa0a6' },
-    { roofA: '#6a3325', roofB: '#8a442e', wall: '#35353a', trim: '#b0693f' },
-  ],
-  chimney: '#3a3430',
-  works: '#6a5a40',
-  wharf: '#7d6238',
-  predecessorRoof: '#8a6d3a',
+  /** The owner's banner, the one place an owner colour stands on a settlement: a pole and a flag
+   *  lying in the picture plane in front of the buildings, drawn over them so no roof hides whose the
+   *  place is. Where it stands from the middle of the tile, the pole's height and width, the flag's
+   *  length and depth, all in tiles; the pole's colour, and how far the flag's dark edge stands out
+   *  round it, so a near black charter still reads on dark ground and a bone one on pale. */
+  banner: { at: [0.02, 0.62] as [number, number], pole: 0.5, poleWidth: 0.028, flag: [0.26, 0.15] as [number, number], poleColour: '#2e2418', edge: 0.018, edgeColour: '#1c1610' },
+  /** The owner's ring: a mark on the ground round the place in owner colour, as a unit has under its
+   *  feet, drawn under every building. Its inner and outer radius in tiles, how strong the colour is
+   *  and how much of it is there. The Crew's settlements carry it in their own colour and no banner. */
+  ring: { inner: 0.52, outer: 0.58, strength: 0.66, opacity: 0.7, lift: 0.04, segments: 56 },
+  /** What a settlement is at overview zoom: one mark in owner colour, its footprint and height in
+   *  tiles, and the smaller one a settlement of the Crew is. */
+  mark: { size: 0.34, height: 0.13, crewSize: 0.26 },
   predecessorRing: '#7d6a48',
 }
 
-// ---- the early era, drawn rather than built ---------------------------------------------------------
+// ---- the buildings, painted -------------------------------------------------------------------------
 
 export const SPRITE = {
-  /** The scale of the sheet, in world terms. The cabin (the lodge piece) is drawn with its wall
-   *  seventy pixels tall under the ground anchor, and a cabin's wall is about a person tall, so a
-   *  colonist beside it stands at the eave. The drawing looks down at the cabin from about thirty
-   *  degrees, which shortens a standing height by its cosine, so the drawn wall is that much less
-   *  than a person: a wall one person tall is 0.87 of a person on the sheet. The roof above the wall
-   *  is whatever the drawing says it is, which puts the ridge a little over the brief's 1.4 people
-   *  once the roof's depth is counted in. */
-  eave: { piece: 'lodge', px: 70, people: 0.87 },
+  /** The one scale, and where it bends. Every painting is cut so its door is a person's height
+   *  (scripts/pack-buildings.py), which is what makes a cabin smaller than a hall and a mill larger
+   *  than both. On the map a building then stands at this share of that: a cabin at a colonist's
+   *  true scale is three and a half tiles across, and a settlement is one tile of gameplay and a
+   *  little more than two of place. So the figures on the map stand about three doors tall, as
+   *  they do in every game that puts people and towns on one map, and the buildings keep their
+   *  scale against one another. DECISIONS.md 264. */
+  mapShare: 0.34,
   /** How many buildings stand: this many to begin with, one more at each of these populations, and
-   *  never more than the most. Four large buildings are a place; seven small ones were a texture. */
+   *  never more than the most. Four large buildings are a place; seven small ones were a texture.
+   *  The wharf stands apart from these, on the shore. */
   fromCount: 2,
   growAt: [3, 6],
   maxCount: 4,
-  /** A place this large lives in a longhouse rather than a cabin. */
-  longhouseAt: 8,
-  /** Where the buildings stand around the middle of the tile, in tiles, far ones first so the hall
-   *  stands behind the rest, and which of the places a settlement of one to four buildings takes. */
-  slots: [[-0.42, -0.38], [0.5, -0.3], [-0.46, 0.34], [0.46, 0.42]] as [number, number][],
-  slotOrder: [[3], [0, 3], [0, 1, 3], [0, 1, 2, 3]] as number[][],
+  /** A place this large lives in a bunkhouse rather than a cabin, while it is still timber. */
+  bunkhouseAt: 6,
+  /** Another charter's settlement is abstract inside, so its era is read from its people: the middle
+   *  era from this many, the late era from this many. */
+  rivalEraAt: [8, 15] as [number, number],
+  /** Where the buildings stand around the middle of the tile, in tiles: two behind and two in front.
+   *  Each kind of building has its place, so nothing moves when something else is built: the
+   *  dwelling in front on one side, the palisade in front on the other, and the buildings that say
+   *  what the place is for behind, then in whatever place is left. */
+  slots: [[-0.52, -0.26], [0.56, -0.16], [-0.56, 0.44], [0.48, 0.52]] as [number, number][],
+  dwellingSlot: 3,
+  palisadeSlot: 2,
+  /** A building whose place is water is given ground instead: the rings round the middle of the
+   *  tile it is looked for on, in tiles, how many places on each, and how far clear of the others
+   *  it is worth standing. */
+  shoreRings: [0.45, 0.75, 1.05],
+  shoreSteps: 12,
+  shoreClear: 0.8,
+  /** How far the wharf stands from the middle of the tile toward the water, in tiles: on the shore,
+   *  with its jetty over the water. */
+  wharfReach: 0.78,
+  /** And how far the other buildings keep from it, in tiles. */
+  wharfClear: 0.62,
+  /** The Crew's settlements: the hall at the middle, and the places round it their houses, frames
+   *  and wall take, in tiles: houses behind it to either side, so the hall is never hidden, the
+   *  frames and the wall in front and to the side. A house at each of these populations after the
+   *  first, and the third only where no wall stands in its place; frames where a settlement is
+   *  this wealthy, whatever it grows. */
+  crew: {
+    hall: [0.04, 0.18] as [number, number],
+    houses: [[-0.6, -0.4], [0.64, -0.3], [-0.72, 0.34]] as [number, number][],
+    frames: [0.86, 0.44] as [number, number],
+    wall: [-0.8, 0.56] as [number, number],
+    houseAt: [8, 11],
+    framesAtWealth: 150,
+  },
   /** How far a building wanders off its place, in tiles. */
-  jitter: 0.12,
+  jitter: 0.08,
   /** A hair off the ground, so a sprite is not fighting the terrain for the same depth. */
   lift: 0.03,
-  /** Timber weathers. How far a building's colour wanders in hue and in value. */
-  hueJitter: 0.035,
-  valueJitter: 0.14,
+  /** Timber weathers. How far a building's colour wanders in hue and in value. Small: the paintings
+   *  carry their own colour, and this only keeps two cabins from being one picture twice. */
+  hueJitter: 0.02,
+  valueJitter: 0.06,
   /** What a building casts, as the engine's occluder: a share of its drawn height, because the
-   *  drawn height has the roof's depth in it, and a share of its drawn width across. A settlement's
-   *  buildings stamp as one group, so where their shadows overlap the ground is no darker than
-   *  under one of them; see shadow.ts. */
-  occluderHeightShare: 0.55,
-  occluderWidthShare: 0.3,
+   *  drawn height has the roof's depth and the ground in front in it, and a share of its drawn
+   *  width across. A settlement's buildings stamp as one group, so where their shadows overlap the
+   *  ground is no darker than under one of them; see shadow.ts. */
+  occluderHeightShare: 0.34,
+  occluderWidthShare: 0.24,
   /** How tall a building is for the purpose of finding its own light, in tiles. */
   probeHeight: 0.34,
-  /** The sheet is drawn already lit, so the map's light is applied to it as a colour and a depth
-   *  rather than as a second lighting pass. This is what full sun does to it. */
-  exposure: 0.92,
+  /** The paintings are already lit, from the upper left, so the map's light is applied to them as a
+   *  colour and a depth rather than as a second lighting pass. This is what full sun does to one. */
+  exposure: 0.96,
+  /** How much of a cast shadow a painting takes. It has its own shade painted in, and at the whole
+   *  of a wood's shadow a building was a dark blot beside its neighbour in the sun. */
+  shadowShare: 0.5,
 }
 
 // ---- the people, drawn ------------------------------------------------------------------------------

@@ -1,33 +1,35 @@
-// The early era, drawn rather than built.
+// A settlement, composed from paintings.
 //
-// Art direction brief section 6 says a settlement is a kit of roofs, and for worked stone and for
-// brick that is still true: those are built from the forms in settlements.ts. The first era is not.
-// It is seven timber buildings drawn as pictures, packed into one sheet, and a settlement is
-// composed from them the way a village is composed from buildings: at most four of them, chosen by
-// what the place holds, standing on a small lattice that is deterministic from the settlement's own
-// id so that the same place is the same place every time it is drawn.
+// Every settlement on the map is a handful of painted buildings: the settlers' own twenty-nine for
+// the player's and the other charters', in every era, and the Crew's four for theirs. Build brief
+// "diplomacy and conquest", section 5. This file is the composition: which buildings a place shows,
+// where each stands, how big. The drawing itself is done by billboards.ts, which every picture on
+// the map shares so that they can be sorted against one another.
 //
-// The drawing itself is done by billboards.ts, which every picture on the map shares so that they
-// can be sorted against one another. This file is the composition: which buildings, where, how big.
+// Which buildings. A dwelling always, by size and era: a cabin, a bunkhouse once the place grows, a
+// house of stone and timber in the middle era and a brick town house in the late. The palisade once
+// there are works. Then the buildings that say what the place is for, each line by its own painting
+// at its own tier, the most developed first. Four at most, and fewer in a small place. The wharf,
+// or the shipyard it becomes, stands apart from those on the shore, facing the water. Another
+// charter's settlement is drawn by the same rules from the same paintings, and differs only by its
+// banner and ring (settlements.ts).
 //
-// How big is set in world terms, against the person on the units sheet, and not by eye. The cabin's
-// wall stands a person tall, so a colonist beside it stands at the eave; the roof above that is what
-// the drawing says it is. That makes a building a tile and more across, and a settlement of four of
-// them well over the tile it is counted on, which is the point: one tile of gameplay and rather more
-// than one tile of place.
+// Where. Each kind of building has its place on a small lattice round the middle of the tile, so
+// nothing moves when something else is built, and the lattice is mirrored or not from the
+// settlement's own id, so two places are not one picture twice.
 //
-// The sheet is drawn already lit, from the upper left. Rather than light it a second time, the map's
-// light is applied to it as a colour and a depth: full sun leaves it as drawn, a cast shadow or a
-// cloud takes it down and turns it cold, and the season tints it. The scene's sun was turned round
-// to agree with the sheet rather than the sheet repainted to agree with the sun; see DECISIONS.md.
+// How big. Every painting is cut so that its door is a person's height (scripts/pack-buildings.py),
+// and on the map a building stands at one share of that, SPRITE.mapShare. The paintings are drawn
+// already lit, from the upper left, and the scene's sun stands where theirs does (DECISIONS.md 66):
+// the map's light is applied to them as a colour and a depth, not as a second lighting pass.
 //
-// Every number and colour comes from src/render/look.ts.
+// Every number comes from src/render/look.ts.
 
 import * as THREE from 'three'
-import type { Settlement } from '../sim/state'
+import type { Settlement, PredecessorSettlement, BuildingLine } from '../sim/state'
 import { SPRITE, UNIT_SPRITE } from './look'
-import { SETTLEMENT_ATLAS } from './settlement-atlas'
-import type { Billboard } from './billboards'
+import { BUILDINGS_ATLAS, UNIT_SCALE_PIECES } from './buildings-atlas'
+import type { AtlasPiece, Billboard } from './billboards'
 
 function hash(a: number, b: number): number {
   let h = (a * 374761393 + b * 668265263) | 0
@@ -36,10 +38,65 @@ function hash(a: number, b: number): number {
   return ((h >>> 0) % 10000) / 10000
 }
 
-/** Tiles per sheet pixel: the cabin's drawn wall is a person tall. */
-export function sheetScale(): number {
-  const eave = SPRITE.eave
-  return (eave.people * UNIT_SPRITE.tileHeight) / eave.px
+// ---- which painting ----------------------------------------------------------------------------------
+
+/** The painting of each building line, by tier. Build brief section 5's table: a tier without a
+ *  painting of its own draws its line's, and its name carries the difference. The rope mill borrows
+ *  the linen mill, as the table allows; no redoubt was painted, so the works are the palisade at
+ *  every tier. The one table that names them: the map, the ring, the street and the sheets all read
+ *  it, through `linePiece`. */
+export const LINE_PIECES: Record<BuildingLine, [string, string, string]> = {
+  carpenter: ['carpenter', 'sawmill', 'sawmill'],
+  smelter: ['smelter', 'foundry', 'ironworks'],
+  toolworks: ['toolworks', 'toolworks', 'toolworks'],
+  armoury: ['armoury', 'armoury', 'armoury'],
+  linenWorks: ['linen', 'linen', 'mill'],
+  ropeWorks: ['rope', 'rope', 'mill'],
+  dyeWorks: ['dye', 'dye', 'dye'],
+  still: ['still', 'still', 'still'],
+  finishing: ['finishing', 'finishing', 'finishing'],
+  meeting: ['meeting', 'meeting', 'meeting'],
+  press: ['press', 'press', 'press'],
+  school: ['school', 'school', 'school'],
+  storage: ['granary', 'warehouse', 'warehouse'],
+  stable: ['stable', 'stable', 'stable'],
+  wharf: ['wharf', 'wharf', 'shipyard'],
+  works: ['palisade', 'palisade', 'palisade'],
+  agentOffice: ['agent', 'agent', 'agent'],
+  consignment: ['consignment', 'consignment', 'consignment'],
+}
+
+/** The painting that stands for a building line at a tier; the first tier's where none is given. */
+export function linePiece(line: BuildingLine, tier = 1): string {
+  return LINE_PIECES[line][Math.max(0, Math.min(2, Math.round(tier) - 1))]
+}
+
+/** The painting of anything being built, and of the lander beached where it founded a place. */
+export const FRAME_PIECE = 'frame'
+export const LANDER_PIECE = 'lander-beached'
+
+/** The era a settlement of the player's has built its way to: the middle era once two of its
+ *  buildings stand at the second tier, the late era once two stand at the third. */
+export function eraOf(st: Settlement): 0 | 1 | 2 {
+  let t2 = 0, t3 = 0
+  for (const v of Object.values(st.buildings)) { if (v >= 2) t2++; if (v >= 3) t3++ }
+  if (t3 >= 2) return 2
+  if (t2 >= 2) return 1
+  return 0
+}
+
+/** The era a settlement is drawn in: what it has built, for the player's; for another charter's,
+ *  which is abstract inside, what its people come to. */
+export function eraFor(st: Settlement, pop: number): 0 | 1 | 2 {
+  if (st.owner === 0) return eraOf(st)
+  return pop >= SPRITE.rivalEraAt[1] ? 2 : pop >= SPRITE.rivalEraAt[0] ? 1 : 0
+}
+
+/** Where people live, by era and by size. */
+export function dwellingFor(pop: number, era: number): string {
+  if (era >= 2) return 'townhouse'
+  if (era >= 1) return 'house'
+  return pop >= SPRITE.bunkhouseAt ? 'bunkhouse' : 'cabin'
 }
 
 /** How many buildings a place of this many people has standing: two to begin with, four by the
@@ -50,43 +107,123 @@ export function pieceCount(pop: number): number {
   return Math.min(SPRITE.maxCount, n)
 }
 
-const INDUSTRY = ['carpenter', 'smelter', 'toolworks', 'armoury', 'linenWorks', 'ropeWorks', 'dyeWorks', 'still', 'finishing'] as const
-
-/** Which buildings a settlement shows, in the order they matter, from what it holds: the beached
- *  lander where one founded it, the carpenter's shop, a dwelling always, the hall where there is one, the frame of whatever is being built, and then the barn,
- *  the steading and the yard for what the place is for. A large place lives in a longhouse rather
- *  than a cabin. Only the first few of these are drawn; see pieceCount. */
 /** Whether a settlement is still only the lander that founded it: the player's first, before it has
  *  built anything of its own. The tools it began with are aboard; nothing is standing yet, so the
  *  one way mission reads as one (DECISIONS.md 203). */
 export function stillInLander(st: Settlement, landing: boolean): boolean {
-  return landing && st.owner === 0 && st.conditions['built'] === undefined && !!SETTLEMENT_ATLAS.pieces['lander-beached']
+  return landing && st.owner === 0 && st.conditions['built'] === undefined && !!BUILDINGS_ATLAS.pieces[LANDER_PIECE]
 }
 
+/** The lines in the order they matter, as this always gave them: the carpenter's shop every place
+ *  begins with, the hall's three, what is going up, the store, the stable, and then the works that
+ *  make things. The offices come last. */
+const LINE_ORDER: (BuildingLine | 'frame')[] = [
+  'carpenter', 'meeting', 'press', 'school', 'frame', 'storage', 'stable',
+  'smelter', 'toolworks', 'armoury', 'linenWorks', 'ropeWorks', 'dyeWorks', 'still', 'finishing',
+  'consignment', 'agentOffice',
+]
+
+/** The tier a line is drawn at. The player's own are what they are. Another charter's settlement is
+ *  abstract inside and builds nothing past the first tier, so its buildings are drawn at its era's
+ *  tier: a rival town of the late era is brick and slate like the player's. */
+function drawnTier(st: Settlement, line: BuildingLine, era: number): number {
+  const held = st.buildings[line]
+  if (held <= 0) return 0
+  return st.owner === 0 ? held : Math.max(held, era + 1)
+}
+
+/** Which buildings a settlement shows, in the order they are given their places: the lander alone
+ *  while the first settlement is still only that; else the dwelling, the palisade once there are
+ *  works, and the buildings that say what the place is for, the most developed first and otherwise
+ *  in the order above. A place whose purpose is food or horses shows its granary or stable before
+ *  it has built one, as it always has. The lander that founded a place stands in it through its
+ *  first era. Only the first few are drawn (pieceCount); the wharf is not among them (wharfPiece). */
 export function piecesFor(st: Settlement, pop: number, landing = false): string[] {
-  const b = st.buildings
   const out: string[] = []
-  const want = (name: string) => { if (!out.includes(name) && SETTLEMENT_ATLAS.pieces[name]) out.push(name) }
-  // the lander alone, and the frame of the first thing going up beside it
-  if (stillInLander(st, landing)) { want('lander-beached'); if (st.building) want('frame'); return out }
-  // where a lander beached and founded the place, the lander first: the first metal in the colony
-  // is the thing that brought you (setting brief section 7, DECISIONS.md 201)
-  if (landing) want('lander-beached')
-  // the carpenter's shop every settlement begins with, then where people live
-  if (b.carpenter > 0) want('carpenter')
-  want(pop >= SPRITE.longhouseAt ? 'longhouse' : 'lodge')
-  if (b.meeting > 0 || b.press > 0 || b.school > 0) want('hall')
-  if (st.building) want('frame')
-  if (b.storage > 0 || st.orders.purpose === 'food') want('barn')
-  if (b.stable > 0 || st.orders.purpose === 'horses') want('steading')
-  if (INDUSTRY.some(line => b[line] > 0) || b.wharf > 0 || b.works > 0) want('yard')
-  // and the rest of the kit, for a place that has outgrown what it holds
-  for (const name of ['barn', 'yard', 'steading', 'lodge', 'hall', 'carpenter']) want(name)
+  const want = (name: string) => { if (!out.includes(name) && BUILDINGS_ATLAS.pieces[name]) out.push(name) }
+  if (stillInLander(st, landing)) { want(LANDER_PIECE); if (st.building) want(FRAME_PIECE); return out }
+  const era = eraFor(st, pop)
+  want(dwellingFor(pop, era))
+  if (st.buildings.works > 0) want(linePiece('works', st.buildings.works))
+  if (landing && era === 0) want(LANDER_PIECE)
+  const lines: { piece: string; tier: number; at: number }[] = []
+  LINE_ORDER.forEach((line, at) => {
+    if (line === 'frame') { if (st.building) lines.push({ piece: FRAME_PIECE, tier: 1, at }); return }
+    let tier = drawnTier(st, line, era)
+    if (tier === 0 && ((line === 'storage' && st.orders.purpose === 'food') || (line === 'stable' && st.orders.purpose === 'horses'))) tier = 1
+    if (tier > 0) lines.push({ piece: linePiece(line, tier), tier: Math.min(3, tier), at })
+  })
+  // the most developed first: a town with an ironworks is an iron town, whatever else it holds
+  lines.sort((a, b) => (b.tier - a.tier) || (a.at - b.at))
+  for (const l of lines) want(l.piece)
   return out
 }
 
+/** The painting on a settlement's shore: the wharf, or the shipyard at its third tier. Null where
+ *  there is none. */
+export function wharfPiece(st: Settlement, pop: number): string | null {
+  const tier = drawnTier(st, 'wharf', eraFor(st, pop))
+  const name = tier > 0 ? linePiece('wharf', tier) : null
+  return name && BUILDINGS_ATLAS.pieces[name] ? name : null
+}
+
+// ---- how big, and where ---------------------------------------------------------------------------------
+
+/** How large a painting stands on the map, in tiles: its size in doors, a door a person's height,
+ *  at the map's share of that. The lander was cut to a person at the units' scale and stands at it. */
+export function pieceSize(name: string, piece: AtlasPiece): [number, number] {
+  const person = piece.personPx ?? 1
+  const share = UNIT_SCALE_PIECES.includes(name) ? 1 : SPRITE.mapShare
+  const k = (UNIT_SPRITE.tileHeight * share) / person
+  return [piece.w * k, piece.h * k]
+}
+
+const COLOUR = new THREE.Color()
+
+/** One painting standing at a point. */
+function stand(name: string, sheet: number, x: number, z: number, y: number, seed: number, flip = false): Billboard {
+  const piece = BUILDINGS_ATLAS.pieces[name]
+  const [width, height] = pieceSize(name, piece)
+  // a tint of one is the painting as it was painted, so the wander is around that rather than from it
+  const warm = (hash(seed, 4) - 0.5) * SPRITE.hueJitter
+  const value = 1 + (hash(seed, 5) - 0.5) * SPRITE.valueJitter
+  COLOUR.setRGB(value * (1 + warm), value, value * (1 - warm))
+  return {
+    sheet, piece, x, z, y, width, height, lift: SPRITE.lift, tint: COLOUR.clone(),
+    exposure: SPRITE.exposure, sunSide: 0, probeHeight: SPRITE.probeHeight,
+    flip, desaturate: 0, tilt: 0, cut: 0, bob: 0, shade: SPRITE.shadowShare,
+  }
+}
+
+/** Which way the water lies from a settlement, for its wharf: the offsets to try, the south and its
+ *  corners first, because the paintings' own water lies toward the viewer, then east and west, and
+ *  the north last. */
+const SHORE_SIDES: [number, number][] = [[0, 1], [1, 1], [-1, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [0, -1]]
+
+/** Where a building stands when the place it was given is water. A footprint this size reaches past
+ *  the tile, and a coastal settlement's can reach past the coast with it. Walking each such building
+ *  back toward the middle piled a harbour town into one heap, so it is given the nearest ground round
+ *  the middle instead that keeps it clear of the buildings already standing. */
+function groundFor(x: number, z: number, cx: number, cz: number, onLand: (x: number, z: number) => boolean, standing: Billboard[]): [number, number] {
+  if (onLand(x, z)) return [x, z]
+  let best: [number, number] | null = null, bestScore = -Infinity
+  for (const r of SPRITE.shoreRings) {
+    for (let k = 0; k < SPRITE.shoreSteps; k++) {
+      const a = (k / SPRITE.shoreSteps) * Math.PI * 2
+      const px = cx + Math.cos(a) * r, pz = cz + Math.sin(a) * r
+      if (!onLand(px, pz)) continue
+      let clear = SPRITE.shoreClear
+      for (const b of standing) clear = Math.min(clear, Math.hypot(b.x - px, b.z - pz))
+      // clear of the others first, then near where it was meant to stand
+      const score = clear * 2 - Math.hypot(px - x, pz - z)
+      if (score > bestScore) { bestScore = score; best = [px, pz] }
+    }
+  }
+  return best ?? [cx, cz]
+}
+
 /** The buildings of one settlement, laid out from its id so the place never reshuffles.
- *  `sheet` is the index the settlement sheet was handed to buildBillboards at. */
+ *  `sheet` is the index the buildings' sheet was handed to buildBillboards at. */
 export function layOut(
   st: Settlement,
   pop: number,
@@ -99,39 +236,79 @@ export function layOut(
 ): Billboard[] {
   const n = pieceCount(pop)
   const names = piecesFor(st, pop, landing).slice(0, n)
-  const scale = sheetScale()
   const id = st.id
-  // the lattice: four places around the middle, the far ones first so the hall stands behind. A
-  // place is mirrored or not from its id, so two settlements are not the same picture
+  // a place is mirrored or not from its id, so two settlements are not the same picture
   const mirror = hash(id, 7) > 0.5 ? -1 : 1
   const slots = SPRITE.slots
-  const order = SPRITE.slotOrder[names.length - 1] ?? SPRITE.slotOrder[SPRITE.slotOrder.length - 1]
+  // each kind has its place: the dwelling, the palisade, and the rest in whatever is left, the back first
+  const taken = new Set<number>()
+  const place = new Map<string, number>()
+  const dwelling = names.find(nm => nm === 'cabin' || nm === 'bunkhouse' || nm === 'house' || nm === 'townhouse')
+  if (dwelling) { place.set(dwelling, SPRITE.dwellingSlot); taken.add(SPRITE.dwellingSlot) }
+  if (names.includes('palisade')) { place.set('palisade', SPRITE.palisadeSlot); taken.add(SPRITE.palisadeSlot) }
+  for (const nm of names) {
+    if (place.has(nm)) continue
+    let k = 0
+    while (taken.has(k) && k < slots.length - 1) k++
+    place.set(nm, k); taken.add(k)
+  }
   const out: Billboard[] = []
-  const colour = new THREE.Color()
-  for (let k = 0; k < names.length; k++) {
-    const piece = SETTLEMENT_ATLAS.pieces[names[k]]
-    const slot = slots[Math.min(slots.length - 1, order[k] ?? k)]
+  // the wharf first, on the shore side, facing the water, so the rest can stand clear of it. The
+  // paintings' water lies to the lower right, so one whose water is to the left is drawn the other
+  // way round
+  const wharf = wharfPiece(st, pop)
+  let quay: Billboard | null = null
+  if (wharf && !stillInLander(st, landing)) {
+    const side = SHORE_SIDES.find(([dx, dz]) => !onLand(Math.floor(cx) + dx + 0.5, Math.floor(cz) + dz + 0.5))
+    if (side) {
+      const [dx, dz] = side
+      const reach = SPRITE.wharfReach / Math.hypot(dx, dz) * (dx !== 0 && dz !== 0 ? 1.15 : 1)
+      const x = cx + dx * reach, z = cz + dz * reach
+      quay = stand(wharf, sheet, x, z, Math.max(0, heightAt(x, z)), id * 13 + 9, dx < 0)
+      out.push(quay)
+    }
+  }
+  const clearOfQuay = (x: number, z: number) => onLand(x, z) && (!quay || Math.hypot(quay.x - x, quay.z - z) >= SPRITE.wharfClear)
+  for (const nm of names) {
+    const k = place.get(nm) ?? 0
+    const slot = slots[Math.min(slots.length - 1, k)]
     const jx = (hash(id * 31 + k, 2) - 0.5) * SPRITE.jitter
     const jz = (hash(id * 31 + k, 3) - 0.5) * SPRITE.jitter
-    // a footprint this size reaches past the tile, and a coastal settlement's can reach past the
-    // coast with it. A building that will not stand on the ground it is given walks back in
-    let x = cx + slot[0] * mirror + jx
-    let z = cz + slot[1] + jz
-    for (let back = 0; back < 3 && !onLand(x, z); back++) {
-      x = cx + (x - cx) * 0.5
-      z = cz + (z - cz) * 0.5
-    }
-    // a tint of one is the drawing as it was drawn, so the wander is around that rather than from it
-    const warm = (hash(id * 13 + k, 4) - 0.5) * SPRITE.hueJitter
-    const value = 1 + (hash(id * 13 + k, 5) - 0.5) * SPRITE.valueJitter
-    colour.setRGB(value * (1 + warm), value, value * (1 - warm))
-    const width = piece.w * scale
-    const height = piece.h * scale
-    out.push({
-      sheet, piece, x, z, y: heightAt(x, z), width, height, lift: SPRITE.lift, tint: colour.clone(),
-      exposure: SPRITE.exposure, sunSide: 0, probeHeight: SPRITE.probeHeight,
-      flip: false, desaturate: 0, tilt: 0, cut: 0, bob: 0,
-    })
+    const [x, z] = groundFor(cx + slot[0] * mirror + jx, cz + slot[1] + jz, cx, cz, clearOfQuay, out)
+    out.push(stand(nm, sheet, x, z, heightAt(x, z), id * 13 + k))
   }
+  return out
+}
+
+/** The buildings of one settlement of the Crew: the hall at the middle, a house and more with its
+ *  people, the Bloom frames where it grows Bloom or has grown rich, and the wall once it has
+ *  fortified. `pop` is its people (src/sim/crew.ts). */
+export function layOutCrew(
+  p: PredecessorSettlement,
+  pop: number,
+  cx: number,
+  cz: number,
+  heightAt: (x: number, z: number) => number,
+  onLand: (x: number, z: number) => boolean,
+  sheet: number,
+): Billboard[] {
+  const c = SPRITE.crew
+  const mirror = hash(p.id, 11) > 0.5 ? -1 : 1
+  const wanted: [string, [number, number]][] = [['crew-hall', c.hall]]
+  let houses = 1
+  for (const at of c.houseAt) if (pop >= at) houses++
+  const walled = (p.works ?? 0) > 0
+  // the third house stands where the wall goes
+  for (let k = 0; k < Math.min(houses, c.houses.length - (walled ? 1 : 0)); k++) wanted.push(['crew-house', c.houses[k]])
+  if (p.teaches === 'bloom' || p.wealth >= c.framesAtWealth) wanted.push(['crew-frames', c.frames])
+  if (walled) wanted.push(['crew-wall', c.wall])
+  const out: Billboard[] = []
+  wanted.forEach(([name, at], k) => {
+    if (!BUILDINGS_ATLAS.pieces[name]) return
+    let x = cx + at[0] * mirror + (hash(p.id * 31 + k, 2) - 0.5) * SPRITE.jitter
+    let z = cz + at[1] + (hash(p.id * 31 + k, 3) - 0.5) * SPRITE.jitter
+    ;[x, z] = groundFor(x, z, cx, cz, onLand, out)
+    out.push(stand(name, sheet, x, z, heightAt(x, z), p.id * 17 + k))
+  })
   return out
 }

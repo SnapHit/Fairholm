@@ -2,7 +2,8 @@
 // 2, version 3, and the build brief's phase 3.
 //
 // The buildings stand in a row on the settlement's own ground (the centre tile's colour, as the map
-// paints it), seen from the front and a little above, all at one scale, with a small stagger that is
+// paints it), each its own painting at its own tier (src/render/sprites.ts, LINE_PIECES), seen from
+// the front and a little above, all at one scale, with a small stagger that is
 // the same every time for the same settlement and building, so the street does not read as a shelf.
 // Each has its name under it, its workers standing at its door and each empty place as the faint
 // outline of a figure, what it makes this turn in a pill, and a warning mark when it is starved of its
@@ -20,29 +21,20 @@ import { C } from '../sim/constants'
 import { buildingName } from '../sim/settlement'
 import { grievanceGathered } from '../sim/grievance'
 import { unitLabel } from '../sim/queue'
-import { SPRITE } from '../render/look'
 import { stillInLander } from '../render/sprites'
 import { tileLook } from '../render/tiles'
 import { h, button, plural } from './dom'
-import { STREET_SHEET_PX } from './theme'
+import { STREET_DOORS, STREET_PERSON_DOORS } from './theme'
 import { buildingSlots, standingWords, type BuildingSlot } from './selectors'
 import { settlementProblems } from '../sim/problems'
 import {
-  SETTLEMENT_SHEET, UNITS_SHEET, BUILDING_PICTURE, FRAME_PICTURE, atlasPicture, standingFigure, emptyPlace,
+  UNITS_SHEET, FRAME_PICTURE, buildingPiece, buildingShare, buildingWidthShare, paintedPicture, standingFigure, emptyPlace,
   standingUnit, unitPiece, yieldPill,
 } from './pictures'
+import { LANDER_PIECE } from '../render/sprites'
 import { settled } from './ring'
 import type { App } from './app'
 import { carryable } from './carry'
-
-/** A person's height on the settlement sheet, in its pixels: the cabin's wall is drawn a person tall
- *  (src/render/look.ts, SPRITE.eave), so a figure at a door stands at the scale of the building. */
-const PERSON_SHEET_PX = SPRITE.eave.px / SPRITE.eave.people
-
-/** A height on the street for something this many settlement sheet pixels tall, as a CSS length. */
-function streetHeight(sheetPx: number): string {
-  return `calc(var(--lot-art-h) * ${(sheetPx / STREET_SHEET_PX).toFixed(4)})`
-}
 
 /** Nought to one, the same every time for the same two numbers: the street's stagger. */
 function hash01(a: number, b: number): number {
@@ -52,14 +44,14 @@ function hash01(a: number, b: number): number {
   return ((x >>> 0) % 1000) / 1000
 }
 
-/** The box a drawing stands in, as wide as the drawing at the street's scale, with the drawing's feet
- *  on the street's ground line and lifted by the stagger. */
+/** The box a painting stands in, as wide as the painting at the street's scale, with its foot on the
+ *  street's ground line and lifted by the stagger. */
 function art(piece: string, lift: number, cls = ''): HTMLElement {
-  const p = SETTLEMENT_SHEET.pieces[piece]
+  const share = buildingShare(piece)
   const box = h('span', { class: 'art' + (cls ? ' ' + cls : '') })
-  box.style.setProperty('--w', p ? (p.w / STREET_SHEET_PX).toFixed(4) : '0.8')
+  box.style.setProperty('--w', share ? buildingWidthShare(piece).toFixed(4) : '0.8')
   box.style.setProperty('--lift', lift.toFixed(3))
-  if (p) box.append(atlasPicture(SETTLEMENT_SHEET, piece, streetHeight(p.h), 'house'))
+  if (share) box.append(paintedPicture(piece, `calc(var(--lot-art-h) * ${share.toFixed(4)})`, 'house'))
   return box
 }
 
@@ -92,7 +84,7 @@ function buildingLot(app: App, s: GameState, st: Settlement, slot: BuildingSlot,
   // the settlement has built something of its own (decision 203)
   const aboard = stillInLander(st, s.charters[st.owner]?.landing === st.tile)
   // drawn once, at the first of them; the rest stand beside it with no building of their own
-  const box = art(aboard ? (index === 0 ? 'lander-beached' : '') : BUILDING_PICTURE[slot.line], hash01(st.id * 31 + index, 17))
+  const box = art(aboard ? (index === 0 ? LANDER_PIECE : '') : buildingPiece(slot.line, st.buildings[slot.line]), hash01(st.id * 31 + index, 17))
   if (slot.capacity > 0) {
     const stands: HTMLElement[] = []
     for (let i = 0; i < slot.capacity; i++) {
@@ -211,7 +203,7 @@ export function townView(app: App, s: GameState, st: Settlement, pick: number | 
   const town = h('div', { class: 'st-town' }, street)
   town.style.setProperty('--ground', tileLook(s, st.tile).colour)
   // a person at the street's scale, as a share of its height
-  town.style.setProperty('--lot-person', (PERSON_SHEET_PX / STREET_SHEET_PX).toFixed(4))
+  town.style.setProperty('--lot-person', (STREET_PERSON_DOORS / STREET_DOORS).toFixed(4))
   return town
 }
 

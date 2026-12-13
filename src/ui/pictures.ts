@@ -8,18 +8,18 @@
 // as two custom properties, so it can be stood on a point.
 
 import type { Colonist, GoodId, BuildingLine, UnitKind, GameState, DispatchKind } from '../sim/state'
-import { SETTLEMENT_ATLAS } from '../render/settlement-atlas'
+import { BUILDING_PICTURES, type BuildingPicture } from '../render/buildings-atlas'
+import { linePiece, FRAME_PIECE } from '../render/sprites'
 import UNITS_ATLAS_JSON from '../../public/textures/units.json'
 import { manifestFrom, type AtlasManifest } from '../render/billboards'
 import { UNIT_SPRITE } from '../render/look'
-import { STREET_SHEET_PX } from './theme'
+import { STREET_DOORS, STREET_PERSON_DOORS } from './theme'
 import { h, fmt } from './dom'
 import { standingLevel } from './selectors'
 import { icon, isGood, type IconSize, type IconName } from './icons'
 
-/** The people's sheet, as the map reads it, and the early era's buildings. */
+/** The people's sheet, as the map reads it. */
 export const UNITS_SHEET: AtlasManifest = manifestFrom(UNITS_ATLAS_JSON, 'units.json')
-export const SETTLEMENT_SHEET: AtlasManifest = SETTLEMENT_ATLAS
 
 /** One drawing from a sheet as an element `height` tall (any CSS length), as wide as the drawing's
  *  own proportions make it, cropped from the sheet as a background image. It carries its anchor as
@@ -71,36 +71,63 @@ export function goodMark(g: GoodId | 'frame' | 'grievance', size: IconSize = 'in
   return icon(g, size, cls)
 }
 
-/** Which of the seven early era drawings stands for each building line. Waits for the three building
- *  sheets of six (settlement screen brief section 2, "The art this screen is waiting for"), one
- *  picture per line; until then each line borrows the nearest of the seven and the name under it
- *  carries the difference. The palisade borrows the steading for its fence, and the works borrow the
- *  workshops they would grow from. */
-export const BUILDING_PICTURE: Record<BuildingLine, string> = {
-  carpenter: 'carpenter',
-  smelter: 'yard', toolworks: 'yard', armoury: 'yard', finishing: 'yard',
-  linenWorks: 'longhouse', ropeWorks: 'longhouse', dyeWorks: 'longhouse', still: 'longhouse',
-  meeting: 'hall', press: 'hall', school: 'hall', agentOffice: 'hall',
-  storage: 'barn', consignment: 'barn', wharf: 'barn',
-  stable: 'steading', works: 'steading',
+/** Which painting stands for a building line at a tier: the one table that names them, LINE_PIECES
+ *  in src/render/sprites.ts, which the map reads too (build brief "diplomacy and conquest", section
+ *  5). A tier without a painting of its own draws its line's, and its name carries the difference. */
+export function buildingPiece(line: BuildingLine, tier = 1): string {
+  return linePiece(line, tier)
 }
 
-/** The drawing of something being built: the frame the map draws at the settlement. */
-export const FRAME_PICTURE = 'frame'
+/** The painting of something being built: the frame the map draws at the settlement. */
+export const FRAME_PICTURE = FRAME_PIECE
 
-/** How many pixels of the settlement sheet a sheet's picture box stands for, so every building in a
- *  catalogue is drawn at one scale, as the street draws them (STREET_SHEET_PX in src/ui/theme.ts). */
-const BUILDING_BOX_SHEET_PX = STREET_SHEET_PX
+/** How tall a painting stands, in doors: its own height over its door's. The lander was cut to a
+ *  standing person at the units' scale and not to a door, so it stands in people, a person the
+ *  height the street draws one at. */
+function doorsTall(p: BuildingPicture): number {
+  return p.unit ? (p.h / p.door) * STREET_PERSON_DOORS : p.h / p.door
+}
 
-/** A building's drawing for a sheet, standing at the foot of a box `box` tall (any CSS length) at the
- *  one scale every building is drawn at, so a hall stands taller than a barn. The line's picture
- *  comes from the one table, BUILDING_PICTURE; `piece` names another drawing, such as the frame. */
-export function buildingPicture(line: BuildingLine | null, box: string, piece?: string): HTMLElement {
-  const name = piece ?? (line ? BUILDING_PICTURE[line] : FRAME_PICTURE)
-  const p = SETTLEMENT_SHEET.pieces[name]
+/** How tall a painting stands as a share of a box that is STREET_DOORS doors tall: the one scale the
+ *  street and every sheet draw buildings at, so a cabin stands smaller than a meeting house and a
+ *  mill larger than both. Nothing stands taller than its box: the two paintings that would, the
+ *  ironworks and the shipyard, are drawn to fit it (DECISIONS.md 267). */
+export function buildingShare(name: string): number {
+  const p = BUILDING_PICTURES[name]
+  return p ? Math.min(1, doorsTall(p) / STREET_DOORS) : 0
+}
+
+/** How wide a painting stands, as a share of the same box's height. */
+export function buildingWidthShare(name: string): number {
+  const p = BUILDING_PICTURES[name]
+  return p ? buildingShare(name) * (p.w / p.h) : 0
+}
+
+/** One painting of a building as an element `height` tall (any CSS length), as wide as its own
+ *  proportions make it. The larger pictures are a file each in public/buildings and are fetched when
+ *  a screen first shows one, never before (the settlement screen, a build sheet), like the
+ *  portraits. It carries its anchor as `--ax` and `--ay`, as a drawing from a sheet does. A name
+ *  with no painting comes back as an empty element of the same class. */
+export function paintedPicture(name: string, height: string, cls = ''): HTMLElement {
+  const p = BUILDING_PICTURES[name]
+  if (!p) return h('i', { class: 'pic' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' })
+  const el = h('img', { class: 'pic painted' + (cls ? ' ' + cls : ''), src: `buildings/${name}.webp`, alt: '', 'aria-hidden': 'true', decoding: 'async', draggable: 'false' })
+  const st = el.style
+  st.height = height
+  st.aspectRatio = `${p.w} / ${p.h}`
+  st.setProperty('--ax', `${(p.anchorX / p.w) * 100}%`)
+  st.setProperty('--ay', `${(p.anchorY / p.h) * 100}%`)
+  return el
+}
+
+/** A building's painting for a sheet, standing at the foot of a box `box` tall (any CSS length) at
+ *  the one scale every building is drawn at. The line's painting at its tier comes from the one
+ *  table; `piece` names another, such as the frame. */
+export function buildingPicture(line: BuildingLine | null, box: string, piece?: string, tier = 1): HTMLElement {
+  const name = piece ?? (line ? buildingPiece(line, tier) : FRAME_PICTURE)
   const holder = h('span', { class: 'pic-box building' })
   holder.style.height = box
-  if (p) holder.append(atlasPicture(SETTLEMENT_SHEET, name, `calc(${box} * ${(p.h / BUILDING_BOX_SHEET_PX).toFixed(4)})`, 'drawing'))
+  if (BUILDING_PICTURES[name]) holder.append(paintedPicture(name, `calc(${box} * ${buildingShare(name).toFixed(4)})`, 'drawing'))
   return holder
 }
 

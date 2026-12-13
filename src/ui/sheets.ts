@@ -237,7 +237,7 @@ function settlementDetailSheet(app: App, s: GameState, st: Settlement): HTMLElem
       const imported = st.imported[l]
       const slot = outputs.find(x => x.line === l)
       return h('div', { class: 'line in-building' },
-        buildingPicture(l, 'var(--row-building-h)'),
+        buildingPicture(l, 'var(--row-building-h)', undefined, st.buildings[l]),
         h('span', { class: 'l' }, h('span', { class: 'name' }, buildingName({ line: l, tier: st.buildings[l] as 1 | 2 | 3 })),
           def.output && slot ? fig(def.output, fmt(slot.output), `${def.output === 'frame' ? 'frame' : GOOD_NAMES[def.output].toLowerCase()} this turn`) : h('span', { class: 'muted small-role' }, describeLine(l)),
           imported ? muted(imported.starved > 0 ? ' starved of instruments' : ' imported') : ''),
@@ -371,7 +371,7 @@ function assignBuildingSheet(app: App, s: GameState, st: Settlement, l: Building
   const inside: { index: number; label: string }[] = []
   st.colonists.forEach((c, i) => { if (c.job.kind === 'building' && c.job.line === l) inside.push({ index: i, label: standingWords(c) }) })
   const full = inside.length >= C.labour.workersPerBuilding
-  const panel = h('div', { class: 'panel' }, heroHeader(app, buildingPicture(l, 'var(--hero-box)'), `Who works the ${name.toLowerCase()}`, doesWhat(l)))
+  const panel = h('div', { class: 'panel' }, heroHeader(app, buildingPicture(l, 'var(--hero-box)', undefined, st.buildings[l]), `Who works the ${name.toLowerCase()}`, doesWhat(l)))
   if (!takesWorkers(l)) { panel.append(h('p', { class: 'muted' }, 'This one needs nobody.')); return panel }
   if (def.input && st.stock[def.input] <= 0) panel.append(h('p', { class: 'warn' }, `No ${GOOD_NAMES[def.input].toLowerCase()} in store, so it makes nothing this turn.`))
   if (inside.length) {
@@ -500,7 +500,7 @@ function workersSheet(app: App, s: GameState, st: Settlement, idx: number): HTML
     const name = buildingName({ line: l, tier: st.buildings[l] as 1 | 2 | 3 })
     const makes = def.output ? fig(def.output, fmt(makesIn(s, st, c, l)), `${def.output === 'frame' ? 'frame' : GOOD_NAMES[def.output].toLowerCase()} a turn`) : h('span', { class: 'muted small-role' }, describeLine(l))
     builds.push(h('div', { class: 'line in-building' + (full ? '' : ' tappable'), onClick: full ? undefined : () => assign({ kind: 'building', line: l }, `Set to ${buildingName({ line: l, tier: 1 })}`) },
-      buildingPicture(l, 'var(--row-building-h)'),
+      buildingPicture(l, 'var(--row-building-h)', undefined, st.buildings[l]),
       h('span', { class: 'l' }, h('span', { class: 'name' }, name), makes, full ? h('span', { class: 'warn' }, ' full') : ''),
       h('span', { class: 'r' }, pips(n, C.labour.workersPerBuilding, 'places'), h('span', { class: 'sr' }, `${n} of ${C.labour.workersPerBuilding} at work`)),
     ))
@@ -534,7 +534,7 @@ function buildSheet(app: App, s: GameState, st: Settlement): HTMLElement {
     const ok = canStart(st, b)
     const name = buildingName(b)
     return h('div', { class: 'qitem' + (ok.ok ? '' : ' blocked') },
-      buildingPicture(b.line, 'var(--queued-h)'),
+      buildingPicture(b.line, 'var(--queued-h)', undefined, b.tier),
       h('span', { class: 'name' }, name),
       ok.ok ? null : h('span', { class: 'warn small-print' }, ok.reason ?? ''),
       h('button', { class: 'btn tiny ghost', type: 'button', 'aria-label': `Take ${name} out of the build order`, onClick: () => app.dispatch({ t: 'setBuildOrder', settlement: st.id, queue: st.buildQueue.filter((_, j) => j !== i) }, 'Removed from the build order') }, 'Remove'),
@@ -580,7 +580,7 @@ function buildCard(app: App, st: Settlement, e: CatalogueEntry): HTMLElement {
       else app.dispatch({ t: 'setBuildOrder', settlement: st.id, queue: [...st.buildQueue, { line: b.line, tier: b.tier }] }, `${name} queued`)
     },
   },
-    buildingPicture(b.line, 'var(--card-pic-h)'),
+    buildingPicture(b.line, 'var(--card-pic-h)', undefined, b.tier),
     h('span', { class: 'name' }, name),
     doesWhat(b.line),
     h('span', { class: 'cost' }, ...price),
@@ -790,7 +790,7 @@ function taughtTo(c: Colonist): string {
 function educateSheet(app: App, s: GameState, st: Settlement): HTMLElement {
   const tier = st.buildings.school
   const cycle = C.labour.educationCycle[tier]
-  const panel = h('div', { class: 'panel' }, heroHeader(app, buildingPicture('school', 'var(--hero-box)'), 'School',
+  const panel = h('div', { class: 'panel' }, heroHeader(app, buildingPicture('school', 'var(--hero-box)', undefined, st.buildings.school), 'School',
     `${st.name} · ${tier ? buildingName({ line: 'school', tier: tier as 1 | 2 | 3 }) : 'no school'}, ${plural(cycle, 'turn')} a step`))
   const student = st.education ? st.colonists.find(c => c.id === st.education!.colonist) : undefined
   if (st.education && student) {
@@ -815,7 +815,7 @@ function hullsSheet(app: App, s: GameState, st: Settlement): HTMLElement {
   const hulls: HullKind[] = ['lighter', 'trader', 'raider', 'cutter']
   const wharf = st.buildings.wharf
   const fastest = Math.max(...hulls.map(k => C.naval.hulls[k].speed))
-  return h('div', { class: 'panel' }, heroHeader(app, buildingPicture('wharf', 'var(--hero-box)'), 'Hulls',
+  return h('div', { class: 'panel' }, heroHeader(app, buildingPicture('wharf', 'var(--hero-box)', undefined, st.buildings.wharf), 'Hulls',
     `${st.name} · ${wharf ? buildingName({ line: 'wharf', tier: wharf as 1 | 2 | 3 }) : 'no wharf'}`),
     C.flags.naval ? null : notYet(app, 'Shipbuilding'),
     h('div', { class: 'hulls' }, hulls.map(k => {
