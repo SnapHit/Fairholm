@@ -549,6 +549,8 @@ Phase 6 runs as two sessions, the art first and then the polish.
     colour
 - What phases 4 and 5 left for here: the older dispatch lines decision 263 names ("A A battery is
   now sworn" and the rest), and the titles that end in dots at 320 wide (decision 250)
+- What the art left for here (decision 272): the street's name plates run into their neighbours
+  ("IronworksManufactory"), and a settlement's ring shows an arc over the water at a harbour town
 - The smoke checks pass three runs in a row (decision 237 made them reliable)
 
 ## 12. Lines

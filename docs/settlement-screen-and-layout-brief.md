@@ -190,7 +190,9 @@ Until these exist the screen uses what there is, through one seam each, so the a
 the layout changing:
 
 - **Buildings**: three sheets of six, one picture per building. Until then each building line draws
-  the nearest of the seven early era pictures, from one table, and the name carries the difference
+  the nearest of the seven early era pictures, from one table, and the name carries the difference.
+  *Drawn 13 December 2026:* one painting per building line and later tiers, in the same table
+  (`DECISIONS.md` 267)
 - **Goods**: drawn, 21 November 2026, as the icon set in `src/ui/icons.svg`. A painted sheet can
   still replace it through the same seam
 - **Trades**: one sheet of the colonist holding the tool of each trade. Until then every worker is

@@ -109,7 +109,9 @@ their own turns; the runner stays off under automation unless a check sets `turn
             hoards, wardens, raids, taking, tribute, guides, protection and joining; the price a
             break is made good at before it is war), company (the assessor's counter-offers to a
             demand, and what the declaration pays out)
-  /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette
+  /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette,
+            sprites and buildings-atlas (every settlement drawn from paintings, the settlers' and the
+            Crew's, from one sheet loaded after the first frame)
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
             settlement with ring, town and pictures (the settlement screen and its art seams),
             diplomacy (a first meeting, who you know, a party's sheet), table (a deal built
@@ -119,8 +121,11 @@ their own turns; the runner stays off under automation unless a check sets `turn
   /io       save (with export and import), telemetry
   main.ts   wiring only
 /public/audio   the four tracks, streamed, never in the initial payload
+/public/buildings  one painting per building for the street and the sheets, fetched as shown
 /tests          vitest, sim only
 /scripts        smoke.mjs, a headless-browser run of the acceptance checks; the shot rigs;
+                pack-buildings.py, the paintings in /art/settlement and /art/diplomacy cut to one scale;
+                payload.mjs, what the first frame loads;
                 playthrough.ts, a whole game by a machine player written to /reports
 /reports        playthrough-small.txt, the dispatch of a whole small game, for reading, and the same
                 game played by the taker and by the trader (playthrough-small-taker.txt, -trader.txt)

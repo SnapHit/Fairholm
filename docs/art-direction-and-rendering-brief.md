@@ -133,6 +133,11 @@ the setting brief.
 From above, a settlement is roofs. So the kit is roof forms, and the three eras from section 6 of the
 setting brief are three material treatments of the same kit.
 
+*Superseded 13 December 2026, at the owner's request.* Every settlement, the player's, the rivals'
+and the Crew's, is now drawn from painted buildings, one per building line and a dwelling for each
+era, cut to one scale; the kit of roofs is gone. See section 5 of
+`docs/builds/diplomacy-and-conquest.md` and `DECISIONS.md` 264 to 272.
+
 **Modern in design, pre-industrial in material.** Corrected 21 August 2026, after the register error
 recorded in section 12 of the setting brief. These are not eighteenth century colonists and they should
 not build a colonial village. They arrive with surveying, geometry and modern design sense and without
@@ -209,6 +214,9 @@ than the one left behind, and a cool palette reads as hostile.
 | Working | 44px | Simplified kit, props thinned, units as forms. **The default** |
 | Overview | 16px | Terrain colour and shading, settlement marks in owner colour, props culled |
 | Fit | varies | Schematic. Terrain bands, settlements, the coast. Above large maps this is not a rendered view |
+
+*Updated 13 December 2026.* Where this table says the kit, read the painted buildings of section 6's
+note, drawn at every zoom where settlements are drawn (`DECISIONS.md` 264 to 272).
 
 Per section 4 of the economy brief, **below 44 pixels a tile only settlement and unit markers are
 tappable**, with hit areas larger than their tile.
