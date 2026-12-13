@@ -314,6 +314,15 @@ export const TOKENS: Record<string, string> = {
   '--sheet-tall-h': 'calc(var(--vh) * 78)',        // a first meeting: the speaker, their words and three answers over the bar
   '--sheet-taller-h': 'calc(var(--vh) * 87)',      // the assessor's demand: the same, and four answers; no place on the map to show above it
   '--runsum-max-h': 'calc(var(--vh) * 50)',       // what the turns that ran on brought, at most half the screen
+  // the full screen button (DECISIONS.md 282): a pill in the accent that breathes, and a ring that
+  // goes out from it and fades, once a beat; with reduced motion it glows and stays still
+  '--fs-ms': '1800ms',
+  '--fs-breathe': '1.06',
+  '--fs-ping': '1.45',
+  '--fs-ring': '3px',
+  '--fs-glow': 'rgba(255,154,60,0.7)',
+  '--fs-glow-blur': '18px',
+  '--fs-shadow': '0 4px 14px rgba(0,0,0,0.45)',
   '--bar-h': '56px',
   '--sheet-handle-h': '22px',
   '--strip-fade': '64px',

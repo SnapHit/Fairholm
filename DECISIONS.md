@@ -5810,7 +5810,7 @@ train"); the batteries' line names a ship the same way and still does not say wh
 raider is; and a promotion reads "Your battery is now veteran". The recall said twice, also named
 in decision 263, was not found in the lines and is left.
 
-## The phone held upright, 13 December 2026
+## The phone held upright, and full screen, 13 December 2026
 
 ### 281. A page laid out wider than the phone is zoomed back to its own size
 
@@ -5846,6 +5846,27 @@ the street 270, the bar's button 265 by 115 device pixels), the map's drawing bu
 page's 982 by 2182, and a tap, a hold that plots a route and a settler carried to a tile all land
 where the finger is. Turning Desktop site off in Chrome's menu would also have mended his phone;
 the game no longer depends on it.
+
+### 282. A full screen button that pulses
+
+A pill in the accent with four corners and "Full screen", breathing and sending out a fading ring
+once every 1.8 seconds; with reduced motion it is still and glows. It asks for full screen on the
+root element (the webkit call where the standard one is missing), and is there only where the
+browser says full screen is enabled and the page is not full screen already, by the call or as an
+app launched full screen. It goes when full screen starts and comes back when it ends. An iPhone's
+Safari says it is not enabled, so it never shows there.
+
+Upright it stands over the middle of the map just above the bar, or above the card when the bar is
+one; End turn is at the bar's right end, clear of it. A sheet over the map keeps that much more
+room at its foot, so at the end of a scroll it covers nothing, as the bar never does. A toast and
+what the turns brought stand in the same place, and it is out of the way while they are up. The
+settlement screen held upright has no free place (the ring, the street and the goods fill it), so
+there it is the first of the header's controls, without its word, and the header keeps room for it.
+Sideways it sits in the corner beside the bar, which is 54 per cent wide: over the map, or the foot
+of a sheet or of the settlement screen, which are kept clear for the bar. It is over sheets and the
+bar and under a toast and the return screen. Its tap is its own (the map is not under it in the
+page, and its press goes no further), and a held move let go over it moves nothing, as over the
+top strip or the bar.
 
 ## Left out of version one
 

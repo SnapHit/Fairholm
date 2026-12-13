@@ -43,6 +43,7 @@ import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type
 import type { CarryTarget } from './carry'
 import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
+import { mountFullscreen } from './fullscreen'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
 import { goodMark, queueIcon, dispatchIcon, UNITS_SHEET, unitPiece } from './pictures'
 import { drawnSize } from '../render/units'
@@ -115,6 +116,8 @@ export class App {
   ring: HTMLElement
   overlayEl: HTMLElement
   audioStrip: HTMLElement
+  /** The full screen button, while the page is not full screen and could be (decision 282). */
+  fullscreenEl: HTMLElement
   turnStartedAt = performance.now()
   private toastTimer: number | null = null
   /** Turns that run on by themselves while nothing new needs the player (src/ui/turns.ts). */
@@ -158,7 +161,9 @@ export class App {
     this.coachEl = h('div', { id: 'coach', 'aria-hidden': 'true' }, h('i', { class: 'pulse' }), h('span', { class: 'say' }, 'Hold here'))
     this.overlayEl = h('div', { id: 'overlay' })
     this.audioStrip = h('div', { id: 'audio' })
-    root.append(this.canvas, this.hud, this.coachEl, this.audioStrip, this.scrim, this.sheetEl, this.queuebar, this.runEl, this.ring, this.toastEl, this.overlayEl)
+    // the full screen button last, so the stylesheet can place it by what is showing before it
+    this.fullscreenEl = mountFullscreen(root)
+    root.append(this.canvas, this.hud, this.coachEl, this.audioStrip, this.scrim, this.sheetEl, this.queuebar, this.runEl, this.ring, this.toastEl, this.overlayEl, this.fullscreenEl)
     this.attachSheetSwipe()
     // the shell never scrolls: it hides its overflow, but a browser bringing a control into view, or
     // a focused field, can still scroll it, and then every tap lands a little off the map it meant
@@ -1297,13 +1302,14 @@ export class App {
   }
 
   /** Whether a point on the screen is over the interface rather than the map: the top strip, the
-   *  card or the queue bar, a sheet, the audio strip. A release there cancels. */
+   *  card or the queue bar, a sheet, the audio strip, the full screen button. A release there
+   *  cancels. */
   private overInterface(px: number, py: number): boolean {
     // the point is in the interface's pixels and the rects in the browser's (decision 281)
     const r = this.canvas.getBoundingClientRect()
     const x = r.left + px * fitZoom, y = r.top + py * fitZoom
     const covers = (el: HTMLElement) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom }
-    if (covers(this.hud) || covers(this.queuebar)) return true
+    if (covers(this.hud) || covers(this.queuebar) || covers(this.fullscreenEl)) return true
     if (this.sheetShowing() && covers(this.sheetEl)) return true
     if (this.audioStrip.classList.contains('open') && covers(this.audioStrip)) return true
     return false

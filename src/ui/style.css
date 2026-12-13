@@ -1146,6 +1146,54 @@ input[type=text] {
 }
 #overlay.show { display: flex; }
 
+/* ---- the full screen button (DECISIONS.md 282): in the accent, breathing, until the game is full
+   screen. Upright it stands over the middle of the map just above the bar, and a sheet over the map
+   keeps that much more room at its foot, so at the end of a scroll it covers nothing; on the
+   settlement screen it is the first of the header's controls, without its word. Sideways it sits in
+   the corner beside the bar, where nothing ever is. A toast or what the turns brought, which stand
+   where it does upright, have it out of the way while they are up. */
+#fullscreen {
+  position: absolute; z-index: 8; display: none;
+  left: 50%; translate: -50% 0;
+  bottom: calc(var(--bar-cover, calc(var(--bar-h) + var(--safe-bottom))) + var(--space-5));
+  min-width: var(--tap-min); min-height: var(--tap-min); padding: 0 var(--space-7) 0 var(--space-6);
+  align-items: center; justify-content: center; gap: var(--space-3);
+  border: none; border-radius: var(--radius-pill);
+  background: var(--accent); color: var(--ink-on-accent);
+  font: inherit; font-size: var(--text-body); font-weight: var(--weight-strong); white-space: nowrap;
+  box-shadow: var(--fs-shadow); touch-action: manipulation; cursor: pointer;
+  animation: fs-breathe var(--fs-ms) var(--ease) infinite;
+}
+#app.fs-offer #fullscreen { display: inline-flex; }
+#fullscreen::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 var(--fs-ring) var(--fs-glow);
+  animation: fs-ping var(--fs-ms) var(--ease) infinite;
+}
+#fullscreen .glyph { display: inline-flex; width: var(--ic-pill); height: var(--ic-pill); }
+#fullscreen .glyph svg { width: 100%; height: 100%; }
+#fullscreen:active { filter: brightness(0.9); }
+@keyframes fs-breathe { 0%, 100% { scale: 1; } 50% { scale: var(--fs-breathe); } }
+@keyframes fs-ping { 0% { transform: scale(1); opacity: 0.9; } 70%, 100% { transform: scale(var(--fs-ping)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #fullscreen, #fullscreen::after { animation: none; }
+  #fullscreen::after { box-shadow: 0 0 0 var(--fs-ring) var(--fs-glow), 0 0 var(--fs-glow-blur) var(--fs-glow); }
+}
+#app.fs-offer:not(.landscape) #sheet:not(.full) .body {
+  padding-bottom: calc(var(--bar-h) + var(--safe-bottom) + var(--space-6) + var(--tap-min) + var(--space-5));
+}
+#app.fs-offer:not(.landscape) #sheet.full .st-head { padding-left: calc(var(--space-4) + var(--safe-left) + var(--tap-min) + var(--space-2)); }
+#app:not(.landscape) #sheet.full.open ~ #fullscreen {
+  left: calc(var(--space-4) + var(--safe-left)); top: calc(var(--space-2) + var(--safe-top)); bottom: auto;
+  translate: none; padding: 0;
+}
+#app:not(.landscape) #sheet.full.open ~ #fullscreen .say { display: none; }
+#app.landscape #fullscreen {
+  left: auto; translate: none; right: calc(var(--space-6) + var(--safe-right));
+  bottom: calc(var(--safe-bottom) + (var(--bar-h) - var(--tap-min)) / 2);
+}
+#app:not(.landscape) #sheet:not(.full.open) ~ #runsum.show ~ #fullscreen,
+#app:not(.landscape) #sheet:not(.full.open) ~ #toast.show ~ #fullscreen { visibility: hidden; }
 .screen {
   max-width: calc(var(--ring-cell) * 5); width: 100%;
   background: var(--surface-panel); border: var(--line-hair) solid var(--line);
