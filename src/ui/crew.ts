@@ -87,7 +87,7 @@ export function crewRoads(app: App, s: GameState, p: PredecessorSettlement): HTM
     h('div', { class: 'road-head' }, h('span', { class: 'road-name' }, 'Trade'), h('span', { class: 'road-fig' }, figure)),
     h('p', { class: 'road-text' }, shut ? shut : 'Premiums that grow with standing, barter, their teaching and your agent. Add a standing purchase, a guide to their country, or protection paid in crop.'))
   if (met && !shut) {
-    trade.append(h('p', { class: 'road-join' + (j.all ? ' all' : '') }, h('i', { class: 'dot' }),
+    trade.append(h('p', { class: 'road-join' + (j.all ? ' all' : '') }, icon('joining', 'inline'),
       j.all ? `Join you: ${j.met} of ${j.of} met. They will ask.` : `Join you: ${j.met} of ${j.of} met. ${next ? next.text + '.' : ''}`))
     trade.append(h('div', { class: 'road-acts' }, button('Make an offer', () => app.open({ kind: 'crewOffer', crew: p.id }), 'small')))
   } else if (!met) trade.append(h('p', { class: 'road-join' }, 'You have not met them yet. They speak when your people next see theirs.'))
@@ -181,7 +181,7 @@ export function crewOfferSheet(app: App, s: GameState, crew: number): HTMLElemen
   const cost = guideCost(s, p)
   const sites = guideSites(s, p)
   panel.append(section('A guide', h('div', { class: 'term-list' },
-    row(icon('map', 'tile'), 'A guide to their country', `${cost ? `${cost} gold` : 'the gift they remember pays for it'}. The fog lifts round the best ground to found on within ${C.crew.guide.reach} tiles of them`, guideProblem(s, p),
+    row(icon('guide', 'tile'), 'A guide to their country', `${cost ? `${cost} gold` : 'the gift they remember pays for it'}. The fog lifts round the best ground to found on within ${C.crew.guide.reach} tiles of them`, guideProblem(s, p),
       () => { if (app.dispatch({ t: 'guide', crew: p.id }, 'Their guide showed you the ground')) { app.closeSheet(); if (sites[0] !== undefined) app.focus(sites[0]) } }))))
   // protection
   const posts: (Settlement | null)[] = protectable(s, p)
@@ -194,7 +194,7 @@ export function crewOfferSheet(app: App, s: GameState, crew: number): HTMLElemen
   // a gift, and an agent
   const gifts = recordOf(s, id).gifts.length
   panel.append(section('And', h('div', { class: 'term-list' },
-    row(icon('coin', 'tile'), 'A gift', gifts ? 'they remember one already, so the next counts half' : `every ${C.diplomacy.gift.per} gold's worth is a point of standing, and it buys a guide`, null, () => app.open({ kind: 'gift', party: id })),
+    row(icon('gift', 'tile'), 'A gift', gifts ? 'they remember one already, so the next counts half' : `every ${C.diplomacy.gift.per} gold's worth is a point of standing, and it buys a guide`, null, () => app.open({ kind: 'gift', party: id })),
     row(icon('agent', 'tile'), p.agent ? 'Your agent lives there' : 'An agent', p.agent ? `${plural(s.turn - (p.agentSince ?? s.turn), 'turn')} so far. Better terms, and their alarm rises more slowly` : 'walk a colonist to stand beside them, and station them from this sheet. Better terms, slower alarm, and they count the hoard',
       null, () => app.back()))))
   panel.append(h('p', { class: 'temper' }, `${joiningPeople(p)} people live here. If they ever ask to join you, all of them come.`))

@@ -56,7 +56,7 @@ export function setDraft(id: PartyId, deal: Deal | null) {
 
 const TERM_ICON: Record<TermKind, IconName> = {
   line: 'boundary', passage: 'passage', purchase: 'contract', goods: 'swap', gold: 'coin', tribute: 'purse', maps: 'map', agent: 'agent',
-  recall: 'anchor', pact: 'shield', jointWar: 'swords', truce: 'truce', cede: 'keys', pledge: 'sail',
+  recall: 'anchor', pact: 'shield', jointWar: 'swords', truce: 'truce', cede: 'keys', pledge: 'pledge',
 }
 /** The picture for a term: the good itself where it is about one. */
 function termIcon(t: Term): IconName { return (t.kind === 'goods' || t.kind === 'purchase') && t.good ? t.good : TERM_ICON[t.kind] }

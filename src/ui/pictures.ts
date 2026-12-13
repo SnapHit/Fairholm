@@ -233,6 +233,8 @@ const QUEUE_ICONS: Record<string, IconName> = {
   firstMeeting: 'seal',
   // war and conquest (in the queue's list a card about a charter is led by its badge)
   fall: 'keys', surrender: 'siege', garrison: 'siege', held: 'keys', empty: 'colonist', siegeShort: 'siege',
+  // word with a deadline that would be war (in the queue's list it is led by the speaker's badge)
+  ultimatum: 'ultimatum',
 }
 
 /** The first good a sentence names, gold aside: in a sentence gold is as often money as the good. */

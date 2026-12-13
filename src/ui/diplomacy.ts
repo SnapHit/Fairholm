@@ -71,7 +71,7 @@ export function standingMeter(s: GameState, id: PartyId): HTMLElement {
   const marks = kind === 'charter' ? [C.diplomacy.rival.warAt, C.diplomacy.rival.tenseAt] : kind === 'crew' ? [C.diplomacy.crew.hostileAt, C.diplomacy.crew.trustingAt, C.diplomacy.crew.closeAt] : []
   return h('div', { class: 'standing', role: 'img', 'aria-label': `Standing: ${word}, ${value > 0 ? 'plus ' : value < 0 ? 'minus ' : ''}${Math.abs(value)} on a scale from minus ${M} to plus ${M}.` },
     h('span', { class: 'track' }, marks.map(m => at('tick', m)), knob),
-    h('span', { class: 'ends', 'aria-hidden': 'true' }, h('span', {}, 'hostile'), h('b', {}, word), h('span', {}, 'close')))
+    h('span', { class: 'ends', 'aria-hidden': 'true' }, h('span', {}, 'hostile'), h('b', {}, icon('standing', 'inline'), ' ', word), h('span', {}, 'close')))
 }
 
 /** The chip beside a party's name: a charter's relation (peace, tense, war), the Crew's standing

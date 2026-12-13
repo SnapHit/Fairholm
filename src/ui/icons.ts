@@ -30,6 +30,9 @@ const OTHER_ICONS = [
   'boundary', 'passage', 'contract', 'swap', 'purse', 'map', 'agent', 'anchor', 'shield', 'swords', 'truce', 'keys', 'scales',
   // the four things a war can be for, and a siege (src/ui/war.ts)
   'aimTake', 'aimCoast', 'aimPay', 'aimRaiding', 'siege',
+  // the art session's: the standing mark, a pledge of ships, a guide, joining, a gift, and word with a
+  // deadline (build brief "diplomacy and conquest", section 5)
+  'standing', 'pledge', 'guide', 'joining', 'gift', 'ultimatum',
 ] as const
 
 export type IconName = GoodId | typeof OTHER_ICONS[number]
