@@ -107,7 +107,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
             dealings with each other), war and conquest (aims, the war meter, sieges, what becomes
             of a settlement that falls, and how every war ends), crew and ultimatum (the Crew's
             hoards, wardens, raids, taking, tribute, guides, protection and joining; the price a
-            break is made good at before it is war)
+            break is made good at before it is war), company (the assessor's counter-offers to a
+            demand, and what the declaration pays out)
   /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
             settlement with ring, town and pictures (the settlement screen and its art seams),
@@ -120,8 +121,9 @@ their own turns; the runner stays off under automation unless a check sets `turn
 /public/audio   the four tracks, streamed, never in the initial payload
 /tests          vitest, sim only
 /scripts        smoke.mjs, a headless-browser run of the acceptance checks; the shot rigs;
-                playthrough.ts, a whole game by the competent policy written to /reports
-/reports        playthrough-small.txt, the dispatch of a whole small game, for reading
+                playthrough.ts, a whole game by a machine player written to /reports
+/reports        playthrough-small.txt, the dispatch of a whole small game, for reading, and the same
+                game played by the taker and by the trader (playthrough-small-taker.txt, -trader.txt)
 /docs           the seventeen design briefs (see docs/README.md); /docs/builds holds briefs for a
                 single build session, which the design briefs outrank
 ```
