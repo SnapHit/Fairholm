@@ -135,6 +135,21 @@ one size) and read its table: the taker should lead at a fifth and the trader fr
 | An ultimatum is always paid, or never | The price | `C.war.rival.payPerPerson`, `payMost`, shared with a war's price | | `deadline` is the six turns; `above` how far a break made good holds them over the mark; `lineTurns` how long the tiles are left |
 | The machine raider never rides, or rides at bad odds | | `C.autopilot.crew.after`, `gold`, `odds`, `gift` | | Only the `taker` and `trader` stances read these; the pace table does not |
 
+## A demand is too easy to turn aside; the declaration pays out too much or too little
+
+Diplomacy, phase 5 (`DECISIONS.md` 251 to 263). `C.company`, and `C.autopilot.company` for the
+machine players. Rerun `tests/pace.test.ts` after touching any of them: the machines use both
+counter-offers, and a pledge shows in the fleet column.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| Nobody ever plainly accepts a demand | Goods buy too much off | `C.company.goods.worth`, `share` | Raise the first, lower the second | The machines pay in goods until `autopilot.company.goodsUntil` of the game |
+| The assessor takes what the colony needs | | `C.company.keeps` | Add the good | He takes the demand's own good first |
+| Time is always bought | Too cheap, too long | `C.company.time.gold`, `turns` | Raise, lower | Once a demand; allow more and the charge never rises |
+| A pledge decides the war | Its share of the fleet | `C.company.pledge.share`, `halving` | Lower | The table prices a pledge at `C.diplomacy.table.worth.pledge`; the fallback's four tenths is a literal in `fleet.ts` |
+| Joined wardens do not matter | One a settlement | `C.crew.wardens.base`, or what `crewJoins` records | Raise | It is also what a raid meets |
+| Gates never open, or always do | Reach; how soon a kept settlement rises anyway | `C.company.gates.reach`, `C.war.fall.riseAfter` | | A longer `riseAfter` widens the window |
+
 ## The voyage is too long, too short, or lands on someone else
 
 | Symptom | Likely cause | Constant | Direction | Also affects |

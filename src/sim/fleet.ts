@@ -223,16 +223,15 @@ export const fleetSystem: System = {
         // charter not at war, one that pledged first
         const paysOut = companyOn()
         const candidates = s.charters.filter(c => !c.player && !c.fell && (paysOut ? c.relation === 'peace' && s.settlements.some(x => x.owner === c.id) : c.relation !== 'war'))
-        // ships that would stop nothing do not come: with the last wave already launched there is
-        // no fleet left to stand in front of
         const cut = Math.floor(pool.length * 0.4)
-        if (candidates.length && (!paysOut || cut >= 1)) {
+        if (candidates.length) {
           const pledged = paysOut ? [] : candidates.filter(c => inForce(s, charterParty(c.id), 'pledge'))
           const r = pledged.length ? pledged[0] : pick(ctx.rngPlay, candidates)
           d.intervened = r.id
           pool.splice(pool.length - cut, cut)
           for (const u of s.units) if (u.owner === -1 && u.kind === 'companyShip') u.damage += 2
-          ctx.log({ kind: 'war', ...(paysOut ? { party: charterParty(r.id) } : {}), text: `${r.name} have put their ships between you and the Company. ${cut} units will never sail.`, why: paysOut ? 'Nobody had pledged their ships, and wartime grievance reached the point where a charter at peace with you saw a cause worth joining.' : 'Wartime grievance reached the point where a rival saw a cause worth joining.' })
+          // ships that come when the last wave has launched stop nothing, and nothing is said of it
+          if (!paysOut || cut >= 1) ctx.log({ kind: 'war', ...(paysOut ? { party: charterParty(r.id) } : {}), text: `${r.name} have put their ships between you and the Company. ${cut} units will never sail.`, why: paysOut ? 'Nobody had pledged their ships, and wartime grievance reached the point where a charter at peace with you saw a cause worth joining.' : 'Wartime grievance reached the point where a rival saw a cause worth joining.' })
         }
       }
     }

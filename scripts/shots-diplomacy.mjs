@@ -1309,7 +1309,7 @@ for (const view of PHASE === '5' ? VIEWS : []) {
   if (view.every) await shoot(page, tag, '91-demand-time-bought', false, true)
   // 91b: a demand with nothing to counter it with: the stores bare and the purse short
   if (view.every) {
-    await rig(page, (R) => { R.keep = { stock: { ...R.home().stock }, gold: R.s.charters[0].gold, others: R.s.settlements.filter(x => x.owner === 0).map(x => ({ id: x.id, stock: { ...x.stock } })) }; for (const x of R.s.settlements) if (x.owner === 0) for (const k of Object.keys(x.stock)) if (k !== 'food' && k !== 'timber') x.stock[k] = 0; R.s.charters[0].gold = 20; delete R.s.company.demand.extended })
+    await rig(page, (R) => { R.keep = { stock: { ...R.home().stock }, gold: R.s.charters[0].gold, others: R.s.settlements.filter(x => x.owner === 0).map(x => ({ id: x.id, stock: { ...x.stock } })) }; for (const x of R.s.settlements) if (x.owner === 0) for (const k of Object.keys(x.stock)) if (k !== 'food') x.stock[k] = 0; R.s.charters[0].gold = 20; delete R.s.company.demand.extended })
     await sheet('91b-demand-no-counter', { kind: 'demand' })
     await rig(page, (R) => { for (const o of R.keep.others) Object.assign(R.s.settlements[o.id].stock, o.stock); R.s.charters[0].gold = R.keep.gold; R.s.company.demand.extended = 12 })
   }
@@ -1439,6 +1439,16 @@ for (const view of PHASE === '5' ? VIEWS : []) {
   // 97: the wardens of a settlement that joined, as units on the map, and one chosen: its card
   if (at.wardenJ === null) problems.push('no warden was fielded')
   else {
+    // a unit standing in a settlement is behind its buildings: the mounted warden is walked a tile
+    // out by the game's own move, as a player would bring it out to meet a wave
+    const out = await rig(page, (R) => {
+      const { s } = R
+      const u = s.units.find(x => x.home === s.predecessors[R.J].gone.settlement)
+      const to = R.land(u.tile).find(n => !s.units.some(x => x.tile === n) && n % s.world.width < u.tile % s.world.width) ?? R.land(u.tile)[0]
+      R.actions.applyAction(s, { t: 'moveUnit', unit: u.id, path: [to] })
+      return `${u.kind} walked to ${u.tile}`
+    })
+    note(`${view.name}: ${out}`)
     await mapAt(page, at.J)
     if (main('97-')) await shoot(page, tag, '97-wardens-on-the-map')
     await page.evaluate((id) => { const a = window.fairholm; a.select(id) }, at.wardenJ)

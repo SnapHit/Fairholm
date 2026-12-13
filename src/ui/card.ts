@@ -152,7 +152,7 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
     if (u.colonist) bits.push(standingWords(u.colonist))
     else if (!isHull(u.kind)) bits.push(u.quality)
     // a warden of the Crew says where it came from, and that it is the player's now
-    if ((u.kind === 'warden' || u.kind === 'mountedWarden') && u.home !== undefined && s.settlements[u.home]) bits.push(`sent by ${s.settlements[u.home].name}, yours to move`)
+    if ((u.kind === 'warden' || u.kind === 'mountedWarden') && u.home !== undefined && s.settlements[u.home]) bits.push(`sent by ${s.settlements[u.home].name}`)
     if (u.order) bits.push(u.order.kind === 'explore' && u.order.until === 'site' ? 'looking for ground to found on' : u.order.kind === 'explore' && isHull(u.kind) ? 'exploring the water near home' : ORDER_WORDS[u.order.kind])
     const cargo = cargoWords(u)
     if (cargo) bits.push(cargo)

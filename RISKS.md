@@ -387,6 +387,22 @@ Places where a change in one file breaks something in a distant file without the
 - **Crew word expires in the charters' loop.** `src/sim/word.ts` handles `join`, `joinDue` and
   `ultimatum` in the same expiry pass as a charter's proposals. A new kind of word from a party
   that is not a charter needs its own silence there, or silence does nothing.
+- **The competent small game on the seed `pace` is won narrowly (259).** One draw more or fewer
+  from the play stream before its war loses it the Landing. The pace test does not assert the win;
+  the gate reads it off the table.
+- **A charter's hull with `pledged` set is not a raider (DECISIONS.md 256).** `navalSystem` moves
+  every hull a charter owns as a raider and skips these by that one field. Anything new that loops
+  over a charter's ships (a blockade rule, an attack for hulls, sight) has to ask `isPledgedShip`,
+  or the ships that came to help raid the player's lighter. They go home in `fleetSystem`, which
+  must run before the naval turn in a turn their charter goes to war.
+- **A warden has no colonist inside (257).** `disband` removes one and returns nothing; `degrade`
+  sends one home. Code that turns a beaten or stood-down unit back into a person must not assume
+  `u.colonist`. The interface offers Stand down only where there is one.
+- **The assessor's goods are chosen by a rule the card restates (253).** `goodsForDemand` is read by
+  the card, the sheet and the action, each afresh, so what is named is what is taken only while
+  nothing changes the stores between the tap and the action. Nothing does within one action.
+- **The charge can be a half point.** `points` in `src/sim/company.ts` shows it; the places that
+  still round (the market sheet, the glossary, the Company's chip) show 6.5 as 7.
 - **The dispatch's leading icon reads its sentences.** `dispatchIcon` in `src/ui/pictures.ts` finds
   the first good a line names, and "passage", "Word", "signed" and "declar" in its words. A line the
   simulation rewords may lose its icon or take another's. The cost is an icon, never a fact.

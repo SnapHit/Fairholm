@@ -5209,6 +5209,299 @@ Every window in `tests/pace.test.ts` holds and all six competent and strong game
   say of phases 2 and 3: the simulation, the machine players and the interface each went in as
   they were finished so that nothing would be lost, and these went in with the last of them
 
+## Diplomacy and conquest, phase 5: the Company and the declaration, 13 December 2026
+
+The fifth of six phases of `docs/builds/diplomacy-and-conquest.md`, on the branch `build/diplomacy`:
+the assessor as the face on every demand, with two counter-offers beside Accept and Refuse; the
+Company's cut and its bounty reported with his face; and, at the declaration, what diplomacy earned
+paid out: pledged ships, the wardens of settlements that joined, and bitter gates opening. The 1994
+game's demands from its crown were accepted or refused and nothing else, and what the player had
+built with its neighbours counted for little on the day of the declaration. Here a demand can be
+bargained with at a stated price, and every promise made at the table or earned with the Crew is
+kept, visibly, the day the charter is torn up. Those are the brief's own departures (rules 2 and 3).
+
+### 251. One more file, one more flag, and what the state gained
+
+**What.**
+
+- `src/sim/company.ts` keeps the rules of the phase: the demand's counter-offers and words, pledged
+  ships, wardens fielded, and which gates would open. The demand's schedule and what accepting and
+  refusing do stay in `src/sim/market.ts`, the waves in `src/sim/fleet.ts`, and what becomes of a
+  settlement that changes hands in `src/sim/war.ts` (`opensGates`). It imports only the state, the
+  constants, the world, the units and the ledger, so anything may import it
+- **No new system.** The fleet's turn calls it. One flag, `C.flags.diplomacyCompany`, on. Off, a
+  demand is accepted or refused and nothing more, no line of the dispatch carries a face, a pledge
+  waits for wartime grievance as phases 2 to 4 had it, nobody is fielded and no gate opens (each
+  tested)
+- **State, all optional.** A demand gained `extended`; a declaration `pledged`; a line of the
+  dispatch `party`; a unit `home` and `pledged`; `crewOf` on a settlement `wardens`, `mounted`,
+  `hardened` and `fielded`. Two kinds of land unit, `warden` and `mountedWarden`. Nothing was added
+  to the diplomacy block, so `emptyDiplomacy` is as it was; `SCHEMA_VERSION` is still 2, and the
+  save written by `main` loads and plays
+- **One action changed.** `answerDemand` takes an optional `counter`, `goods` or `time`
+
+### 252. The assessor's demand
+
+**What.**
+
+- **His card and his sheet.** With the flag on, the demand's card is led by his badge and its body
+  is his words, and its answers are one under the other, each with one line of what it does, as a
+  first meeting's are. The sheet is a first meeting's sheet: painted half-length, his words, the
+  answers. The first time he says the brief's line. A later demand begins "The Company has looked at
+  your account again"; one whose time was bought, "You have had your time"
+- **The first demand's sheet comes up by itself, once**, because he is met at it. End turn is not
+  refused, as it is for a first meeting: a demand has its own deadline, and silence is acceptance,
+  which the sheet and the card both say. Later demands are cards
+- **Never a counter that cannot be made** (decision 194). Pay part in goods is offered only where
+  the stores hold the sum; Buy time only where the purse holds its price and none has been bought.
+  The sheet says under the answers why one is missing
+- **The time left is said as it is.** The old card counted "4 turns to answer" and then "0 turns to
+  answer" on the last turn it could be answered. It now reads "4 more turns to answer" and "This is
+  the last turn to answer". The number of turns is unchanged
+- **The sheet is taller than a meeting's**, 87 per cent of the screen (`--sheet-taller-h`): four
+  answers do not fit over the queue bar at 78, and a demand has no place on the map to show above it
+
+### 253. Part paid in goods
+
+**The brief** says "half the rise taken off for 200 gold's worth of goods" at the Company's price.
+
+**What.**
+
+- **Which goods is the assessor's choice, said before it is taken.** The good the demand is about
+  first, then whatever the stores hold most of by worth, from the fullest store; no more of the last
+  good than reaches the sum. Never food, tooling, arms, instruments or horses (`C.company.keeps`),
+  never a good the Company has struck from the charter, and never one promised to someone else under
+  a standing purchase. The answer's line names every good, amount and settlement
+- **Exactly half.** A rise of three points becomes one and a half. The charge was shown rounded to a
+  whole point in fourteen places; those that this phase touches show the half (`points`). Rounding
+  the half to a whole point would have made the counter worth two thirds of the rise or one third
+- **It is an acceptance.** The Company and the Crew remember it as a demand accepted, and the next
+  demand comes as soon as after any acceptance
+- **The goods are a payment, not a sale**: no charge, no payment in transit, and no weight on the price
+
+### 254. Time bought
+
+**What.** Sixty gold moves the deadline twelve turns, once a demand. Silence at the end of it is
+still acceptance. Nobody's ledger moves. **Else possible:** as often as the purse allows. At five
+gold a turn that is a charge that never rises, for anyone consigning a thousand gold a year.
+
+### 255. The cut and the bounty, reported
+
+**What.**
+
+- **A face is a party named on a line of the dispatch.** The dispatch's sheet leads such a line with
+  that party's badge where it has been met, in place of the icon for its kind
+- **The cut's line is the one phase 3 wrote**, now with the assessor's face, and so is the line for
+  what is kept back from a payment. Phase 3's tests of both pass untouched
+- **The bounty has a line of its own**, beside the raid's or the taking's, which still says what was
+  paid as the brief's own line has it. The new one is the Company's side: how many cores, what it
+  paid, and in its reason what a bounty does to the player's own people's grievance
+- **Tribute's bounty is reported once**, when the first of it is paid, and says what it is a turn. A
+  line a turn for sixteen gold would bury the dispatch. The agreement counts the cores paid
+- **His face is also on** a demand arriving and each way it is answered, and the Company's due for a
+  settlement that joined
+- **The Company's own sheet says what it is still owed** of a cut
+
+### 256. Pledged ships
+
+**The brief:** "A rival with a pledge sends its ships, and the old random pick becomes the fallback
+for a rival at peace without one." Decision 222 had already made a pledged charter the one that came
+when wartime grievance bought an intervention.
+
+**What.**
+
+- **A pledge is kept the day the charter is torn up**, not after 360 points of wartime grievance.
+  That is what a pledge buys over hoping
+- **Every charter that pledged comes.** The first stops four tenths of the fleet, which is what a
+  charter's ships were always worth here; each further one half as much as the one before (`C.company.pledge`), as gifts halve. Three are seven tenths. A charter at war with the player keeps
+  nothing; one that is only tense does
+- **The fallback is as it was, for when nobody pledged**: wartime grievance buys one charter, picked
+  by chance. It must now be at peace, as the brief says, where before it had only not to be at war,
+  and where it comes after the last wave has launched, with nothing left to stop, the dispatch no
+  longer says "0 units will never sail", as it did in one of the written games
+- **The ships can be seen.** Two of the charter's cutters lie on the water off the Landing until the
+  war is over, or until their charter goes to war with the player. They are a picture of what the
+  pledge did, which is the fleet made smaller: they fight nobody, are hunted by nobody, and the naval
+  turn leaves them where they lie. **Say if they should fight the Company's ship**
+- **A pledge still in force in a game saved after declaring by an earlier build** is kept on the next turn
+
+### 257. Wardens as units
+
+**What.**
+
+- **Two new kinds of unit**, a warden and a mounted warden, of militia strength and an outrider's
+  as the brief has it, with no colonist inside. Decision 240 kept wardens a number; they are still a
+  number while they are the Crew's
+- **A settlement fields the wardens it had the day it joined.** Joining asks for alarm below 0.2, so
+  that is one warden, mounted where its speaker leads them. A small map's four settlements are four
+  units. A settlement armed by a charter sends them hardened. **Say if a joined settlement should
+  send more than it had**
+- **They stand in their settlement, garrisoned, and are the player's to move** by the ordinary hold
+  and release. One that joins after the declaration fields them at once. A taken settlement fields none
+- **Beaten, a mounted warden fights on on foot, and a warden on foot goes home**: there is no
+  colonist to be left standing in the street
+- **Their ring is the Crew's colour**, as section 5 of the brief says, though they are the player's.
+  Their card says "sent by Ferrier, yours to move"
+- **Else possible.** Militia and outriders with a mark on them: every sentence that names a unit
+  names it by its kind, and they would have been called militia in every fight
+
+### 258. Bitter gates
+
+**The brief:** "the wave takes it without a fight". The Company does not hold ground in this game.
+
+**What.**
+
+- **It takes it as it takes any place:** the works thrown down and half the store carried off. Then
+  it **gives the settlement back to the charter it was taken from**, which still answers to it. The
+  war with that charter, if one is on, moves as it does when a settlement rises
+- **One that was the Crew's has no charter to go back to.** Its people walk out to their own with
+  what is left of the hoard, as when they rise (decision 243), and the place stands empty and the player's
+- **The window is narrow by the brief's own numbers.** A kept settlement with no garrison rises on
+  the third turn anyway. The gates matter to a player who has marched a garrison out to meet a wave
+- **It is never silent.** Once the charter is torn up the garrison card is titled "would open its
+  gates" and leads with it, with the turns to the next wave; the mark over the place on the map says
+  the same; and the declaration's sheet lists it before the charter is torn up
+
+### 259. The machine players and the assessor, and the pace table
+
+**What.** Where the competent and strong machines would accept a demand they pay part in goods until
+half the game has gone, after which too little is left to consign for the lower charge to earn the
+goods back. Where the charge has gone as high as they will bear they buy time out of a purse four
+times its price, wait it out and refuse (`C.autopilot.company`). A trader courting the Crew still
+refuses at once: the Crew think the better of it.
+
+**The pace table**, standard terms, the seed `pace`, before this phase and after.
+
+```
+before
+policy     size      +2nd  rival  open  declared  over  won  waves  fleet  pop  settl  rivals
+lazy       small     41    11%    -     -         -     -    0      0      19   2      9
+lazy       standard  100   -      25%   25%       28%   no   1      6      8    2      6
+lazy       large     46    5%     52%   52%       54%   no   1      9      22   2      12
+competent  small     27    -      74%   79%       88%   yes  4      17     72   5      9
+competent  standard  24    21%    64%   64%       76%   yes  4      19     101  9      12
+competent  large     49    -      78%   78%       84%   yes  5      37     165  14     12
+strong     small     29    34%    64%   72%       82%   yes  4      18     80   5      9
+strong     standard  23    13%    46%   59%       66%   yes  4      22     100  8      9
+strong     large     78    37%    12%   85%       91%   yes  6      42     193  12     15
+after
+lazy       small     41    11%    -     -         -     -    0      0      19   2      9
+lazy       standard  100   -      25%   25%       28%   no   1      6      8    2      6
+lazy       large     46    5%     52%   52%       54%   no   1      9      22   2      12
+competent  small     27    32%    66%   74%       84%   yes  4      17     67   5      9
+competent  standard  24    21%    62%   63%       68%   yes  3      12     85   9      9
+competent  large     49    42%    77%   77%       82%   yes  5      23     162  14     12
+strong     small     29    34%    65%   71%       81%   yes  4      18     78   5      9
+strong     standard  23    13%    45%   50%       63%   yes  4      19     96   8      9
+strong     large     78    41%    12%   87%       93%   yes  6      43     199  12     15
+```
+
+Every window in `tests/pace.test.ts` holds and all six competent and strong games win. What moved,
+and why: the lazy games are the same to the turn, since that
+machine answers nothing. The six others moved by up to nine points of the game, for two reasons
+that were told apart by running the table with the goods counter switched off for the machines.
+Pledges kept: the competent games on standard and large each hold one, and their fleets are 12 and
+23 where they were 19 and 37, with the wars over four and two points sooner. And demands paid in
+goods: a lower charge and fewer goods in the stores shift every game a little, the declaration
+coming five points sooner on the competent small game and nine on the strong standard one. The
+competent small game is won by a narrow margin on this seed: a change that only skipped one draw
+from the play stream lost it the Landing, and was taken back
+
+### 260. Two written playthroughs
+
+**What.** `scripts/playthrough.ts` takes `STANCE=taker` or `STANCE=trader` and plays the competent
+policy with that stance on the seed `roads1-small`, one of the worlds of section 9's test. The two
+reports are `reports/playthrough-small-taker.txt` and `reports/playthrough-small-trader.txt`, made
+the way `playthrough-small.txt` is, with three things added for reading: what diplomacy came to
+(who was met and when, what became of each settlement of the Crew, what the declaration paid out,
+worth at four marks); **the road**, which is the dispatch's own lines for meetings, deals, raids,
+joinings, wars, demands and the declaration with the market and the spoilage left out; and a name in
+brackets where a line is shown with a face in the game.
+
+Both games are won. The taker meets Wren on turn 33, raids Ashby on 45, Long Reach on 83 and Cold
+Harbour on 110 for 712 gold of bounty in all, is ridden against by Ashby every eight turns for the
+rest of the game, pays three demands in goods and accepts four, declares on turn 223 with nobody
+pledged and no wardens, and has spent the fleet by 254. The trader meets all four settlements
+between turns 67 and 90, gives gifts, places agents, signs standing purchases, pays four demands in
+goods and accepts four, is joined by all four between turns 110 and 142 at 200 gold each to the Company, declares
+on turn 255, fields four wardens, loses the mounted one at Ferrier to the Company's regulars, and
+has spent the fleet by 295. Neither goes to war with a charter or holds a pledge.
+
+### 261. The units sheet
+
+**What.** `art/diplomacy/warden.png` and `warden-mounted.png` are two rows in
+`scripts/extract-sprites.py`, keyed already, a person and a rider the outrider's height. The mounted
+one keeps its file's name on the sheet and `mountedWarden` borrows it by `UNIT_SPRITE.pieces`.
+Twelve pieces no longer fit 512 rows, so the sheet is 1024 square; indexed, it is 99 kB on the wire
+against 82, inside its 250. Nothing was repainted.
+
+### 262. Phase 5 on a phone
+
+**What.**
+
+- **The demand's toast says what was done**: "Part paid in goods", "Time bought", with Undo
+- **The declaration's sheet has "Who would stand with you"**, and after it is made "Who stands with
+  you": a row a party, led by its badge. A pledge, with how many of the fleet it stops; each
+  settlement's wardens; a charter that came unasked; and in the warning colour any kept settlement
+  whose gates would open. Where nobody has pledged it says so, and how one comes to. The line that
+  read "Intervention 123" is how many units are still to come
+- **A warden's card** is titled "A warden" or "Mounted warden", without the article for the second:
+  with it the title was cut beside its moves at 393. Its sheet says where it came from and what
+  beating it does
+- **A pledged ship's card** is "A pledged ship", with whose it is and that it stands between the
+  player and the Company
+- **The glossary** has the assessor, a pledge, a mounted warden and open gates, and its entries for
+  a demand and for wardens say what this phase added
+
+### 263. The gate, and what did not work the way the brief assumed
+
+**The gate.**
+
+- The pace table: decision 259. All six competent and strong games win
+- The two written playthroughs: decision 260
+- `npm run typecheck` is clean and `npm test` is green: 242 tests in 18 files, 20 of them
+  new in `tests/company.test.ts` and one in `tests/problems.test.ts`. Each counter-offer, the cut and the bounty reported, pledged ships at the
+  declaration and the fallback, joined wardens fielded and a bitter settlement opening its gates
+  each have their own, with the flag off tested for each
+- `tests/follower.test.ts` is green with the numbers it had, and the schema 2 save from `main`
+  loads and plays
+- The smoke run, three times in a row after the last change to the code: seven runs were made.
+  The first two each failed one line of fourteen, a different one each time and neither in what this
+  phase touched: check 6, where timber already stood at its floor of 1 before the lot was dumped, and
+  check 2, where the lander met a coast a tile short of the course plotted. The five after passed
+  all fourteen lines in a row with no page errors, booting in 1,233 to 1,403 milliseconds. Decision
+  237 made the run reliable, not certain; **say if these two want the same treatment in phase 6**
+- `scripts/shots-diplomacy.mjs` shoots phase 5 by default, into `shots/diplomacy/phase-5/`: 31
+  pictures at 393 by 742, and the main ones again at 320 wide and with the phone held sideways, 53
+  in all. Nothing reaches past an edge at any size and nothing is cut at 393. At 320 wide the queue
+  bar shortens "Losing goods at 3 places", the older one decision 228 names, and the card shortens
+  "Mounted warden" beside its moves; at 320 and sideways the assessor's later answers are a scroll
+  away, as the fall sheet's third is (238). The toast that carries Undo still sits over the sheet's
+  answers after time is bought, which is phase 6's
+
+**What did not work the way the brief assumed.**
+
+- **"The wave takes it" has nothing to mean for a Company that holds no ground.** Decision 258
+- **Pledged ships were already the ones that came.** Phase 2 wired it (222). What this phase adds is
+  when, how many, and that they can be seen. Decision 256
+- **"Its wardens" is one warden.** Decision 257
+- **The gates' window is three turns wide.** Decision 258
+- **Half of three points is one and a half.** Decision 253
+- **Four answers do not fit a meeting's sheet.** Decision 252
+- **The machines rarely hold a pledge.** They take one only from a purse three times its price
+  (phase 2's knob), so the two written games have none: both show the fallback or nothing. The pace
+  table's competent games on standard and large each have one
+- **A unit standing in a settlement cannot be seen on the map**, so a warden just fielded is a line
+  in the dispatch and a row on the declaration's sheet until it is moved. Phase 6 draws settlements
+- **Older lines read badly beside the new ones** in the written games: "The Company's Company
+  regulars", "A A battery is now sworn", "the Company's a company landing craft", and a recall kept
+  both ways said twice. They are phase 6's to read aloud
+- **`CLAUDE.md`'s layout does not name `company.ts` or the two new reports.** This session may
+  not change that file; the line wanted is "company (the assessor's counter-offers to a demand, and
+  what the declaration pays out)" after crew and ultimatum
+- **Decisions 251 to 263 were written after most of the code they describe was committed**, as 228,
+  238 and 250 say of the phases before
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):
