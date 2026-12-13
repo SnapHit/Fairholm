@@ -142,6 +142,72 @@ it is used, crop or scale it and record why.
   existing symbols first): one per term (section 7), one per war aim (section 8), and a standing mark.
   Each is crisp at 20 pixels and says what it is in words to a screen reader
 
+### The settlers' buildings
+
+*Added 13 December 2026, at the owner's request, and placed in phase 6.* The player's settlements were
+drawn from the seven early era pictures of `art/settlement-early.png` (plain cabins with the
+checkerboard of their first cut still under them) and, from the middle era on, from the box-and-roof
+kit in `src/render/settlements.ts`. Beside the Crew's paintings they read as chunky and unfinished,
+and the owner asked for them to look as good as they can. Twenty-nine paintings were made in Gemini
+on 13 December 2026 in the Crew paintings' style, in fresh timber, thatch, shingle and canvas so the
+two peoples never look alike, with a middle era of stone footings and waterwheels and a late one of
+brick, slate and chimneys. Sources (1024 square jpeg) are in `art/source/settlement/`, with the
+prompts, how each was keyed and a contact sheet; keyed rgba png, cropped to the drawing, in
+`art/settlement/`. Do not regenerate or repaint any of them.
+
+| File | What | Used for |
+| --- | --- | --- |
+| `cabin.png` | A one-room log cabin, thatched | The dwelling of a young settlement |
+| `bunkhouse.png` | A long log bunkhouse, thatched | The dwelling once it grows |
+| `house.png` | A house of stone and timber | The dwelling in the middle era |
+| `townhouse.png` | A brick town house | The dwelling in the late era |
+| `frame.png` | A building going up | Anything being built |
+| `carpenter.png` | Carpenter's shop with a sawpit | `carpenter`, first tier |
+| `sawmill.png` | Sawmill with a waterwheel | `carpenter`, second tier |
+| `smelter.png` | Clay bloomery under a lean-to | `smelter`, first tier |
+| `foundry.png` | Foundry with a chimney and a waterwheel | `smelter`, second tier |
+| `ironworks.png` | Brick ironworks with two chimneys | `smelter`, third tier |
+| `toolworks.png` | A smithy | `toolworks` |
+| `armoury.png` | Timber armoury with rifles in a rack | `armoury` |
+| `linen.png` | Linen shop | `linenWorks`, first and second tiers |
+| `mill.png` | Stone linen mill with a waterwheel | `linenWorks`, third tier; the rope mill may borrow it |
+| `rope.png` | Ropewalk shed | `ropeWorks` |
+| `dye.png` | Dye vats under a shed | `dyeWorks` |
+| `still.png` | Copper still, Bloom in baskets | `still` |
+| `finishing.png` | Workshop with cores glowing in a rack | `finishing` |
+| `meeting.png` | Meeting house with a bell | `meeting` |
+| `press.png` | Print shop | `press` |
+| `school.png` | Schoolhouse | `school` |
+| `granary.png` | Granary on posts | `storage`, first tier |
+| `warehouse.png` | Two-storey warehouse with a crane | `storage`, second and third tiers |
+| `stable.png` | Stable and paddock | `stable` |
+| `wharf.png` | Jetty and goods shed on the water | `wharf`, first and second tiers |
+| `shipyard.png` | Slipway with a hull in its frames | `wharf`, third tier |
+| `palisade.png` | Timber stockade with a watch tower | `works`, every tier (no redoubt was painted) |
+| `agent.png` | Agent's office with a flag | `agentOffice` |
+| `consignment.png` | Consignment office with a hanging scale | `consignment` |
+
+- **Every building line has its own picture** wherever a building is drawn: the street, the ring, the
+  catalogue and the build sheets, through the one table that names them (`BUILDING_PICTURE` in
+  `src/ui/pictures.ts`, which the settlement screen brief's "three sheets of six" was waiting for),
+  by tier where the table gives one. A tier without a painting draws its line's, and its name
+  carries the difference
+- **Every settlement on the map is drawn from paintings, in every era**, the player's and the rivals'
+  alike, and the box-and-roof kit goes. A dwelling by size and era, then the buildings that say what
+  the place is for, in the order `piecesFor` already gives, at most four, never reshuffled from one
+  draw to the next. The palisade stands among them once there are works. The wharf and the shipyard
+  stand on the shore side, facing the water. A rival's settlement differs from the player's only by
+  its banner and ring, and the Crew's are drawn from their own four
+- **One scale.** Gemini drew every painting to fill its square, so a cabin came back as wide as the
+  meeting house. Cut each so that its door is a colonist's height, so a cabin stands smaller than a
+  hall and a mill larger than both. The Crew's buildings are cut to the same scale
+- **The ground.** Each painting stands on a small patch of grass and dirt. On the map, soften that
+  patch into the terrain (fade its edge, or trim it to the footprint) so a settlement reads as
+  buildings on the land rather than islands; keep it where a building is shown on its own
+- **Weight.** The map's sheets carry the pictures at the size the map draws them, and load after the
+  first frame. The larger pictures the street and the sheets show are packed separately and loaded
+  when the settlement screen first opens, like the portraits. Neither is in the initial payload
+
 ## 6. Meeting, standing and good faith (phase 1)
 
 ### Contact and the meeting
@@ -447,10 +513,26 @@ pace table before and after. Record every value and the table in `DECISIONS.md`.
 - Gate: the pace table within tolerance, and a written playthrough of a whole small game by each of
   `taker` and `trader` in `/reports`, for the owner to read
 
-## 11. Polish (phase 6)
+## 11. Art and polish (phase 6)
 
-- Every painting placed where section 5 says, the rival and Crew settlements and wardens drawn, the
-  icons drawn
+Phase 6 runs as two sessions, the art first and then the polish.
+
+### The art
+
+- Every painting placed where section 5 says: the wardens where phase 5 left anything, and the
+  Crew's buildings in place of the ochre boxes (the hall at the centre, houses by size, frames where
+  they grow Bloom, the wall once they fortify)
+- The settlers' buildings (section 5) everywhere a building of the player's or a rival's is drawn:
+  the map in every era, the ring, the street, the catalogue and the build sheets. The box-and-roof
+  kit and the seven early era pictures go
+- The icons drawn
+- Gate: shots of the map at working and overview zoom showing a settlement just founded, a grown
+  one, a late one with a palisade and a wharf, a rival's and a Crew settlement, and the settlement
+  screen with its ring and street, each at 393 by 742 and 320 wide. Panning stays as smooth as it
+  was, and the initial payload stays inside the architecture brief's budget (section 4)
+
+### The polish
+
 - Every new sheet and card shot on a phone at 393 by 742 and at 320 wide, portrait and landscape, with
   a 20 pixel root font: nothing clips, nothing overlaps, every portrait crisp at device pixel ratio 2
   and 3. A rig, `scripts/shots-diplomacy.mjs`, modelled on `scripts/interface-pictures.mjs`, makes the
@@ -465,6 +547,8 @@ pace table before and after. Record every value and the table in `DECISIONS.md`.
   - the charter's colour swatch on the fall sheet and the meeting sheet reads as an empty box for The
     Sable Company, whose colour is near black: show the banner, or edge the swatch so it reads as a
     colour
+- What phases 4 and 5 left for here: the older dispatch lines decision 263 names ("A A battery is
+  now sworn" and the rest), and the titles that end in dots at 320 wide (decision 250)
 - The smoke checks pass three runs in a row (decision 237 made them reliable)
 
 ## 12. Lines
@@ -603,8 +687,8 @@ behind flags with working no-ops.
 5. **The Company and the declaration.** The assessor and counter-offers, the cut and the bounty
    reported, pledged ships, joined settlements fighting, bitter gates opening. Gate: the pace table,
    and the two written playthroughs
-6. **Polish.** Section 11. Gate: the full set of phone screenshots, the smoke checks, and the
-   commissioning session's review
+6. **Art and polish.** Section 11, in two sessions, the art first. Gate: the art's gate, the full set
+   of phone screenshots, the smoke checks, and the commissioning session's review
 
 ## 15. How to work
 
