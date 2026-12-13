@@ -21,6 +21,7 @@ import { section } from './sheets'
 import { partyBadge, partyColour } from './diplomacy'
 import type { App } from './app'
 import { crewMark } from './crew'
+import { gatesAtRisk } from '../sim/company'
 
 /** A mark on the meter as it is written: "+5", "−5", with a true minus. */
 const mark = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`
@@ -259,6 +260,8 @@ export function siegeMark(s: GameState, st: Settlement): { text: string; cls: st
   if (by !== null && holder === 0) return { text: `Besieged · ${plural(turnsToTerms(st), 'turn')}`, cls: 'theirs', hold: holdOf(st) }
   if (mine && st.bitter && st.bitter.until > s.turn) {
     const none = soldiersAt(s, 0, st.tile).length < C.war.fall.garrison
+    // once the charter is torn up, a wave that lands near it finds its gates open (section 10)
+    if (none && gatesAtRisk(s).includes(st)) return { text: 'Gates would open', cls: 'theirs', hold: null }
     return { text: none ? 'Bitter · no garrison' : `Bitter · ${plural(st.bitter.until - s.turn, 'turn')}`, cls: none ? 'theirs' : 'bitter', hold: null }
   }
   return null

@@ -17,7 +17,7 @@ import { createGame, applyAction } from '../src/sim/actions'
 import { C } from '../src/sim/constants'
 import { policyTurn, freshMilestones, noteMilestones, colonyWorth, type Stance } from '../src/sim/policy'
 import { nationalResolve } from '../src/sim/grievance'
-import { diplomacyOf, recordOf, charterParty, crewParty, agreementsWith, COMPANY } from '../src/sim/ledger'
+import { diplomacyOf, recordOf, agreementsWith, AGREED } from '../src/sim/ledger'
 import { partyInfo, standing, standingWord, allParties } from '../src/sim/diplomacy'
 
 const SEED = process.env.SEED ?? 'fairholm-playthrough'
@@ -28,6 +28,10 @@ const m = freshMilestones()
 const startPop = s.units.find(u => u.owner === 0 && u.kind === 'lander')?.aboard.length ?? 0
 const turns = C.session.sizes.small.turns
 const lines: string[] = []
+/** The lines that are diplomacy's: meetings, deals, raids and joinings, wars, demands and the
+ *  declaration, without the market, the builds and the spoilage between them. */
+const road: string[] = []
+const ROAD = /^You met |^You sent .* a gift|^You took .* offer|agreed: |has run its length|ultimatum|war on you|at war with|declared war|truce|siege|has fallen|^You kept |^You let the people|took its cut|raided |bounty|tribute|has joined you|asks to join|^You told .* not yet|posted a warden|sent a guide|will buy |demand|assessor|for the people who joined|charter is torn up|kept the pledge|put their ships|sent the wardens|opened its gates|recall fleet is spent|The Landing fell|wave of |landed .* units|sacked|An agent is stationed|: "|are tense toward|at peace with you again|stepped back from war|is yours\.|walked out|rode against|have armed the wardens|struck .* from your charter|silence as acceptance|warden .* (beaten|lost their horse)|have closed their gates|defence pact|good faith is the worse/
 const dispatchSeen = new Set<object>()
 const snapshots: string[] = []
 /** Whose face a line of the dispatch is shown with in the game, named here in its place. */
@@ -45,7 +49,11 @@ while (s.turn < turns) {
   applyAction(s, { t: 'endTurn' })
   noteMilestones(s, m, startPop)
   // the dispatch is capped, so the lines are copied out as they appear
-  for (const d of s.dispatch) if (!dispatchSeen.has(d)) { dispatchSeen.add(d); lines.push(`${String(d.turn).padStart(3)}  ${d.kind.padEnd(11)} ${face(d.party)}${d.text}${d.why ? `  (${d.why})` : ''}`) }
+  for (const d of s.dispatch) if (!dispatchSeen.has(d)) {
+    dispatchSeen.add(d)
+    lines.push(`${String(d.turn).padStart(3)}  ${d.kind.padEnd(11)} ${face(d.party)}${d.text}${d.why ? `  (${d.why})` : ''}`)
+    if (STANCE && (d.party !== undefined || ROAD.test(d.text)) && !/^Payment landed/.test(d.text)) road.push(`${String(d.turn).padStart(3)}  ${face(d.party)}${d.text}`)
+  }
   if (marks.includes(s.turn)) worth.push(`turn ${s.turn}: ${colonyWorth(s)}`)
   first('agreement', diplomacyOf(s).agreements.length > 0)
   first('raid', s.predecessors.some(p => (p.raids ?? 0) > 0))
@@ -58,6 +66,7 @@ while (s.turn < turns) {
   }
   if (s.declaration && (s.declaration.won || s.declaration.lost) && s.turn > (m.warOver ?? 0) + 3) break
 }
+worth.push(`the end, turn ${s.turn}: ${colonyWorth(s)}`)
 const after = (t: number | null) => t === null || m.founded === null ? 'never' : `turn ${t} (${t - m.founded} after founding)`
 const share = (t: number | null) => t === null ? 'never' : `turn ${t} (${Math.round(100 * t / turns)}% of the game)`
 const when = (key: string) => firsts[key] === undefined ? 'never' : share(firsts[key])
@@ -72,7 +81,7 @@ function diplomacy(): string[] {
     const was = p?.gone ? (p.gone.how === 'joined' ? `joined you on turn ${p.gone.turn}` : `taken on turn ${p.gone.turn}`)
       : p ? `${standingWord(s, id)}${p.raids ? `, raided ${p.raids === 1 ? 'once' : `${p.raids} times`}` : ''}${p.agent ? ', your agent lives there' : ''}`
       : info.kind === 'charter' ? `${s.charters[Number(id.split(':')[1])].relation}, standing ${standing(s, id)}` : `standing ${standing(s, id)}`
-    const terms = agreementsWith(s, id).map(a => a.term === 'purchase' ? `a standing purchase of ${a.good}` : a.term)
+    const terms = [...new Set(agreementsWith(s, id).map(a => a.term === 'purchase' ? `a standing purchase of ${a.good}` : a.term === 'floor' ? `the price of ${a.good} kept up` : AGREED[a.term]))]
     return `  ${(info.kind === 'crew' ? `${info.name} (${info.speaker}, the Crew)` : info.kind === 'charter' ? `${info.name} (${info.speaker})` : 'The Company (its assessor)').padEnd(38)} met turn ${String(r.met).padStart(3)}  ${was}${terms.length ? `; in force at the end: ${terms.join(', ')}` : ''}`
   })
   const dec = s.declaration
@@ -93,7 +102,6 @@ function diplomacy(): string[] {
     `  worth (gold, stores at the Company's price, 150 a person): ${worth.join(', ')}`,
   ]
 }
-void charterParty; void crewParty; void COMPANY
 const head = [
   `Fairholm, a small map, standard terms, seed ${SEED}, played by ${STANCE ? `the ${STANCE}: the competent policy, which ${STANCE === 'taker' ? 'takes what the Crew hold' : 'trades with the Crew and courts them'}` : 'the competent policy'} (src/sim/policy.ts).`,
   `${s.turn} turns of ${turns}. ${s.declaration?.won ? 'The charter is torn up and the fleet is spent: won.' : s.declaration?.lost ? 'The Landing fell: lost.' : 'The game ran its course without a war.'}`,
@@ -117,8 +125,9 @@ const head = [
   '',
   'Every twenty-five turns',
   ...snapshots.map(x => '  ' + x),
+  ...(STANCE ? ['', 'The road, in the dispatch\'s own words: who was met, what was agreed, what was taken or who joined, every demand and the declaration.', "A name in brackets is whose face the line is shown with in the game. Each line's reason is in the whole dispatch below.", ...road.map(x => '  ' + x)] : []),
   '',
-  'The dispatch',
+  STANCE ? 'The whole dispatch' : 'The dispatch',
 ]
 writeFileSync(OUT, [...head, ...lines].join('\n') + '\n')
 console.log(head.slice(0, 44).join('\n'))

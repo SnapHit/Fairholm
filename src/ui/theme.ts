@@ -275,6 +275,7 @@ export const TOKENS: Record<string, string> = {
   '--hold-ring-hole': '22px',
   '--sheet-max-h': '72vh',
   '--sheet-tall-h': '78vh',        // a first meeting: the speaker, their words and three answers over the bar
+  '--sheet-taller-h': '87vh',      // the assessor's demand: the same, and four answers; no place on the map to show above it
   '--runsum-max-h': '50vh',       // what the turns that ran on brought, at most half the screen
   '--bar-h': '56px',
   '--sheet-handle-h': '22px',

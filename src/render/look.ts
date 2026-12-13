@@ -436,6 +436,8 @@ export const UNIT_SPRITE = {
     raider: 'trader',
     cutter: 'trader',
     companyShip: 'trader',
+    // the mounted warden's drawing is named for its file, art/diplomacy/warden-mounted.png
+    mountedWarden: 'warden-mounted',
   } as Partial<Record<UnitKind, string>>,
   /** How tall a standing person is on the ground, in tiles. A little over half a tile: forty-odd
    *  device pixels at working zoom, which is where a person has to read as a person and not as a

@@ -1373,12 +1373,14 @@ function war(s: GameState, out: Problem[]) {
       // wave of the Company's that lands near it (build brief "diplomacy and conquest", section 10)
       const gates = gatesAtRisk(s).includes(st)
       const wave = gates ? s.declaration?.waves.find(wv => !wv.landed) : undefined
+      const rising = `${left === 1 ? 'One more turn' : `${left} more turns`} with no armed unit in it and ${crew ? 'they walk out, back to the Crew, with what is left of the hoard' : `it rises, and is ${from}'s again`}.`
       const open = !gates ? '' : wave
         ? ` A wave lands in ${plural(wave.turnsToLand, 'turn')}. If it comes ashore within ${C.company.gates.reach} tiles while ${st.name} stands like this, the gates open and the Company takes it without a fight.`
         : ` If a wave of the Company's comes ashore within ${C.company.gates.reach} tiles while it stands like this, the gates open and the Company takes it without a fight.`
       out.push({
         key: `garrison:${st.id}`, group: 'garrison', type: 1, title: gates ? `${st.name} would open its gates` : `${st.name} has no garrison`, short: gates ? 'Gates would open' : 'No garrison',
-        body: `Its people did not choose you, and are bitter for ${plural(st.bitter.until - s.turn, 'more turn')}. ${left === 1 ? 'One more turn' : `${left} more turns`} with no armed unit in it and ${crew ? 'they walk out, back to the Crew, with what is left of the hoard' : `it rises, and is ${from}'s again`}.${open} ${arms ? 'Its store holds arms enough to raise militia from one of its own people.' : `Its store holds too few arms to raise militia here. Bring an armed unit in: tap one, hold ${st.name} and let go.`}`,
+        // with the gates at risk the card leads with that, and what the turns would bring comes after
+        body: `Its people did not choose you, and are bitter for ${plural(st.bitter.until - s.turn, 'more turn')}.${gates ? `${open} Left alone, ${rising[0].toLowerCase()}${rising.slice(1)}` : ` ${rising}`} ${arms ? 'Its store holds arms enough to raise militia from one of its own people.' : `Its store holds too few arms to raise militia here. Bring an armed unit in: tap one, hold ${st.name} and let go.`}`,
         settlement: st.id, tile: st.tile, magnitude: 8 + st.bitter.idle * 4 + (gates ? 6 : 0), opens: 'settlement',
         choices: arms ? [{ label: 'Raise militia here', action: { t: 'equip', settlement: st.id, colonist: who, as: 'militia' } }] : [],
       })

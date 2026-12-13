@@ -16,7 +16,9 @@ import {
   partyInfo, allParties, knowledgeOf, ledger, standing, standingWord, giftProblem, giftNeeded, giftWorth, giftWeight,
   type PartyInfo, type LedgerEntry,
 } from '../sim/diplomacy'
-import { diplomacyOf, recordOf, agreementsWith, hasMet, partyOf, crewParty, AGREED, openMessage } from '../sim/ledger'
+import { diplomacyOf, recordOf, agreementsWith, hasMet, partyOf, crewParty, charterParty, COMPANY, AGREED, openMessage } from '../sim/ledger'
+import { demandTime, demandWords, demandChoices, countersMissing, pledgers, pledgeStops, wardensToField, bitterAndOpen, isPledgedShip } from '../sim/company'
+import type { Action } from '../sim/actions'
 import { termProblem } from '../sim/table'
 import { declareProblem } from '../sim/conquest'
 import { warSection, warLine } from './war'
@@ -114,6 +116,82 @@ export function meetingSheet(app: App, s: GameState, id: PartyId): HTMLElement {
     h('div', { class: 'mt-answers' }, script.answers.map((a, i) =>
       h('button', { class: 'answer', type: 'button', onClick: () => app.answerMeeting(i) }, h('b', {}, a.label), h('span', {}, a.effect)))),
     h('p', { class: 'mt-note' }, 'A first meeting is answered before the turn ends.'))
+}
+
+// ---- the assessor's demand ---------------------------------------------------------------------------
+
+/** The Company's demand, as its assessor brings it (build brief "diplomacy and conquest", sections
+ *  10 and 12): painted half-length as a first meeting's speaker is, his words, and the answers one
+ *  under the other, each with one line saying what it does: Accept, the two counter-offers where
+ *  each can be made, and Refuse. A counter that cannot be made is not offered, and says why below.
+ *  The card in the queue carries the same answers. */
+export function assessorSheet(app: App, s: GameState): HTMLElement {
+  const info = partyInfo(s, COMPANY)!
+  const band = h('div', { class: 'mt-band' },
+    h('span', { class: 'mt-portrait' }, portrait(info)),
+    h('div', { class: 'mt-who' },
+      h('div', { class: 'name' }, 'The assessor'),
+      h('div', { class: 'role' }, h('i', { class: 'swatch' }), 'The Company, for this coast'),
+      h('div', { class: 'where' }, demandTime(s))))
+  band.style.setProperty('--party', partyColour(info))
+  const answer = (c: { label: string; hint?: string; action: unknown }) => h('button', { class: 'answer', type: 'button', onClick: () => {
+    const open = (c.action as { counter?: string }).counter === 'time'
+    // time bought leaves the demand open, and the sheet says what is left; any other answer ends it
+    if (app.dispatch(c.action as Action, demandDone(c.action)) && !open) app.closeSheet()
+  } }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null)
+  const missing = countersMissing(s)
+  return h('div', { class: 'panel meeting demand' },
+    band,
+    h('p', { class: 'mt-words' }, `“${demandWords(s)}”`),
+    h('div', { class: 'mt-answers' }, demandChoices(s).map(answer)),
+    missing.length ? h('p', { class: 'mt-note left' }, missing.join(' ')) : null,
+    h('p', { class: 'mt-note' }, 'Silence is acceptance.'))
+}
+
+/** What an answer to the demand is called once given, for the toast that carries its Undo. */
+export function demandDone(action: unknown): string {
+  const a = action as { accept?: boolean; counter?: string }
+  return a.counter === 'goods' ? 'Part paid in goods' : a.counter === 'time' ? 'Time bought' : a.accept ? 'Demand accepted' : 'Demand refused'
+}
+
+/** What diplomacy pays out when the charter is torn up, on the declaration's sheet: ships that
+ *  are pledged and how much of the fleet they stop, the wardens of settlements that joined, and
+ *  any kept settlement that would open its gates. Before the declaration it says what would come;
+ *  after, what did. Null where there is nothing to say. */
+export function standsWithYou(s: GameState): HTMLElement | null {
+  const d = s.declaration
+  const declared = !!d?.declared
+  const rows: HTMLElement[] = []
+  const row = (lead: HTMLElement, title: string, sub: string, cls = '') => h('div', { class: 'stands-row' + (cls ? ' ' + cls : '') }, lead, h('span', { class: 'kn-main' }, h('span', { class: 'kn-name' }, title), h('span', { class: 'kn-sub' }, sub)))
+  if (declared) {
+    for (const p of d!.pledged ?? []) {
+      const ch = s.charters[p.charter]
+      const here = s.units.some(u => u.owner === ch.id && isPledgedShip(u))
+      rows.push(row(partyBadge(s, charterParty(ch.id)), `${ch.name} kept the pledge`, `${p.units === 1 ? 'One of the fleet' : `${p.units} of the fleet`} never sailed.${here ? ' Its ships lie off the Landing.' : ''}`))
+    }
+    if (!d!.pledged?.length && d!.intervened !== null && s.charters[d!.intervened]) rows.push(row(partyBadge(s, charterParty(d!.intervened)), `${s.charters[d!.intervened].name} came unasked`, 'Their ships stand between you and the Company.'))
+    for (const st of s.settlements) {
+      if (st.owner !== 0 || st.crewOf?.fielded === undefined) continue
+      const mineNow = s.units.filter(u => u.owner === 0 && u.home === st.id && (u.kind === 'warden' || u.kind === 'mountedWarden')).length
+      rows.push(row(partyBadge(s, crewParty(st.crewOf.crew)), `${st.name} sent its wardens`, mineNow ? `${plural(mineNow, 'warden')} in the field, yours to move.` : 'They have been beaten, and are home again.'))
+    }
+    if (!d!.pledged?.length && d!.intervened === null && !d!.won && !d!.lost) rows.push(h('p', { class: 'muted' }, `Nobody pledged their ships. A charter at peace with you may still send them as the war goes on: ${Math.min(100, Math.round(100 * d!.interventionProgress / C.military.interventionGrievance))} per cent of the grievance that would bring one.`))
+  } else {
+    const fleet = Math.max(3, Math.round(s.company.fleetStrength))
+    pledgers(s).forEach((ch, k) => {
+      const n = pledgeStops(fleet, k)
+      rows.push(row(partyBadge(s, charterParty(ch.id)), `${ch.name} has pledged its ships`, `They put out the day you declare: ${n === 1 ? 'one' : n} of the fleet's ${fleet} would never sail.`))
+    })
+    for (const w of wardensToField(s)) rows.push(row(partyBadge(s, crewParty(w.st.crewOf!.crew)), `${w.st.name} would send its wardens`, `${w.n === 1 ? (w.mounted ? 'One mounted warden' : 'One warden') : `${w.n} ${w.mounted ? 'mounted wardens' : 'wardens'}`}, yours to move from the day you declare.`))
+    if (!pledgers(s).length) rows.push(h('p', { class: 'muted' }, 'Nobody has pledged their ships. A charter that stands well with you may offer to, late in the game, or can be asked at the table.'))
+  }
+  // a kept settlement with nobody under arms inside: its gates would open to a wave
+  for (const st of s.settlements) {
+    if (!bitterAndOpen(s, st)) continue
+    rows.push(row(h('span', { class: 'badge blank', 'aria-hidden': 'true' }, icon('keys', 'pill')), `${st.name} would open its gates`, `Its people are bitter and nobody under arms is inside. A wave that lands within ${C.company.gates.reach} tiles takes it without a fight.`, 'warn'))
+  }
+  if (!rows.length) return null
+  return section(declared ? 'Who stands with you' : 'Who would stand with you', ...rows)
 }
 
 // ---- who you know ------------------------------------------------------------------------------------
@@ -278,6 +356,8 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
       : section('Moved most by', h('p', { class: 'temper' }, info.movedBy))))
   const problem = giftProblem(s, id)
   if (info.kind === 'company') {
+    const owed = Math.round(diplomacyOf(s).owed)
+    if (owed > 0) panel.append(h('p', { class: 'warned' }, `It is owed ${fmt(owed)} gold of its cut of what you took. That comes out of your next payment.`))
     panel.append(h('p', { class: 'muted' }, problem ?? ''))
     if (s.company.demand) panel.append(button('Its demand', () => app.open({ kind: 'demand' }), 'primary'))
     return panel

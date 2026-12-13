@@ -11,7 +11,7 @@ import { previewProduction, buildable, buildingName, storageCapacity, isCoastalS
 import { neighbours8, isLand, dist } from '../sim/worldgen'
 import { turnsToCoast, settlerFrom } from '../sim/autopilot'
 import { sellPrice, buyPrice, canConsign, isEmbargoed, freightLoss, consignPreview, dumpedGoods } from '../sim/market'
-import { maxMoves, cargoCapacity, equipCost, isHull, isArmed, unitAttack, unitDefence } from '../sim/units'
+import { maxMoves, cargoCapacity, equipCost, isHull, isArmed, isWarden, unitAttack, unitDefence } from '../sim/units'
 import { sightMask } from '../sim/fog'
 import { signatoryList, signatoryCost } from '../sim/grievance'
 import { predecessorStore, offerTerms } from '../sim/predecessors'
@@ -37,7 +37,8 @@ import { STORE_WARM, PLACE_BOX_REM, PLACE_TILES_SHOWN, RING_PICTURES_KEPT } from
 import { ringPixels } from './ring'
 import { RING_PICTURE } from '../render/look'
 import type { Action } from '../sim/actions'
-import { meetingSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection } from './diplomacy'
+import { meetingSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection, assessorSheet, partyBadge, standsWithYou } from './diplomacy'
+import { companyOn, faceOf, isPledgedShip } from '../sim/company'
 import { tableSheet, termSheet, waitingWord, inForceSection } from './table'
 import { aimSheet, fallSheet } from './war'
 import { hasMet, crewParty, charterParty, diplomacyOf } from '../sim/ledger'
@@ -853,7 +854,12 @@ function unitSheet(app: App, s: GameState, u: Unit): HTMLElement {
     !lander && u.colonist ? standingWords(u.colonist) : null,
     h('span', { class: 'moves' }, pips(u.moves, maxMoves(u), 'moves'), h('small', { 'aria-hidden': 'true' }, 'moves'), h('span', { class: 'sr' }, `${u.moves} of ${maxMoves(u)} moves left`)))
   const panel = h('div', { class: 'panel' }, heroHeader(app, unitPicture(u.kind, isHull(u.kind) || lander ? 'var(--hull-person)' : 'var(--hero-person)'), [T(app, u.kind, unitLabel(u.kind))], sub))
+  if (!mine && isPledgedShip(u)) { panel.append(h('p', { class: 'muted' }, `Here under ${whose}'s pledge, between you and the Company. It neither raids nor trades, and goes home when the war is over.`)); return panel }
   if (!mine) { panel.append(muted(`Attack ${unitAttack(u, 'open')}, defence ${unitDefence(u, !!here)}.`)); return panel }
+  if (isWarden(u.kind)) {
+    const from = u.home !== undefined ? s.settlements[u.home] : undefined
+    panel.append(h('p', { class: 'muted' }, `A warden of the Crew${from ? `, sent by ${from.name} when you declared` : ''}. Attack ${unitAttack(u, 'open')}, defence ${unitDefence(u, !!here)}: ${u.kind === 'mountedWarden' ? "an outrider's strength. Beaten, they lose the horse and fight on on foot" : `militia strength. Beaten, they go home${from ? ` to ${from.name}` : ''}`}.`))
+  }
   // the route plotted for it, or why there is none; otherwise how to plot one. Feel brief section 4
   const r = app.route && app.route.unit === u.id && !('ashore' in app.route) ? app.route : null
   if (r) panel.append(routeBlock(app, s, u, r))
@@ -1175,6 +1181,8 @@ function tileSheet(app: App, s: GameState, tile: number): HTMLElement {
 function demandSheet(app: App, s: GameState): HTMLElement {
   const d = s.company.demand
   if (!d) return h('div', { class: 'panel' }, header(app, 'No demand'), muted('The Company is not asking for anything at present.'))
+  // with the assessor, the demand is his: his face, his words and his counter-offers (src/ui/diplomacy.ts)
+  if (companyOn()) return assessorSheet(app, s)
   const left = d.turnOffered + C.market.demandDeadline - s.turn
   return h('div', { class: 'panel' }, heroHeader(app, icon('coin', 'hero'), [T(app, 'demand', 'A demand from the Company')], `${plural(Math.max(0, left), 'turn')} to answer; silence is acceptance`),
     h('p', {}, `The Company asks that the charge rise by ${Math.round(d.rise * 100)} points, to ${Math.round((s.company.charge + d.rise) * 100)} per cent of everything you consign.`),
@@ -1204,8 +1212,11 @@ function dispatchSheet(app: App, s: GameState): HTMLElement {
   const entries = s.dispatch.slice(-40).reverse()
   return h('div', { class: 'panel' }, header(app, [T(app, 'dispatch', 'The dispatch')], 'what moved, newest first'),
     entries.length ? entries.map(d => {
-      const lead = dispatchIcon(s, d.kind, d.text)
-      const el = h('div', { class: 'card small-card ' + d.kind + (lead ? ' led' : '') })
+      // a line that is somebody's doing is led by their face: the assessor's on the Company's cut
+      // and its bounty, a director's on ships sent, a speaker's on wardens fielded
+      const face = faceOf(s, d.party)
+      const lead = face ? partyBadge(s, face) : dispatchIcon(s, d.kind, d.text)
+      const el = h('div', { class: 'card small-card ' + d.kind + (lead ? ' led' : '') + (face ? ' faced' : '') })
       const main = h('div', { class: 'card-main' })
       if (lead) el.append(h('span', { class: 'card-lead' }, lead))
       el.append(main)
@@ -1389,12 +1400,16 @@ function declarationSheet(app: App, s: GameState): HTMLElement {
   for (let k = 0; k < drawn; k++) fleet.append(unitPicture('companyShip', 'var(--fleet-person)'))
   if (strength > FLEET_SHIPS_DRAWN) fleet.append(h('b', { class: 'more' }, `${strength} in all`))
   panel.append(section('The recall fleet', fleet, h('div', { class: 'meter-words' }, h('span', {}, 'Strength ', h('b', {}, String(strength)), '. It grows with every grievance gathered.'))))
+  // what diplomacy pays out at the declaration: ships pledged, wardens fielded, gates that would open
+  const stands = companyOn() ? standsWithYou(s) : null
   if (d?.declared) {
     panel.append(section('The war', ...d.waves.map(wv => h('div', { class: 'line wave' },
       h('span', { class: 'l' }, h('b', {}, `Wave ${wv.id}`), h('span', { class: 'soldiers' }, wv.units.map(u => unitPicture(u.kind, 'var(--wave-person)')))),
       h('span', { class: 'r' }, wv.landed ? 'landed' : `lands in ${plural(wv.turnsToLand, 'turn')}`))),
-      muted(`Intervention ${Math.round(d.interventionProgress)}`)))
+      stands ? muted(d.won ? 'The fleet is spent.' : d.lost ? 'The Landing fell.' : `${plural((s.company.fleetPool ?? []).length, 'Company unit')} still to come, in waves of about ${C.military.waveSize}.`) : muted(`Intervention ${Math.round(d.interventionProgress)}`)))
+    if (stands) panel.append(stands)
   } else {
+    if (stands) panel.append(stands)
     panel.append(h('p', { class: 'muted' }, 'Tearing up the charter ends consignments at the full rate and brings the fleet. It is never forced, and it can wait until you are ready.'))
     if (C.flags.fleet) panel.append(row(button('Declare', () => app.dispatch({ t: 'declare' }, 'Declared'), 'danger')))
     else panel.append(notYet(app, 'The declaration and the recall fleet'))

@@ -17,13 +17,18 @@
 // the main ones again at 320 wide and with the phone held sideways. PHASE=3 shoots phase 3's, war and
 // conquest, into shots/diplomacy/phase-3: declaring war with an aim, the war meter on a party's sheet
 // and in who you know, a siege on the map, the card of a settlement asking for terms, the sheet of
-// one that has fallen, peace terms at the table, a coalition in who you know, and a rising. The default
-// is phase 4's, the Crew's two roads and the ultimatum before war, into shots/diplomacy/phase-4: the
+// one that has fallen, peace terms at the table, a coalition in who you know, and a rising. PHASE=4
+// shoots phase 4's, the Crew's two roads and the ultimatum before war, into shots/diplomacy/phase-4: the
 // Crew settlement's sheet with take or trade, an offer to it, a guide, a warden posted, a settlement
 // asking to join and joined, a raid planned, its odds on the map and its result, the others
 // answering, a demand for tribute, a raid on outlying ground, a settlement taken and the story it
-// tells, and an ultimatum as a card, on its party's sheet and at the table. Phase 6 adds the 20 pixel
-// root font and a device pixel ratio of three.
+// tells, and an ultimatum as a card, on its party's sheet and at the table. The default is phase 5's,
+// the Company and the declaration, into shots/diplomacy/phase-5: the assessor's demand as it comes up
+// by itself and as a card, with its counter-offers; time bought; the Company's cut and its bounty in
+// the dispatch with his face; the declaration's sheet before and after, with who stands with you;
+// pledged ships lying off the Landing; the wardens of a settlement that joined, on the map and on
+// their card; and a kept settlement whose gates would open to a wave, and then do. Phase 6 adds the
+// 20 pixel root font and a device pixel ratio of three.
 //
 // Run with:  CHROMIUM=/opt/pw-browsers/chromium node scripts/shots-diplomacy.mjs
 //            ONLY=meeting shoots only the pictures whose name contains that (or any of a list
@@ -37,7 +42,7 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
 
-const PHASE = process.env.PHASE || '4'
+const PHASE = process.env.PHASE || '5'
 const OUT = process.env.OUT || `shots/diplomacy/phase-${PHASE}`
 const SEED = process.env.SEED || 'fairholm-diplomacy'
 const ONLY = process.env.ONLY || ''
@@ -1180,6 +1185,319 @@ for (const view of PHASE === '4' ? VIEWS : []) {
     note(`${view.name}: ${paid}`)
     if (/relation war/.test(paid)) problems.push('paying the ultimatum did not stop the war')
     await sheet('82d-party-after-paying', { kind: 'party', party: 'charter:1' }, null, true)
+  }
+  await ctx.close()
+}
+
+// ---- phase 5: the Company and the declaration ------------------------------------------------------
+
+for (const view of PHASE === '5' ? VIEWS : []) {
+  const tag = view.every ? '' : `${view.name}-`
+  const { ctx, page } = await open(view)
+  const g = await begin(page)
+  note(`${view.name}: turn ${g.turn}, ${g.home}, ${g.settlements} settlements, ${g.crew} settlements of the Crew`)
+  // Harrow by the answer that agrees a line, the other two bluntly, and each settlement of the Crew
+  // asked to trade
+  for (const id of g.targets) {
+    const open = await meet(page, id)
+    if (open !== id) { problems.push(`${view.name}: the meeting with ${id} did not open (${open})`); continue }
+    await answer(page, id === 'charter:1' ? 0 : 1)
+  }
+  const main = (name) => view.every || ['90', '90b', '92', '94', '95', '96', '97', '97b', '99a', '99b'].some(n => name.startsWith(n + '-'))
+  const queue = async (name, group) => {
+    if (!main(name)) return
+    await openSheet(page, { kind: 'queue' })
+    await page.evaluate((group) => {
+      const b = document.querySelector('#sheet.open .body')
+      const cards = [...b.querySelectorAll('.card')]
+      const c = cards.find(x => group && x.textContent.includes(group)) ?? cards.find(x => x.querySelector('.badge')) ?? cards[0]
+      if (c) b.scrollTop = Math.max(0, c.offsetTop - 8)
+    }, group)
+    await shoot(page, tag, name)
+  }
+  const sheet = async (name, spec, more = false) => {
+    if (!main(name)) return
+    await page.evaluate(({ spec }) => { const a = window.fairholm; a.closeSheet(); a.scene.cam.view.activeUnit = null; a.open(spec) }, { spec })
+    await shoot(page, tag, name, more && view.every)
+  }
+  /** The dispatch, scrolled to its first line that says something. */
+  const dispatch = async (name, words) => {
+    if (!main(name)) return
+    await page.evaluate(({ words }) => {
+      const a = window.fairholm
+      a.closeSheet()
+      a.open({ kind: 'dispatch' })
+      const b = document.querySelector('#sheet.open .body')
+      const cards = [...b.querySelectorAll('.card')]
+      const hits = cards.filter(x => words.some(k => x.textContent.includes(k)))
+      const c = hits[0]
+      if (c) b.scrollTop = Math.max(0, c.offsetTop - 60)
+    }, { words })
+    await shoot(page, tag, name)
+  }
+
+  // what play would have by the middle of a game, set by hand: stores and a purse. Then the
+  // Company's first demand, which a turn's end brings to the player the way play does
+  const staged = await rig(page, async (R) => {
+    const { s } = R
+    R.autoAnswer = true
+    R.crew = R.crew || await import('/src/sim/crew.ts')
+    R.rng = R.rng || await import('/src/sim/rng.ts')
+    R.war = R.war || await import('/src/sim/war.ts')
+    R.company = R.company || await import('/src/sim/company.ts')
+    R.settlement = R.settlement || await import('/src/sim/settlement.ts')
+    const w = s.world.width
+    const st = R.home()
+    st.buildings.storage = 3
+    Object.assign(st.stock, { linen: 36, cordage: 14, dye: 12, timber: 60, tooling: 22, horses: 40, arms: 60, flax: 20 })
+    s.charters[0].gold = 340
+    s.company.charge = 0.05
+    s.company.demandsAccepted = 0
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    for (const p of s.predecessors) { p.alarm = 0; p.closed = false }
+    R.land = (tile) => R.worldgen.neighbours8(w, s.world.height, tile).filter(n => R.worldgen.isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain' && !s.settlements.some(y => y.tile === n) && !s.predecessors.some(q => q.tile === n && !q.gone))
+    R.soldier = (owner, kind, tile, quality = 'raw') => { const u = R.units.makeUnit(s, owner, kind, tile, owner === 0 ? R.labour.makeColonist(s, 'free') : null); u.order = owner === 0 ? { kind: 'reserve' } : null; u.quality = quality; s.units.push(u); return u }
+    R.lucky = (action, ok) => {
+      for (let k = 1; k < 300; k++) {
+        const t = structuredClone(s)
+        t.rng.play = R.rng.playRng(k * 7919)
+        try { R.actions.applyAction(t, action) } catch (e) { return String(e.message) }
+        if (ok(t)) { s.rng.play = R.rng.playRng(k * 7919); R.actions.applyAction(s, action); return 'done' }
+      }
+      return 'never came out that way'
+    }
+    R.second = (id, name, pop) => {
+      const first = s.settlements.find(x => x.owner === id)
+      for (let r = 3; r < 9; r++) for (let i = 0; i < s.world.tiles.length; i++) {
+        if (R.worldgen.dist(w, i, first.tile) !== r || R.settlement.foundingProblem(s, i) !== null || R.land(i).length < 5) continue
+        const x = R.settlement.foundSettlement(s, i, id, [], name)
+        x.abstractPop = pop
+        x.nameChosen = true
+        x.seen = { turn: s.turn, pop, buildings: { ...x.buildings } }
+        for (const n of [i, ...R.worldgen.neighbours8(w, s.world.height, i)]) for (const m of [n, ...R.worldgen.neighbours8(w, s.world.height, n)]) s.world.tiles[m].explored = true
+        return x
+      }
+      return null
+    }
+    const crew = R.targets.filter(t => t.id.startsWith('crew:')).map(t => s.predecessors[Number(t.id.split(':')[1])])
+    // the settlement that joins is the one whose speaker leads the wardens (madder, mounted), with one
+    // that is on foot beside it in the pictures; the one raided is another
+    R.J = crew[2].id; R.K = crew[0].id; R.Rd = crew[1].id
+    // the first demand: the Company is not yet met, and is met at it
+    delete s.diplomacy.parties.company
+    s.company.demand = { turnOffered: s.turn, rise: 0.03, good: 'linen' }
+    R.actions.applyAction(s, { t: 'endTurn' })
+    s.company.demand.turnOffered = s.turn
+    R.led.record(s, 'company').met = s.turn
+    window.fairholm.demandShown = null
+    return `demand open, first ${R.company.firstDemand(s)}; choices ${R.company.demandChoices(s).map(c => c.label).join(', ')}`
+  })
+  note(`${view.name}: ${staged}`)
+
+  // 90: the assessor's demand, as it comes up by itself the first time
+  const up = await page.evaluate(() => window.fairholm.sheet.kind)
+  if (up !== 'demand') problems.push(`${view.name}: the first demand's sheet did not come up by itself (${up})`)
+  if (main('90-')) await shoot(page, tag, '90-assessor-demand', view.every)
+  // 90b: and as the card at the top of the queue, with the same answers
+  await queue('90b-card-demand', 'The Company demands')
+  // 91: time bought, through the sheet's own button. The demand waits, and the sheet says what is left
+  await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.open({ kind: 'demand' }) })
+  await page.evaluate(() => { [...document.querySelectorAll('#sheet .mt-answers .answer')].find(b => /Buy time/.test(b.textContent))?.click() })
+  const bought = await page.evaluate(() => `${window.fairholm.state.company.demand?.extended ?? 'NOT BOUGHT'}, sheet ${window.fairholm.sheet.kind}`)
+  note(`${view.name}: time bought: ${bought}`)
+  if (/NOT/.test(bought)) problems.push('time was not bought from the sheet')
+  if (view.every) await shoot(page, tag, '91-demand-time-bought', false, true)
+  // 91b: a demand with nothing to counter it with: the stores bare and the purse short
+  if (view.every) {
+    await rig(page, (R) => { R.keep = { stock: { ...R.home().stock }, gold: R.s.charters[0].gold, others: R.s.settlements.filter(x => x.owner === 0).map(x => ({ id: x.id, stock: { ...x.stock } })) }; for (const x of R.s.settlements) if (x.owner === 0) for (const k of Object.keys(x.stock)) if (k !== 'food' && k !== 'timber') x.stock[k] = 0; R.s.charters[0].gold = 20; delete R.s.company.demand.extended })
+    await sheet('91b-demand-no-counter', { kind: 'demand' })
+    await rig(page, (R) => { for (const o of R.keep.others) Object.assign(R.s.settlements[o.id].stock, o.stock); R.s.charters[0].gold = R.keep.gold; R.s.company.demand.extended = 12 })
+  }
+  // part paid in goods, through the card's own answer
+  const paid = await rig(page, (R) => {
+    const { s } = R
+    const c = R.company.demandChoices(s).find(x => x.label === 'Pay part in goods')
+    if (!c) return 'NO GOODS COUNTER'
+    R.actions.applyAction(s, c.action)
+    return s.dispatch[s.dispatch.length - 1].text
+  })
+  note(`${view.name}: ${paid}`)
+  if (/^NO/.test(paid)) problems.push('the goods counter was not offered')
+
+  // the cut and the bounty. A raid on a settlement of the Crew that gets through, and a settlement
+  // of Sable's that falls and is kept with the purse short, both by the game's own actions
+  const took = await rig(page, (R) => {
+    const { s } = R
+    const p = s.predecessors[R.Rd]
+    if (p.teaches === 'madder') p.teaches = 'flax'
+    const u = R.soldier(0, 'outrider', R.land(p.tile)[0], 'sworn')
+    R.actions.applyAction(s, { t: 'planCrew', crew: p.id, intent: 'raid' })
+    const raid = R.lucky({ t: 'attack', unit: u.id, tile: p.tile }, t => (t.predecessors[p.id].raids ?? 0) === 1)
+    s.units = s.units.filter(x => x !== u)
+    for (const ch of s.charters.slice(1)) for (const x of s.settlements.filter(y => y.owner === ch.id)) x.abstractPop = Math.max(x.abstractPop, 9)
+    const cross = s.settlements.find(x => x.owner === 3 && x.tile !== s.charters[3].landing) ?? R.second(3, 'Sable Cross', 7)
+    cross.abstractPop = 7
+    cross.seen = { turn: s.turn, pop: 7, buildings: { ...cross.buildings } }
+    R.cross = cross.id
+    R.actions.applyAction(s, { t: 'declareWar', party: 'charter:3', aim: { kind: 'take', settlement: cross.id } })
+    R.garrison = R.soldier(0, 'militia', R.land(cross.tile)[0])
+    R.war.settlementFalls(s, cross, 0, R.turn.makeContext(s), R.garrison)
+    s.charters[0].gold = 60
+    R.actions.applyAction(s, { t: 'fall', settlement: cross.id, choice: 'keep' })
+    // a payment lands, and the Company keeps what it is still owed out of it
+    const owed = s.diplomacy.owed
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+    return `raid ${raid}; ${cross.name} kept, owed ${owed}; bitter ${!!cross.bitter}`
+  })
+  note(`${view.name}: ${took}`)
+  // 93: the Company's own sheet says what it is still owed
+  if (view.every) await sheet('93-company-owed', { kind: 'party', party: 'company' }, true)
+  await rig(page, (R) => {
+    const { s } = R
+    s.company.payments.push({ due: s.turn + 1, gold: Math.round(s.diplomacy.owed) + 140, word: 0 })
+    // peace with Sable on the spot, so the pictures after are of the Company and not of that war
+    R.actions.applyAction(s, { t: 'endTurn' })
+    for (const m of [...s.diplomacy.messages]) R.led.closeMessage(s, m.id)
+  })
+  // 92: the dispatch: the demand paid in goods, the bounty and the cut, each with his face
+  await dispatch('92-dispatch-cut-and-bounty', ['took its cut', 'paid its bounty'])
+  if (view.every) await dispatch('92b-dispatch-demand-in-goods', ['paid part of the Company'])
+
+  // what stands with the player when the charter is torn up, brought about by the game's actions
+  // where it can be: a settlement of the Crew that joins, through its own word and the answer; a
+  // pledge of ships, set by hand as a deal at the table would set it; and the kept settlement
+  const ready = await rig(page, (R) => {
+    const { s } = R
+    const out = []
+    for (const id of [R.J, R.K]) {
+      const p = s.predecessors[id]
+      const party = `crew:${id}`
+      p.alarm = 0
+      p.agent = true
+      p.agentSince = s.turn - R.crew.joiningAgentTurns(s)
+      R.led.record(s, party).lines = R.led.record(s, party).lines.filter(l => !l.key.startsWith('heard') && l.key !== 'company')
+      R.led.remember(s, party, 'staged', 'Years of fair dealing', 12, 400)
+      s.diplomacy.struck = null
+    }
+    R.actions.applyAction(s, { t: 'endTurn' })
+    for (const id of [R.J, R.K]) {
+      const m = R.led.openMessage(s, `crew:${id}`)
+      if (!m) { out.push(`NO WORD from ${s.predecessors[id].name}: ${R.crew.joining(s, s.predecessors[id], R.dip.standing(s, 'crew:' + id)).lines.filter(l => !l.ok).map(l => l.text).join('; ')}`); continue }
+      R.actions.applyAction(s, { t: 'answerWord', message: m.id, choice: 0 })
+      s.charters[0].gold = Math.max(s.charters[0].gold, 400)
+      const due = R.led.openMessage(s, 'company')
+      if (due) R.actions.applyAction(s, { t: 'answerWord', message: due.id, choice: 0 })
+      out.push(`${s.predecessors[id].name} joined`)
+    }
+    R.led.agree(s, 'charter:1', 'pledge', 0, { by: 'them', open: true })
+    // the garrison of the kept settlement walks off, and a turn passes
+    s.units = s.units.filter(u => u !== R.garrison)
+    const cross = s.settlements[R.cross]
+    if (!cross.bitter) cross.bitter = { until: s.turn + 44, from: 3, idle: 0 }
+    cross.bitter.idle = 0
+    s.company.fleetStrength = 18
+    for (const x of s.settlements) if (x.owner === 0) x.resolve = 1
+    s.charters[0].unlocked.fleet = true
+    s.charters[0].gold = 480
+    return out.join('; ') + `; ${cross.name} bitter, owner ${cross.owner}`
+  })
+  note(`${view.name}: ${ready}`)
+  if (/NO WORD/.test(ready)) problems.push(`a settlement did not ask to join: ${ready}`)
+
+  // 94: the declaration's sheet before it is made: who would stand with you, and what would not hold
+  await sheet('94-declaration-before', { kind: 'declaration' }, true)
+  if (main('94-')) {
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const r = b?.querySelector('.stands-row'); if (r) b.scrollTop = Math.max(0, r.offsetTop - 80) })
+    await shoot(page, tag, '94b-declaration-who-would-stand')
+  }
+  // declared, by the sheet's own button
+  await page.evaluate(() => { const a = window.fairholm; a.closeSheet(); a.open({ kind: 'declaration' }) })
+  await page.evaluate(() => { [...document.querySelectorAll('#sheet .btn')].find(b => /^Declare$/.test(b.textContent.trim()))?.click() })
+  const declared = await page.evaluate(() => { const s = window.fairholm.state; return `${s.declaration?.declared ? 'declared' : 'NOT DECLARED'}; pledged ${JSON.stringify(s.declaration?.pledged ?? null)}; pool ${s.company.fleetPool?.length}; wardens ${s.units.filter(u => u.owner === 0 && (u.kind === 'warden' || u.kind === 'mountedWarden')).map(u => u.kind).join(',')}; ships ${s.units.filter(u => u.pledged !== undefined).map(u => u.tile).join(',')}` })
+  note(`${view.name}: ${declared}`)
+  if (/NOT DECLARED/.test(declared)) problems.push('the declaration was not made from its sheet')
+  const at = await page.evaluate(() => {
+    const s = window.fairholm.state, R = window.rig
+    const ship = s.units.find(u => u.pledged !== undefined)
+    const J = s.settlements[s.predecessors[R.J].gone.settlement], K = s.settlements[s.predecessors[R.K].gone.settlement]
+    return { landing: R.home().tile, ship: ship?.tile ?? null, shipId: ship?.id ?? null, J: J.tile, K: K.tile, wardenJ: s.units.find(u => u.home === J.id)?.id ?? null, wardenK: s.units.find(u => u.home === K.id)?.id ?? null, cross: s.settlements[R.cross].tile }
+  })
+  // 95: the pledged ships, lying off the Landing the day the charter is torn up
+  if (at.ship === null) problems.push('no pledged ship lies off the Landing')
+  else {
+    await mapAt(page, at.landing)
+    if (main('95-')) await shoot(page, tag, '95-pledged-ships-off-the-landing')
+    if (view.every) {
+      await page.evaluate((tile) => window.fairholm.lookAt(tile), at.ship)
+      await shoot(page, tag, '95b-pledged-ship-card')
+      await page.evaluate((id) => { const a = window.fairholm; a.deselect(); a.open({ kind: 'unit', id }) }, at.shipId)
+      await shoot(page, tag, '95c-pledged-ship-sheet')
+    }
+  }
+  // 96: the dispatch of that turn: the pledge kept, and the wardens sent, each with a face
+  await dispatch('96-dispatch-declaration', ['kept the pledge', 'sent the wardens'])
+  // 97: the wardens of a settlement that joined, as units on the map, and one chosen: its card
+  if (at.wardenJ === null) problems.push('no warden was fielded')
+  else {
+    await mapAt(page, at.J)
+    if (main('97-')) await shoot(page, tag, '97-wardens-on-the-map')
+    await page.evaluate((id) => { const a = window.fairholm; a.select(id) }, at.wardenJ)
+    if (main('97b-')) await shoot(page, tag, '97b-warden-card')
+    if (view.every) {
+      await page.evaluate((id) => { const a = window.fairholm; a.open({ kind: 'unit', id }) }, at.wardenJ)
+      await shoot(page, tag, '97c-mounted-warden-sheet')
+      // a warden on foot, walked a tile out of its settlement by the game's own move, and chosen
+      const walked = await rig(page, (R) => {
+        const { s } = R
+        const u = s.units.find(x => x.home === s.predecessors[R.K].gone.settlement)
+        if (!u) return 'NO WARDEN ON FOOT'
+        const to = R.land(u.tile).find(n => !s.units.some(x => x.tile === n))
+        u.moves = 1
+        R.actions.applyAction(s, { t: 'moveUnit', unit: u.id, path: [to] })
+        return `${u.kind} at ${u.tile}, ${to}`
+      })
+      note(`${view.name}: ${walked}`)
+      await mapAt(page, at.K)
+      await page.evaluate((id) => { const a = window.fairholm; a.select(id) }, at.wardenK)
+      await shoot(page, tag, '97d-warden-on-foot-card')
+      await page.evaluate((id) => { const a = window.fairholm; a.open({ kind: 'unit', id }) }, at.wardenK)
+      await shoot(page, tag, '97e-warden-sheet')
+      await mapAt(page, at.K, 70)
+      await shoot(page, tag, '97f-warden-close')
+      await mapAt(page, at.J, 70)
+      await shoot(page, tag, '97g-mounted-warden-close')
+    }
+  }
+  // 98: the declaration's sheet after: who stands with you
+  if (view.every) {
+    await sheet('98-declaration-after', { kind: 'declaration' }, true)
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); const r = b?.querySelector('.stands-row'); if (r) b.scrollTop = Math.max(0, r.offsetTop - 80) })
+    await shoot(page, tag, '98b-declaration-who-stands')
+  }
+  // 99a: the kept settlement with no garrison: its mark on the map and its card say the gates would open
+  await mapAt(page, at.cross)
+  if (view.every) await shoot(page, tag, '99-gates-would-open-on-the-map')
+  await queue('99a-card-gates-would-open', 'would open its gates')
+  // a wave, set down by hand where the fleet's own would be, comes ashore beside it as the turn ends
+  const opened = await rig(page, (R) => {
+    const { s } = R
+    const cross = s.settlements[R.cross]
+    const shore = R.land(cross.tile)[0]
+    const d = s.declaration
+    d.waves.push({ id: d.nextWaveId++, units: [{ kind: 'regulars', quality: 'raw' }, { kind: 'regulars', quality: 'raw' }, { kind: 'horse', quality: 'raw' }], target: shore, at: shore, turnsToLand: 1, landed: false, excluded: [] })
+    R.actions.applyAction(s, { t: 'endTurn' })
+    return `${cross.name}: owner ${cross.owner}; ${s.dispatch.filter(x => /opened its gates/.test(x.text)).pop()?.text ?? 'NO GATES OPENED'}`
+  })
+  note(`${view.name}: ${opened}`)
+  if (/NO GATES/.test(opened)) problems.push('the gates did not open')
+  // 99b: the dispatch says so, with the assessor's face; 99c: the place on the map, theirs again
+  await dispatch('99b-dispatch-gates-opened', ['opened its gates'])
+  if (view.every) { await mapAt(page, at.cross); await shoot(page, tag, '99c-gates-opened-on-the-map') }
+  // 99d: who you know, with the Company as it stands after all this
+  if (view.every) {
+    await openSheet(page, { kind: 'known' })
+    await page.evaluate(() => { const b = document.querySelector('#sheet.open .body'); b.scrollTop = b.scrollHeight })
+    await shoot(page, tag, '99d-known-company')
   }
   await ctx.close()
 }

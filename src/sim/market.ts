@@ -11,7 +11,7 @@ import { wordForValue } from './labour'
 import { chance, int } from './rng'
 import { isCoastalSettlement, storageCapacity, surplusRuleFor } from './settlement'
 import { demandAnswered, COMPANY } from './ledger'
-import { companyOn, points, demandLeft, demandWords, demandChoices, goodsForDemand, goodsWords, riseInGoods, counterProblem, buyTime, type Counter } from './company'
+import { companyOn, points, demandLeft, demandTime, demandWords, demandChoices, goodsForDemand, goodsWords, riseInGoods, counterProblem, buyTime, type Counter } from './company'
 import { isBlockaded } from './military'
 
 export function initMarket(charters: number): Market {
@@ -368,7 +368,7 @@ export const marketSystem: System = {
       const face = companyOn()
       out.push({
         key: 'demand', group: 'demand', type: 2, title: `The Company demands ${points(d.rise)} points more on its charge`, short: "The Company's demand",
-        body: face ? `\u201c${demandWords(s)}\u201d ${turns[0].toUpperCase()}${turns.slice(1)}. Silence is acceptance.`
+        body: face ? `\u201c${demandWords(s)}\u201d ${demandTime(s)}. Silence is acceptance.`
           : `Accept and the charge rises to ${points(s.company.charge + d.rise)} per cent for good. Refuse and ${d.good} is struck from your charter. ${turns}.`,
         magnitude: 10, since: d.turnOffered, opens: 'demand', ...(face ? { party: COMPANY } : {}),
         choices: demandChoices(s),

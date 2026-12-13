@@ -2,13 +2,13 @@
  "texture": "units.png",
  "size": [
   1024,
-  512
+  1024
  ],
  "note": "personPx is how tall a standing person is in that piece; ground anchor at the feet, wheels or keel; waterline where a hull sits in the water; profiles face left as drawn",
  "pieces": {
   "battery": {
-   "x": 750,
-   "y": 267,
+   "x": 189,
+   "y": 427,
    "w": 168,
    "h": 86,
    "anchorX": 86,
@@ -17,8 +17,8 @@
    "facing": "left"
   },
   "colonist": {
-   "x": 565,
-   "y": 267,
+   "x": 4,
+   "y": 427,
    "w": 60,
    "h": 144,
    "anchorX": 29.6,
@@ -27,8 +27,8 @@
    "facing": "front"
   },
   "company-regular": {
-   "x": 629,
-   "y": 267,
+   "x": 68,
+   "y": 427,
    "w": 57,
    "h": 144,
    "anchorX": 28.1,
@@ -37,7 +37,7 @@
    "facing": "front"
   },
   "hauler": {
-   "x": 271,
+   "x": 606,
    "y": 267,
    "w": 290,
    "h": 144,
@@ -47,7 +47,7 @@
    "facing": "left"
   },
   "improver": {
-   "x": 513,
+   "x": 691,
    "y": 4,
    "w": 80,
    "h": 167,
@@ -57,8 +57,8 @@
    "facing": "front"
   },
   "lander": {
-   "x": 597,
-   "y": 4,
+   "x": 4,
+   "y": 267,
    "w": 331,
    "h": 156,
    "anchorX": 149.6,
@@ -68,7 +68,7 @@
    "waterline": 133
   },
   "lighter": {
-   "x": 4,
+   "x": 339,
    "y": 267,
    "w": 263,
    "h": 156,
@@ -79,8 +79,8 @@
    "waterline": 148.2
   },
   "militia": {
-   "x": 690,
-   "y": 267,
+   "x": 129,
+   "y": 427,
    "w": 56,
    "h": 144,
    "anchorX": 27.5,
@@ -108,6 +108,26 @@
    "personPx": 86.4,
    "facing": "left",
    "waterline": 231.6
+  },
+  "warden": {
+   "x": 900,
+   "y": 267,
+   "w": 73,
+   "h": 144,
+   "anchorX": 29.6,
+   "anchorY": 144,
+   "personPx": 144,
+   "facing": "front"
+  },
+  "warden-mounted": {
+   "x": 513,
+   "y": 4,
+   "w": 174,
+   "h": 194,
+   "anchorX": 102.3,
+   "anchorY": 194,
+   "personPx": 144,
+   "facing": "left"
   }
  }
 }

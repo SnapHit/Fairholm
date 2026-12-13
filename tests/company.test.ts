@@ -23,7 +23,7 @@ import { warWith, settlementFalls, companyCutOf } from '../src/sim/war'
 import { aimChoices } from '../src/sim/conquest'
 import { hoardOf, wardensOf, joiningAgentTurns } from '../src/sim/crew'
 import {
-  companyOn, points, demandLeft, firstDemand, goodsForDemand, goodsWords, riseInGoods, counterProblem, demandWords, demandChoices, countersMissing,
+  companyOn, points, demandLeft, demandTime, firstDemand, goodsForDemand, goodsWords, riseInGoods, counterProblem, demandWords, demandChoices, countersMissing,
   pledgers, pledgeStops, wardensToField, gatesAt, gatesAtRisk, bitterAndOpen, faceOf,
 } from '../src/sim/company'
 import { allProblems } from '../src/sim/problems'
@@ -145,7 +145,7 @@ describe("the assessor's demand", () => {
     expect(card.opens).toBe('demand')
     expect(card.title).toBe('The Company demands 3 points more on its charge')
     expect(demandWords(s)).toBe("I'm the Company's assessor for this coast. Your charge is going up 3 points. I can take part of it in goods, or give you time, at a price.")
-    expect(card.body).toBe(`“${demandWords(s)}” ${C.market.demandDeadline} turns to answer. Silence is acceptance.`)
+    expect(card.body).toBe(`“${demandWords(s)}” ${C.market.demandDeadline} more turns to answer. Silence is acceptance.`)
     expect(card.choices.map(c => c.label)).toEqual(['Accept', 'Pay part in goods', 'Buy time', 'Refuse'])
     expect(card.choices.every(c => !!c.hint)).toBe(true)
     expect(card.choices[0].hint).toBe('The charge rises from 5 to 8 per cent, for good.')
@@ -224,7 +224,8 @@ describe("the assessor's demand", () => {
     expect(s.company.demand).toMatchObject({ extended: 12 })
     expect(demandLeft(s)).toBe(left + 12)
     expect(s.company.charge).toBe(0.05)
-    expect(said(s, /^You paid the assessor 60 gold for time\. The demand waits 12 turns more: 16 to answer\.$/)!.party).toBe(COMPANY)
+    expect(said(s, /^You paid the assessor 60 gold for time\. The demand waits 12 turns more\.$/)!.party).toBe(COMPANY)
+    expect(demandTime(s)).toBe('16 more turns to answer')
     // once a demand: it is not offered again, and is refused if asked for
     s.charters[0].gold = 500
     expect(demandChoices(s).map(c => c.label)).toEqual(['Accept', 'Refuse'])
@@ -233,6 +234,7 @@ describe("the assessor's demand", () => {
     // the demand is still open through every turn that was bought, and silence then accepts
     for (let i = 0; i < left + 12; i++) { endTurn(s); expect(s.company.demand).not.toBeNull() }
     expect(demandLeft(s)).toBe(0)
+    expect(demandTime(s)).toBe('This is the last turn to answer')
     endTurn(s)
     expect(s.company.demand).toBeNull()
     expect(s.company.charge).toBeCloseTo(0.08)

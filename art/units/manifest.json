@@ -81,5 +81,21 @@
   "personPx": 86.4,
   "facing": "left",
   "waterline": 231.6
+ },
+ "warden": {
+  "source": "../../diplomacy/warden.png",
+  "w": 73,
+  "h": 144,
+  "people": 1.0,
+  "personPx": 144.0,
+  "facing": "front"
+ },
+ "warden-mounted": {
+  "source": "../../diplomacy/warden-mounted.png",
+  "w": 174,
+  "h": 194,
+  "people": 1.35,
+  "personPx": 144.0,
+  "facing": "left"
  }
 }

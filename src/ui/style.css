@@ -302,6 +302,7 @@ body {
 }
 /* a first meeting stands taller, so its answers are all in view over the bar (DECISIONS.md 216) */
 #sheet.tall, #sheet.fallen { max-height: var(--sheet-tall-h); }
+#sheet.taller { max-height: var(--sheet-taller-h); }
 /* the settlement screen and anything else that wants the whole display */
 #sheet.full { top: 0; max-height: none; border-radius: 0; }
 #sheet.full .grip { display: none; }
@@ -1436,3 +1437,15 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .siege-mark.below span { margin-bottom: 0; margin-top: var(--space-2); }
 .story-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .story-line .btn { margin-top: 0; }
+
+/* ---- the Company and the declaration (build brief "diplomacy and conquest", section 10) ------- */
+/* The assessor's demand is a first meeting's sheet; a counter-offer that cannot be made says why,
+   set left under the answers. */
+.mt-note.left { text-align: left; }
+/* The declaration's sheet: who stands with you, a row a party, led by its badge. */
+.stands-row { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-4) 0; }
+.stands-row + .stands-row { border-top: var(--line-hair) solid var(--line-soft); }
+.stands-row .kn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stands-row .kn-name { font-weight: var(--weight-strong); }
+.stands-row .kn-sub { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
+.stands-row.warn .kn-name { color: var(--warn); }

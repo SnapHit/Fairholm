@@ -50,8 +50,9 @@ import { TurnRunner, queueKeys } from './turns'
 import * as Save from '../io/save'
 import * as Telemetry from '../io/telemetry'
 import { term } from './glossary'
-import { partyBadge } from './diplomacy'
+import { partyBadge, demandDone } from './diplomacy'
 import { diplomacyOf, recordOf } from '../sim/ledger'
+import { companyOn, firstDemand } from '../sim/company'
 import type { PartyId, Deal } from '../sim/state'
 import { setDraft } from './table'
 
@@ -128,6 +129,9 @@ export class App {
   private meetingShown: PartyId | null = null
   /** The fallen settlement whose sheet is up, and those whose sheet has come up by itself already. */
   private fallShown: number | null = null
+  /** The Company's first demand whose sheet has been put in front of the player, by the turn it
+   *  came: the assessor is met at it, and his sheet comes up by itself once. */
+  private demandShown: number | null = null
   private fallsSeen = new Set<number>()
 
   constructor(root: HTMLElement, state: GameState, resumed: boolean, notice: string | null = null) {
@@ -543,6 +547,25 @@ export class App {
     this.turns.stop()
     this.open({ kind: 'fall', settlement: next })
     this.showAboveSheet(st.tile)
+  }
+
+  /** Put the assessor in front of the player at the Company's first demand, at which he is met: his
+   *  sheet over the map, once, when the screen is free. Unlike a first meeting it need not be
+   *  answered before the turn ends: a demand has its own deadline, and silence is acceptance. Put
+   *  away, its card in the queue carries the same answers. Later demands are cards only. */
+  showDemand() {
+    const d = this.state.company.demand
+    if (!d || !companyOn() || !firstDemand(this.state)) {
+      if (!d && this.sheet.kind === 'demand' && this.demandShown !== null) this.closeSheet()
+      if (!d) this.demandShown = null
+      return
+    }
+    if (this.demandShown === d.turnOffered || this.meetingOpen() !== null) return
+    if (this.heldFor !== null || this.overlayEl.classList.contains('show') || this.opening?.showing) return
+    if (this.sheetShowing() && this.sheet.kind !== 'queue') return
+    this.demandShown = d.turnOffered
+    this.turns.stop()
+    this.open({ kind: 'demand' })
   }
 
   /** Sit down at the table with a party: with a deal already on it where one is given (their own
@@ -1420,6 +1443,7 @@ export class App {
     // a meeting that opened behind the settlement screen comes up once the map is back
     this.showMeeting()
     this.showFall()
+    this.showDemand()
   }
 
   /** Whether the sheet is showing at all. At rest it is not, and the map is the whole screen. */
@@ -1618,6 +1642,7 @@ export class App {
     this.renderAudio()
     this.showMeeting()
     this.showFall()
+    this.showDemand()
   }
 
   renderHud() {
@@ -1748,6 +1773,7 @@ export class App {
     // a meeting that opened while the move was being drawn comes up now that it has been
     this.showMeeting()
     this.showFall()
+    this.showDemand()
   }
 
   private sheetHeld(): boolean {
@@ -1766,6 +1792,7 @@ export class App {
     this.sheetEl.classList.toggle('open', showing)
     this.sheetEl.classList.toggle('full', full)
     this.sheetEl.classList.toggle('tall', showing && (this.sheet.kind === 'meeting' || this.sheet.kind === 'table' || this.sheet.kind === 'term' || this.sheet.kind === 'war'))
+    this.sheetEl.classList.toggle('taller', showing && this.sheet.kind === 'demand' && companyOn())
     this.sheetEl.classList.toggle('fallen', showing && this.sheet.kind === 'fall')
     // every sheet over the map, a unit's full detail included, goes away with a tap on the map: the
     // map is reached again with that one tap, and the card the detail grew from comes back
@@ -1864,6 +1891,11 @@ export class App {
       actions.classList.add('answers')
       for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.dispatch(c.action as Action, c.label)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
       actions.append(button(g.group === 'fall' ? 'Show it' : 'Open their sheet', () => this.openItem(single), 'small ghost'))
+    } else if (single && g.group === 'demand' && single.party !== undefined) {
+      // the assessor's demand: its answers, each with what it does, the same as on his sheet
+      actions.classList.add('answers')
+      for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.dispatch(c.action as Action, demandDone(c.action))) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
+      actions.append(button('Hear him out', () => this.openItem(single), 'small ghost'))
     } else if (single && single.key.startsWith('word:')) {
       // word with a deadline: its answers, each with what it does, and the table for an offer
       actions.classList.add('answers')

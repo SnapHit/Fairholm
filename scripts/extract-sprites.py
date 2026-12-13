@@ -365,6 +365,12 @@ UNITS = [
     # scripts/key-board.py (lighter.jpg 3 137)
     dict(name='lighter', source='lighter.png', people=1.8, facing='left', keyed=True,
          resolution=0.6, waterline=712),
+    # the Crew's wardens, fielded as the player's units by a settlement that joined (build brief
+    # "diplomacy and conquest", sections 5 and 10). Painted on flat magenta and keyed off it by
+    # scripts/key-magenta.py with --peel 4, so only the scale is applied here: a person, and a
+    # rider the outrider's height
+    dict(name='warden', source='../../diplomacy/warden.png', people=1.0, keyed=True),
+    dict(name='warden-mounted', source='../../diplomacy/warden-mounted.png', people=1.35, facing='left', keyed=True),
 ]
 
 # Buildings drawn one to a picture, cut to the early settlement sheet's scale (the cabin's wall is

@@ -29,7 +29,7 @@
 import * as THREE from 'three'
 import type { GameState, Unit, UnitKind } from '../sim/state'
 import { hex, type RGB } from './palette'
-import { UNITS, UNIT_SPRITE, LIGHT, ARRIVAL, hexRgb } from './look'
+import { UNITS, UNIT_SPRITE, BUILD, LIGHT, ARRIVAL, hexRgb } from './look'
 import { surfaceMaterial, displayColour, type LightUniforms } from './shading'
 import type { Occluder } from './shadow'
 import { buildBillboards, quadGeometry, type AtlasManifest, type AtlasPiece, type Billboard } from './billboards'
@@ -42,8 +42,8 @@ const clamp = (v: number, reach: number) => (v < -reach ? -reach : v > reach ? r
 function formOf(kind: UnitKind): Form {
   switch (kind) {
     case 'colonist': case 'improver': return 'disc'
-    case 'militia': return 'square'
-    case 'outrider': return 'long'
+    case 'militia': case 'warden': return 'square'
+    case 'outrider': case 'mountedWarden': return 'long'
     case 'battery': case 'damagedBattery': case 'siegeTrain': case 'damagedSiegeTrain': return 'wedge'
     case 'hauler': return 'rect'
     case 'lighter': case 'trader': case 'raider': case 'cutter': case 'companyShip': case 'lander': return 'hull'
@@ -241,6 +241,9 @@ export function buildUnits(
     const company = u.kind === 'regulars' || u.kind === 'horse' || u.kind === 'siegeTrain' || u.kind === 'damagedSiegeTrain' || u.kind === 'companyShip'
     if (company) return [0.16, 0.14, 0.16]
     if (u.kind === 'raider' && !u.flagged) return [0.3, 0.3, 0.3]
+    // a warden of the Crew keeps the Crew's ring, whoever it stands with (build brief "diplomacy
+    // and conquest", section 5): its card says whose it is
+    if (u.kind === 'warden' || u.kind === 'mountedWarden') return hex(BUILD.predecessorRing)
     return u.owner === 0 ? hex(s.charters[0].colour) : hex(s.charters[u.owner]?.colour ?? '#444444')
   }
 

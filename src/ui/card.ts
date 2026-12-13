@@ -103,7 +103,8 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
   const actions: HTMLElement[] = []
   const lander = u.kind === 'lander'
   const card: Card = {
-    title: unitLabel(u.kind),
+    // a mounted warden's name with its article is a word too long for the card beside its moves
+    title: u.kind === 'mountedWarden' ? 'Mounted warden' : unitLabel(u.kind),
     // the lander's tag is its aboard count, and a tap on it chooses the next one off; everything
     // else wears its moves
     tag: lander ? `${u.aboard.length} aboard` : `${u.moves}/${maxMoves(u)} moves`,
@@ -150,6 +151,8 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
   } else {
     if (u.colonist) bits.push(standingWords(u.colonist))
     else if (!isHull(u.kind)) bits.push(u.quality)
+    // a warden of the Crew says where it came from, and that it is the player's now
+    if ((u.kind === 'warden' || u.kind === 'mountedWarden') && u.home !== undefined && s.settlements[u.home]) bits.push(`sent by ${s.settlements[u.home].name}, yours to move`)
     if (u.order) bits.push(u.order.kind === 'explore' && u.order.until === 'site' ? 'looking for ground to found on' : u.order.kind === 'explore' && isHull(u.kind) ? 'exploring the water near home' : ORDER_WORDS[u.order.kind])
     const cargo = cargoWords(u)
     if (cargo) bits.push(cargo)
@@ -210,8 +213,9 @@ export function tileCard(app: App, s: GameState, tile: number): Card {
   const st = s.settlements.find(x => x.tile === tile && x.owner !== 0 && (!fog || settlementKnown(x)))
   const whose = (owner: number) => owner === -1 ? 'the Company' : s.charters[owner]?.name ?? 'a rival'
   if (foe) {
-    card.title = foe.owner > 0 ? `${s.charters[foe.owner]?.name ?? 'A rival'}'s ${unitLabel(foe.kind).replace(/^(A|An|The) /, '').toLowerCase()}` : unitLabel(foe.kind)
-    card.line = cap(`${whose(foe.owner)} · attack ${unitAttack(foe, 'open')}, defence ${unitDefence(foe, !!st)}`)
+    card.title = foe.pledged !== undefined ? 'A pledged ship' : foe.owner > 0 ? `${s.charters[foe.owner]?.name ?? 'A rival'}'s ${unitLabel(foe.kind).replace(/^(A|An|The) /, '').toLowerCase()}` : unitLabel(foe.kind)
+    card.line = foe.pledged !== undefined ? cap(`${whose(foe.owner)} · between you and the Company`)
+      : cap(`${whose(foe.owner)} · attack ${unitAttack(foe, 'open')}, defence ${unitDefence(foe, !!st)}`)
     return card
   }
   if (st) {

@@ -35,11 +35,18 @@ const list = (parts: string[]) => parts.length <= 1 ? parts.join('') : `${parts.
 
 // ---- the demand, and its two counter-offers ----------------------------------------------------------
 
-/** How many turns are left to answer the demand that is open, counting this one. */
+/** How many turns after this one the demand that is open can still be answered on: at nought,
+ *  this turn is the last, and silence when it ends is acceptance. */
 export function demandLeft(s: GameState): number {
   const d = s.company.demand
   if (!d) return 0
   return d.turnOffered + C.market.demandDeadline + (d.extended ?? 0) - s.turn
+}
+
+/** The time left to answer, as the card and the sheet say it. */
+export function demandTime(s: GameState): string {
+  const left = demandLeft(s)
+  return left <= 0 ? 'This is the last turn to answer' : left === 1 ? 'One more turn to answer' : `${left} more turns to answer`
 }
 
 /** Whether this is the first demand, at which the assessor is met. */
@@ -114,8 +121,7 @@ export function buyTime(s: GameState, ctx: TurnContext) {
   const T = C.company.time
   s.charters[0].gold -= T.gold
   d.extended = T.turns
-  const left = demandLeft(s)
-  ctx.log({ kind: 'company', party: COMPANY, text: `You paid the assessor ${T.gold} gold for time. The demand waits ${T.turns} turns more: ${left} to answer.`, why: 'Time is bought once a demand. When it runs out, silence is still acceptance.' })
+  ctx.log({ kind: 'company', party: COMPANY, text: `You paid the assessor ${T.gold} gold for time. The demand waits ${T.turns} turns more.`, why: 'Time is bought once a demand. When it runs out, silence is still acceptance.' })
 }
 
 /** What the assessor says when he brings a demand: his own introduction the first time. */
@@ -140,7 +146,7 @@ export function demandChoices(s: GameState): QueueChoice[] {
   const shielded = s.company.embargoShield > 0
   const refuse: QueueChoice = {
     label: companyOn() ? 'Refuse' : `Refuse, lose ${d.good}`,
-    hint: shielded ? 'Your signatory blocks the embargo that would follow. Your people remember the refusal as grievance.' : `The Company strikes ${d.good} from your charter: you can no longer consign it. Your people remember the refusal as grievance.`,
+    hint: shielded ? 'Your signatory blocks the embargo that would follow. Your people remember the refusal as grievance.' : `The Company strikes ${d.good} from your charter, and your people remember the refusal as grievance.`,
     action: { t: 'answerDemand', accept: false },
   }
   if (!companyOn()) return [accept, refuse]
