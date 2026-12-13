@@ -149,7 +149,10 @@ export class Input {
       }
       if (this.panning) {
         const dt = Math.max(1, now - this.lastMoveT)
-        this.vel = [(x - p.x) / dt * 16, (y - p.y) / dt * 16]
+        // smoothed over the last few moves, so one late jitter as the finger lifts cannot fling
+        // the map the wrong way (decision 284)
+        const k = C.feel.velocitySmoothing
+        this.vel = [this.vel[0] * k + (x - p.x) / dt * 16 * (1 - k), this.vel[1] * k + (y - p.y) / dt * 16 * (1 - k)]
         this.cam.panPixels(x - p.x, y - p.y)
       }
     } else if (this.pointers.size === 2 && this.pinching) {

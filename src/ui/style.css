@@ -71,7 +71,9 @@ body {
   font-size: var(--text-body); font-weight: var(--weight-medium);
   text-shadow: var(--shadow-text); pointer-events: auto;
   padding-right: calc(var(--speaker) + var(--space-4));
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* the goal wraps onto a second line rather than ending in dots (decision 283) */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; text-wrap: balance;
 }
 /* the state wraps onto a second line rather than being cut off, so a reader with a large system
    font loses nothing. The speaker sits in the corner and is two lines tall: keep clear of it. */

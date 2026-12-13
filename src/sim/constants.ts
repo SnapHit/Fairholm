@@ -1032,7 +1032,8 @@ export const C = {
     lodCull: 40,               // section 2, hysteretic
     lodRestore: 48,
     zoom: { fit: 0, overview: 16, working: 44, detail: 72, min: 6, max: 110 },
-    momentumDecay: 0.92,       // per frame
+    momentumDecay: 0.95,       // per frame; a flick glides on for about a second (decision 284)
+    velocitySmoothing: 0.5,    // the share of the last velocity a new move keeps, so a flick reads its last few moves
     momentumStop: 0.02,
     rubberBand: 0.35,
     openingOverhang: 4,        // tiles the camera may pass the map's edge while the lander is at sea

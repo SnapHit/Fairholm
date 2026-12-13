@@ -5868,6 +5868,21 @@ bar and under a toast and the return screen. Its tap is its own (the map is not 
 page, and its press goes no further), and a held move let go over it moves nothing, as over the
 top strip or the bar.
 
+### 283. The goal at the top wraps rather than ending in dots
+
+On a phone held upright the goal line ("Get The Landing fed. Put people on food and timber.") ran
+past the width and ended in dots, so its second half could not be read. It now wraps onto a second
+line, balanced, and stops at two.
+
+### 284. A flick carries the map the way the finger went
+
+The owner found panning clunky: after a drag the map snapped back the wrong way. The momentum on
+release moved the camera with the finger's velocity where a drag moves it against it, so every flick
+glided backwards. Momentum now moves the map the way the finger went, the velocity is smoothed over
+the last few moves so one jitter as the finger lifts cannot turn it round, and it decays at 0.95 a
+frame instead of 0.92, so a quick flick glides on for about a second (`C.feel.momentumDecay`,
+`C.feel.velocitySmoothing`).
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

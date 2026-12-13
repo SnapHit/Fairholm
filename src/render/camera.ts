@@ -142,8 +142,9 @@ export class MapCamera {
     const v = this.view
     let moving = false
     if (Math.abs(this.vx) > C.feel.momentumStop || Math.abs(this.vz) > C.feel.momentumStop) {
-      v.cx += this.vx / v.zoom
-      v.cz += this.vz / v.zoom
+      // the finger's velocity: the map keeps moving the way the finger did, as panPixels moves it
+      v.cx -= this.vx / v.zoom
+      v.cz -= this.vz / v.zoom
       this.vx *= C.feel.momentumDecay
       this.vz *= C.feel.momentumDecay
       moving = true
