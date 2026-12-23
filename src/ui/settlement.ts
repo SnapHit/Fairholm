@@ -21,6 +21,7 @@ import { SETTLE_MS, STORE_WARM } from './theme'
 import { ringView, terrainLayers, tileFigures } from './ring'
 import { townView } from './town'
 import { goodMark } from './pictures'
+import { GROWN_FOR } from './glossary'
 import { icon, type IconName } from './icons'
 import { fillBar } from './meters'
 import {
@@ -167,6 +168,18 @@ function goodOnShelf(app: App, st: Settlement, g: GoodFill): HTMLElement {
   )
 }
 
+/** What the people out on the ground here are growing or digging, and what it is for: one line, for
+ *  the good most of them are on, which opens the good. Food and timber need no saying, and with
+ *  nobody on anything else there is no line (decision 287). */
+function grownFor(app: App, st: Settlement): HTMLElement | null {
+  const on = new Map<TileGood, number>()
+  for (const c of st.colonists) if (c.job.kind === 'tile' && GROWN_FOR[c.job.good]) on.set(c.job.good, (on.get(c.job.good) ?? 0) + 1)
+  const top = [...on].sort((a, b) => b[1] - a[1])[0]
+  if (!top) return null
+  return h('button', { class: 'st-grown', type: 'button', onClick: () => app.open({ kind: 'goodActions', settlement: st.id, good: top[0] }) },
+    goodMark(top[0], 'pill'), h('span', {}, GROWN_FOR[top[0]]!), h('i', { 'aria-hidden': 'true' }, '›'))
+}
+
 /** The shelf: Market at its head, as the coin and the word, then every good the settlement holds or
  *  touches this turn. It scrolls sideways. */
 function goodsView(app: App, s: GameState, st: Settlement): HTMLElement {
@@ -193,7 +206,8 @@ export function settlementScreen(app: App, s: GameState, st: Settlement): HTMLEl
   const head = header(app, s, st, own.length > 1)
   const ring = ringView(app, s, st, ringCells(s, st), dests.tiles, tileFigures(app, s, st, settling))
   const town = townView(app, s, st, pick, dests.lines, settling)
-  const body = h('div', { class: 'st-body' }, ring, town, goodsView(app, s, st))
+  const grown = grownFor(app, st)
+  const body = h('div', { class: 'st-body' + (grown ? ' with-grown' : '') }, ring, grown, town, goodsView(app, s, st))
   const screen = h('div', { class: 'settlement' }, head, notesLine(app, s, st, pick), body)
   // the header's menu goes away with a tap anywhere else on the screen
   screen.addEventListener('pointerdown', (e: Event) => {

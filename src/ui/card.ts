@@ -5,7 +5,7 @@
 // Two lines, what it is and the one thing worth knowing now, and at most three actions that fit
 // the moment: Found here when it can, Save and Cancel while a circuit is planned. Movement has no
 // control here: a hold aims the route, the line says what it is, and letting go moves (DECISIONS.md
-// 163). Everything else is behind More, which opens the full sheet. End turn stays where it is.
+// 163), but for stepping off the lander and back on, which have a button each (DECISIONS.md 286). Everything else is behind More, which opens the full sheet. End turn stays where it is.
 
 import type { GameState, Unit, UnitOrder } from '../sim/state'
 import type { NoRoute } from '../sim/route'
@@ -13,7 +13,7 @@ import { unitLabel } from '../sim/queue'
 import { maxMoves, unitAttack, unitDefence, isHull } from '../sim/units'
 import { neighbours8, isLand } from '../sim/worldgen'
 import { foundingProblem } from '../sim/settlement'
-import { siteReport } from '../sim/autopilot'
+import { siteReport, exploreWay } from '../sim/autopilot'
 import { lineCrossedAt } from '../sim/actions'
 import { tileOffers, tileYield } from '../sim/labour'
 import { sightMask, unitVisible, settlementKnown } from '../sim/fog'
@@ -30,7 +30,7 @@ export interface Card {
   title: string
   tag: string | null
   /** What a tap on the tag does, where it does anything: the lander's aboard count chooses the next
-   *  one off, so a hold on the shore and a release sends them ashore. */
+   *  one off, to be sent onto a shore chosen on the map. */
   tagAction?: () => void
   line: string
   warn: boolean
@@ -89,7 +89,7 @@ function noRouteWords(s: GameState, u: Unit, r: NoRoute): string {
   if (r.problem === 'landerAshore') {
     if (r.shore === null) return 'The lander goes ashore by founding. Sail in beside that shore first.'
     const problem = foundingProblem(s, r.shore)
-    const who = u.aboard.length > 0 ? ` Tap the aboard count to send one of them to look about.` : ''
+    const who = u.aboard.length > 0 ? ` Send a scout puts one of them off there to look about.` : ''
     // what a settlement here would have, before it is founded: food, forest for timber, water (decision 205)
     return problem ? `Not here: ${problem}.${who}` : `${cap(tileWords(tileLook(s, r.shore)).toLowerCase())}: ${siteReport(s, r.shore).words}. Found here beaches the lander.${who}`
   }
@@ -107,7 +107,7 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
     title: u.kind === 'mountedWarden' ? 'Mounted warden' : unitLabel(u.kind),
     // the lander's tag is its aboard count, and a tap on it chooses the next one off; everything
     // else wears its moves
-    tag: lander ? `${u.aboard.length} aboard` : `${u.moves}/${maxMoves(u)} moves`,
+    tag: lander ? `${u.aboard.length} aboard, ${plural(u.moves, 'move')}` : `${u.moves}/${maxMoves(u)} moves`,
     tagAction: lander && u.aboard.length > 0 ? () => app.choosePassenger(u.id) : undefined,
     line: '',
     warn: false,
@@ -118,6 +118,10 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
   const target = lander && app.foundTarget !== null && neighbours8(w, h, u.tile).includes(app.foundTarget) ? app.foundTarget : null
   const canFound = target !== null && foundingProblem(s, target) === null && u.aboard.length > 0
   const found = () => button('Found here', () => { void app.found(u.id, target!) }, 'go')
+  // someone put off on the shore looked at, to go and see what is inland. The last one aboard stays,
+  // since the lander cannot found without anyone (More still lets them go): DECISIONS.md 286
+  const canScout = target !== null && u.aboard.length > 1 && s.world.tiles[target].terrain !== 'mountain'
+  const scout = () => button('Send a scout', () => { app.sendAshore(u.id, target!) })
 
   if (r) {
     // the route under the finger, or why there is none after a release that moved nothing: the
@@ -127,6 +131,7 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
       const shore = r.shore
       card.warn = shore === null || !canFound
       if (shore !== null && canFound) actions.push(found())
+      if (shore !== null && canScout) actions.push(scout())
     }
     return card
   }
@@ -138,13 +143,15 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
 
   const bits: string[] = []
   if (lander) {
-    bits.push(`${u.moves}/${maxMoves(u)} moves`)
     if (target !== null) {
       const problem = foundingProblem(s, target)
       const site = problem ? null : siteReport(s, target)
-      bits.push(problem ? `the shore ${bearing(w, u.tile, target)} is ${problem}` : `shore ${bearing(w, u.tile, target)}: ${site!.words}`)
-      if (site?.poor) card.warn = true
+      // every shore beside it is marked on the map, and a tap on a mark looks at that one (285)
+      if (app.shoreMarks().length > 1) bits.push('tap a ring to choose the spot')
+      bits.push(problem ? `the shore ${bearing(w, u.tile, target)} is ${problem}` : `${bearing(w, u.tile, target)}: ${site!.poor ? `food ${site!.food}, no forest to build with` : site!.words}`)
+      if (problem || site?.poor) card.warn = true
       if (canFound) actions.push(found())
+      if (canScout) actions.push(scout())
     } else if (neighbours8(w, h, u.tile).some(n => isLand(s.world.tiles[n]) && s.world.tiles[n].explored)) {
       bits.push('no shore here to found on')
     } else bits.push(u.moves > 0 ? (app.mustSail() !== null ? 'press and hold the ring on the water, then let go' : 'press and hold where you want to sail, then let go') : 'no moves left: end the turn to sail on')
@@ -168,6 +175,12 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
       if (site.poor || crossed) card.warn = true
       actions.push(button('Found here', () => { void app.found(u.id, u.tile) }, 'go'))
     }
+    if (u.kind === 'colonist' && !u.order) {
+      // off to see the unseen by itself, only where there is some it can walk to
+      if (exploreWay(s, u)?.path?.length) actions.push(button('Explore', () => { app.dispatch({ t: 'setUnitOrder', unit: u.id, order: { kind: 'explore' } }, 'Exploring') }))
+      const boat = s.units.find(x => x.owner === 0 && x.kind === 'lander' && neighbours8(w, h, x.tile).includes(u.tile))
+      if (boat) actions.push(button('Go aboard', () => { app.goAboard(u.id, boat.id) }))
+    }
   }
   // the lander's stores are in its detail: they go ashore with the founding and are not news
   card.line = cap(bits.join(' · '))
@@ -184,7 +197,7 @@ export function passengerCard(app: App, s: GameState, lander: Unit): Card {
   const card: Card = {
     title: next ? `${personTitle(next)}, aboard` : 'No one aboard',
     tag: null,
-    line: 'Hold the shore beside the lander, and let go to send them ashore.',
+    line: app.shoreMarks().length > 1 ? 'Tap a ring to choose where they step off.' : 'They step off onto the marked shore.',
     warn: false,
     actions,
     more: () => app.openMore({ kind: 'unit', id: lander.id }, lander.tile),
@@ -193,6 +206,8 @@ export function passengerCard(app: App, s: GameState, lander: Unit): Card {
     card.line = routeLine(s, lander, r)
     card.warn = !r.ok
   }
+  const target = app.foundTarget
+  if (!r && target !== null) actions.push(button('Send ashore', () => { app.sendAshore(lander.id, target, app.passenger?.aboard ?? null) }, 'go'))
   actions.push(button('Stay aboard', () => app.select(lander.id), 'ghost'))
   return card
 }

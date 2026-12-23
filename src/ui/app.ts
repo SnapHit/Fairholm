@@ -41,7 +41,7 @@ import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
@@ -97,6 +97,8 @@ export class App {
   foundTarget: number | null = null
   /** Where to hold, shown on the water to a player whose lander has not sailed this turn. */
   coachEl!: HTMLElement
+  /** The marks on the shore beside the lander: every place it could beach or put someone off. */
+  shoreEl!: HTMLElement
   /** The five lines over the opening shot, while they are up. */
   opening: Opening | null = null
   /** Whether the queue is showing its list rather than just its top item. */
@@ -151,7 +153,13 @@ export class App {
     // pointerdown rather than click: a tap on the map that opens a sheet puts the scrim up under
     // the finger before the browser's click arrives, and a click handler here closed the sheet
     // the same tap had opened. A dismissing tap begins on the scrim; the browser's click does not
-    this.scrim = h('div', { id: 'scrim', onPointerdown: () => this.closeSheet() })
+    this.scrim = h('div', { id: 'scrim', onPointerdown: (e: PointerEvent) => {
+      // with the lander's detail up, a tap on a marked shore above it looks at that shore instead
+      const r = this.canvas.getBoundingClientRect()
+      const mark = this.sheet.kind === 'unit' ? this.shoreMarkAt(fromClient(e.clientX - r.left), fromClient(e.clientY - r.top)) : null
+      if (mark !== null) this.chooseShore(mark)
+      else this.closeSheet()
+    } })
     this.sheetBody = h('div', { class: 'body' })
     this.sheetEl = h('div', { id: 'sheet' }, h('div', { class: 'grip' }), this.sheetBody)
     this.queuebar = h('div', { id: 'queuebar' })
@@ -159,11 +167,12 @@ export class App {
     this.runEl = h('div', { id: 'runsum' })
     this.ring = h('div', { id: 'holdring' })
     this.coachEl = h('div', { id: 'coach', 'aria-hidden': 'true' }, h('i', { class: 'pulse' }), h('span', { class: 'say' }, 'Hold here'))
+    this.shoreEl = h('div', { id: 'shore', 'aria-hidden': 'true' })
     this.overlayEl = h('div', { id: 'overlay' })
     this.audioStrip = h('div', { id: 'audio' })
     // the full screen button last, so the stylesheet can place it by what is showing before it
     this.fullscreenEl = mountFullscreen(root)
-    root.append(this.canvas, this.hud, this.coachEl, this.audioStrip, this.scrim, this.sheetEl, this.queuebar, this.runEl, this.ring, this.toastEl, this.overlayEl, this.fullscreenEl)
+    root.append(this.canvas, this.hud, this.shoreEl, this.coachEl, this.audioStrip, this.scrim, this.sheetEl, this.queuebar, this.runEl, this.ring, this.toastEl, this.overlayEl, this.fullscreenEl)
     this.attachSheetSwipe()
     // the shell never scrolls: it hides its overflow, but a browser bringing a control into view, or
     // a focused field, can still scroll it, and then every tap lands a little off the map it meant
@@ -172,7 +181,7 @@ export class App {
     this.stacks = mountStackCounts(root, this.scene)
     this.sieges = mountSiegeMarks(root, this.scene)
     this.routeLayer = mountRouteLayer(root, this.scene)
-    this.scene.onFrame = () => { this.stacks.place(); this.sieges.place(); this.routeLayer.place(); this.placeCoach() }
+    this.scene.onFrame = () => { this.stacks.place(); this.sieges.place(); this.routeLayer.place(); this.placeCoach(); this.placeShore() }
     this.music = new MusicPlayer(state.settings.audio)
     this.music.onChange = (a) => { this.state.settings.audio = { ...this.state.settings.audio, ...a }; this.renderAudio() }
     this.input = new Input(this.canvas, this.scene.cam, {
@@ -671,6 +680,9 @@ export class App {
     this.aimNotice = null
     // planning a circuit or a patrol: every tap on the map is a stop, and nothing else happens
     if (this.authoring) { this.authoringTap(p.tile, p.settlement); return }
+    // a marked shore beside the chosen lander: look at that one, whatever picture lies over it
+    const mark = this.shoreMarkAt(px, py)
+    if (mark !== null) { this.chooseShore(mark); return }
     // any other tap puts a plotted route away first
     const hadRoute = this.route !== null
     if (hadRoute) this.clearRoute(false)
@@ -857,6 +869,58 @@ export class App {
     this.coachEl.style.top = `${sy}px`
   }
 
+  /** The shore beside the chosen lander, every tile of it that someone could stand on: where it can
+   *  beach, and where a scout can be put off. Empty while anything else is chosen (DECISIONS.md 285). */
+  shoreMarks(): number[] {
+    const s = this.state
+    const u = this.scene.cam.view.activeUnit !== null ? s.units.find(x => x.id === this.scene.cam.view.activeUnit) : undefined
+    if (!u || u.owner !== 0 || u.kind !== 'lander' || !u.aboard.length || this.opening?.showing) return []
+    return neighbours8(s.world.width, s.world.height, u.tile).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].explored && s.world.tiles[n].terrain !== 'mountain')
+  }
+
+  /** The marked shore under a point of the map, or null: the nearest mark within half a tile, or a
+   *  finger's width where the tiles are smaller. A mark is drawn over the lander's picture and is
+   *  tapped before it. */
+  private shoreMarkAt(px: number, py: number): number | null {
+    const w = this.state.world.width
+    let best: number | null = null
+    let near = Math.max(SHORE_TAP_PX, this.scene.cam.view.zoom / 2)
+    for (const t of this.shoreMarks()) {
+      const [x, y] = this.scene.cam.worldToScreen((t % w) + 0.5, Math.floor(t / w) + 0.5)
+      const d = Math.hypot(x - px, y - py)
+      if (d < near) { near = d; best = t }
+    }
+    return best
+  }
+
+  /** Look at a marked shore: the one Found here and Send a scout would use. Nothing is committed. */
+  private chooseShore(tile: number) {
+    if (this.route !== null) this.clearRoute(false)
+    this.aimAt(tile)
+    this.renderQueueBar()
+    this.renderSheet()
+    this.afterSelect()
+    this.placeShore()
+  }
+
+  /** The marks kept over their tiles as the map moves: a ring on each shore, and a flag on the one
+   *  looked at. Not while a finger aims, or while anything is being drawn moving. */
+  placeShore() {
+    const marks = this.aim || this.scene.moving || this.scene.beaching ? [] : this.shoreMarks()
+    const key = marks.map(t => `${t}${t === this.foundTarget ? '*' : ''}`).join(',')
+    if (this.shoreEl.dataset.key !== key) {
+      this.shoreEl.dataset.key = key
+      this.shoreEl.replaceChildren(...marks.map(t => h('span', { class: 'mark' + (t === this.foundTarget ? ' on' : ''), 'data-tile': String(t) }, h('i', {}))))
+    }
+    if (!marks.length) return
+    const w = this.state.world.width
+    marks.forEach((t, i) => {
+      const [x, y] = this.scene.cam.worldToScreen((t % w) + 0.5, Math.floor(t / w) + 0.5)
+      const el = this.shoreEl.children[i] as HTMLElement
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+    })
+  }
+
   /** The orange button while the lander must sail: the lander chosen, the map brought round to it and
    *  the ring, the ring pulsing again and the phone buzzing, and the card saying what to do. */
   showSailing() {
@@ -923,7 +987,7 @@ export class App {
     this.aimFounding()
     this.renderQueueBar()
     this.afterSelect()
-    this.keepInView(u.tile)
+    this.keepUnitInView(u.tile)
   }
 
   /** More, from the card: the full detail, with what it is about kept on the map above it. */
@@ -957,6 +1021,11 @@ export class App {
     if (off) this.select(off.id)
     else { this.renderQueueBar(); this.afterSelect() }
     return true
+  }
+
+  /** Back aboard the lander from the shore beside it, and the lander chosen, ready to sail or found. */
+  goAboard(unitId: number, landerId: number) {
+    if (this.dispatch({ t: 'embark', unit: unitId, lander: landerId }, 'Came aboard')) this.select(landerId)
   }
 
   /** Let the chosen unit, passenger or tile go, and give the queue bar back. */
@@ -1001,10 +1070,11 @@ export class App {
     const shore = neighbours8(w, h, u.tile).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].explored)
     if (this.foundTarget !== null && shore.includes(this.foundTarget)) return
     const legal = shore.filter(n => foundingProblem(s, n) === null).sort((a, b) => siteScore(s, b) - siteScore(s, a))
-    const t = legal[0] ?? null
+    // with nowhere to found, somewhere a scout could still step off
+    const t = legal[0] ?? this.shoreMarks()[0] ?? null
     if (t === this.foundTarget) return
     this.foundTarget = t
-    this.scene.foundPreview = t === null ? null : { tile: t, legal: true }
+    this.scene.foundPreview = t === null ? null : { tile: t, legal: legal.length > 0 }
     this.scene.updateOverlay(s)
     this.scene.requestDraw()
   }
@@ -1146,6 +1216,19 @@ export class App {
     const f = this.freeArea()
     const m = C.feel.routeEndHitPx
     if (sx < f.left + m || sx > f.right - m || sy < f.top + m || sy > f.bottom - m) this.showAboveSheet(tile)
+  }
+
+  /** Keep the chosen unit in view, and for the lander every shore it could be sent to as well: a
+   *  marked shore off the edge of the screen is one the player does not know is there. */
+  private keepUnitInView(tile: number) {
+    const w = this.state.world.width
+    const f = this.freeArea()
+    const out = this.shoreMarks().some(t => {
+      const [x, y] = this.scene.cam.worldToScreen((t % w) + 0.5, Math.floor(t / w) + 0.5)
+      return x < f.left + SHORE_TAP_PX || x > f.right - SHORE_TAP_PX || y < f.top + SHORE_TAP_PX || y > f.bottom - SHORE_TAP_PX
+    })
+    if (out) this.showAboveSheet(tile)
+    else this.keepInView(tile)
   }
 
   /** Keep the selected unit and the whole of a plotted route on the free map: nothing moves if it is
@@ -1372,7 +1455,7 @@ export class App {
         this.releaseUi()
         this.afterSelect()
         const at = this.state.units.find(x => x.id === unitId)
-        if (at && this.scene.cam.view.activeUnit === unitId) this.keepInView(at.tile)
+        if (at && this.scene.cam.view.activeUnit === unitId) this.keepUnitInView(at.tile)
         resolve(true)
       })
     })
@@ -1656,6 +1739,7 @@ export class App {
     this.renderHud()
     this.renderQueueBar()
     this.placeCoach()
+    this.placeShore()
     this.renderSheet()
     this.renderAudio()
     this.showMeeting()
@@ -1996,7 +2080,8 @@ export class App {
       const word = m[1]
       const key = word.toLowerCase()
       const t = term(key)
-      if (t) {
+      // a dye shop is a building, not the dye: only the good itself is a link
+      if (t && !text.startsWith(' shop', m.index + word.length)) {
         out.push(text.slice(last, m.index))
         const link = h('span', { class: 'term', onClick: (e: Event) => { e.stopPropagation(); this.open({ kind: 'glossary', key }) } }, word)
         out.push(isGood(key) && key !== 'gold' ? h('span', { class: 'ic-word' }, goodMark(key), link) : link)

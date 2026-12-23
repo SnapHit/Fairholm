@@ -64,6 +64,21 @@ export function siteReport(s: GameState, tile: number): { food: number; forest: 
   return { food, forest, river, unseen, words, poor }
 }
 
+/** Where a unit on foot told to explore would head next: the nearest unseen land, and the way there, or
+ *  null where there is none to see or no way to it. The order in src/sim/orders.ts and the card's Explore read the
+ *  same thing, so the card never offers what would do nothing (DECISIONS.md 194, 286). */
+export function exploreWay(s: GameState, u: Unit): { to: number; path: number[] | null } | null {
+  const w = s.world.width
+  let best = -1, bd = 1e9
+  for (let i = 0; i < s.world.tiles.length; i++) {
+    const t = s.world.tiles[i]
+    if (t.explored || !isLand(t) || t.terrain === 'mountain') continue
+    const d = dist(w, u.tile, i)
+    if (d < bd) { bd = d; best = i }
+  }
+  return best < 0 ? null : { to: best, path: findPath(s, u, u.tile, best, 120) }
+}
+
 /** The best ground for new settlements within reach of a settlement, best first: legal to found, not
  *  on a people's land or crowding a rival's settlement, scored by the ring, with a bonus for a coast,
  *  less for every tile of walking and for ground nobody has seen. The settlers of the machine players

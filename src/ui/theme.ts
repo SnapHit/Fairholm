@@ -133,6 +133,10 @@ export const BAR_TITLE_CHARS = 30
  *  sheet with the phone held sideways (decision 273). */
 export const TOAST_GAP_PX = 8
 
+/** How near a finger must land to a marked shore beside the lander to choose it, at zooms where half
+ *  a tile is less than this (decision 285). */
+export const SHORE_TAP_PX = 24
+
 /** How the table says what a party asks of a deal, from how much more than its cost it must be worth
  *  to them (decision 279): the first row at or above their factor gives the words. */
 export const WANT_WORDS: ReadonlyArray<readonly [number, string]> = [
@@ -299,6 +303,12 @@ export const TOKENS: Record<string, string> = {
   '--coach-small': '0.82',
   '--coach-big': '1.12',
   '--coach-nudge': '1.6',
+  // the marks on the shore beside the lander: a ring on each, a flagged disc on the one looked at
+  // (decision 285)
+  '--shore-ring': '34px',
+  '--shore-on': '44px',
+  '--shore-fill': 'rgba(16,20,24,0.45)',
+  '--shore-ms': '1800ms',
   // the ring on the water where the lander comes down (decision 204)
   '--splash-ink': 'rgba(242,236,224,0.85)',
   '--splash-flat': '0.45',
@@ -333,6 +343,11 @@ export const TOKENS: Record<string, string> = {
   '--ring-cell': `${RING_CELL_PX}px`,
   '--slot-w': `${SLOT_W_PX}px`,
   '--st-gap': '6px',
+  // the line that says what is grown here and what for, and the room it takes from the ring: none
+  // where there is no line (decision 287)
+  '--grown-h': '36px',
+  '--grown-tall': '44px',
+  '--grown-room': '0px',
   /** The settlement's name in the header shrinks with the header's width on a narrow screen. */
   '--name-cqw': '4.4cqw',
   '--ring-min': '216px',

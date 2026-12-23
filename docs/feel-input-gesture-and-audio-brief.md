@@ -168,6 +168,10 @@ Each of these moves nothing, and the unit stays chosen, ready for another hold:
   founding preview; letting go moves nothing, and the card offers Found here. Going ashore without
   founding is a passenger's step: tap the aboard count on the lander's card to choose one, then hold
   the shore and let go
+- **Added 24 December 2026.** Every shore the chosen lander can use has a ring, and a tap on a ring looks
+  at that shore and commits nothing. Send a scout on the lander's card and Go aboard on the scout's each
+  move one person one step onto a marked tile, with undo: the only two buttons that move a unit
+  (`DECISIONS.md` 285, 286)
 
 ### Reach
 

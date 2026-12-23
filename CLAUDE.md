@@ -66,7 +66,9 @@ reached moves nothing, and a second finger cancels into a pinch. An attack commi
 once its odds have been on screen for half a second. A release never founds: the card offers Found
 here. This is the only way to move any unit, the lander included. No Go control, no tap on a route's
 end, no drag and drop. No card moves a unit to a place; a card may give a standing order (wait,
-explore, look for ground). No confirmation dialogs: undo instead, with one exception: founding where no forest is in sight
+explore, look for ground). Two buttons are the exception, one step each onto a tile the map already
+marks: Send a scout, from the lander to the shore, and Go aboard (`DECISIONS.md` 286). Every shore the
+chosen lander can use has a ring, and a tap on a ring only looks at it (285). No confirmation dialogs: undo instead, with one exception: founding where no forest is in sight
 asks first (`DECISIONS.md` 206). Below 44 px a tile, tiles are not
 tappable; a destination hold still works down to the overview zoom, because it commits nothing until
 the release. A settlement sends someone out to found from its card or the equip sheet; while a

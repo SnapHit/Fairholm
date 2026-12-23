@@ -15,21 +15,37 @@ const GOODS: Record<GoodId, [string, string]> = {
   food: ['Food', `Everyone eats ${C.labour.eats === 1 ? 'one' : 'two'} a turn and surplus banks toward a new colonist. It is never worth sending across the sea.`],
   timber: ['Timber', 'Cut from forest and turned into frame by the carpenter, which every building needs. Sells for little.'],
   gold: ['Gold', 'Dug from seams that run out. It sells high, then the seam is gone and the tile is old workings.'],
-  horses: ['Horses', 'Grazed on grassland and bred in a stable. They mount outriders and pull haulers.'],
-  ore: ['Ore', 'Mined from hills and highland. The smelter turns it into metal.'],
+  horses: ['Horses', 'Grazed on grassland and bred in a stable. They mount outriders, who fight harder and move further, and they pull haulers.'],
+  ore: ['Ore', 'Rock with iron in it, mined from hills and highland. A smelter turns it into metal, which tools and arms are made from.'],
   metal: ['Metal', 'Refined ore. It branches into tooling at the toolworks and arms at the armoury, and cores need it too.'],
   tooling: ['Tooling', 'Tools, needed by every building and by improvers. The Company raises its price a little every year.'],
   arms: ['Arms', 'What makes a colonist a militia, or a battery. The price climbs every year whether you buy or not.'],
-  flax: ['Flax', 'A crop a predecessor people can teach. Linen works turn it into linen.'],
-  linen: ['Linen', 'Finished flax. A steady export that the Company pays well for.'],
-  hemp: ['Hemp', 'A crop a predecessor people can teach. The rope works turns it into cordage.'],
-  cordage: ['Cordage', 'Rope from hemp. The Company buys it for its own ships.'],
-  madder: ['Madder', 'A dye crop a predecessor people can teach. The dye works turns it into dye.'],
-  dye: ['Dye', 'Finished madder. Worth more than the crop by a wide margin.'],
-  bloom: ['Bloom', 'A flowering crop found only on bloom meadow, taught by predecessors. The still turns it into attar.'],
-  attar: ['Attar', 'Distilled bloom. Finishing turns attar and metal into cores.'],
+  flax: ['Flax', 'A blue-flowered crop, grown for the fibre in its stalks. A linen shop turns it into linen, which the Company pays far more for.'],
+  linen: ['Linen', 'Cloth made from flax. The Company pays well for it, and the Crew will trade for it.'],
+  hemp: ['Hemp', 'A tall crop, grown for its tough fibre. A rope shop turns it into cordage, which the Company pays far more for.'],
+  cordage: ['Cordage', 'Rope made from hemp. The Company buys it for its own ships, and the Crew will trade for it.'],
+  madder: ['Madder', 'A plant grown for its red roots. A dye shop turns them into red dye, which the Company pays far more for.'],
+  dye: ['Dye', 'Red dye made from madder roots. The Company pays well for it, and the Crew will trade for it.'],
+  bloom: ['Bloom', 'The flower the Company sent you for, which grows nowhere but here. A still turns it into attar, and attar becomes cores.'],
+  attar: ['Attar', 'Oil distilled from Bloom. A finishing house turns it into cores, with metal.'],
   cores: ['Cores', 'The thing the whole crossing runs on, made from attar and metal. The Company wants them above all else.'],
   instruments: ['Instruments', 'Made only across the sea. Imported machines eat one a turn and the price only climbs.'],
+}
+
+/** What a good is and what it is for, in two sentences: its glossary entry, its own sheet and the
+ *  sheet of a tile that makes it say the same thing (decision 287). */
+export function goodAbout(g: GoodId): string { return GOODS[g][1] }
+
+/** Why somebody is out on the ground bringing this in, in one line, for the settlement's own screen.
+ *  Food and timber say it themselves (decision 287). */
+export const GROWN_FOR: Partial<Record<GoodId, string>> = {
+  flax: 'Flax becomes linen, which sells for far more.',
+  hemp: 'Hemp becomes cordage, which sells for far more.',
+  madder: 'Madder roots become red dye, which sells for far more.',
+  bloom: 'Bloom becomes attar, and attar becomes cores.',
+  ore: 'Ore becomes metal, for tools and arms.',
+  gold: 'Gold sells high, until the seam runs out.',
+  horses: 'Horses mount outriders and pull haulers.',
 }
 
 export const TERMS: Record<string, Term> = {

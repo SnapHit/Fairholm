@@ -733,6 +733,19 @@ input[type=text] {
   padding: 0 calc(var(--space-4) + var(--safe-right)) var(--space-3) calc(var(--space-4) + var(--safe-left));
 }
 
+/* what is grown here and what it is for, between the ring and the street (decision 287) */
+.st-grown {
+  flex: none; display: flex; align-items: center; gap: var(--space-3); max-width: 100%; min-height: var(--grown-h); margin: 0;
+  padding: 0 var(--space-5); border: var(--line-hair) solid var(--line); border-radius: var(--radius-pill);
+  background: var(--surface-raised); color: var(--ink); font: inherit; font-size: var(--text-small); text-align: left; cursor: pointer;
+}
+.st-body.with-grown { --grown-room: calc(var(--grown-h) + var(--st-gap)); }
+.st-grown span { min-width: 0; }
+.st-grown i { flex: none; font-style: normal; color: var(--ink-dim); }
+/* sideways it stands under the ring, on two lines, so the street keeps its height */
+#app.landscape .st-body.with-grown { --grown-room: calc(var(--grown-tall) + var(--st-gap)); }
+#app.landscape .st-grown { grid-column: 1; grid-row: 1 / span 2; align-self: end; justify-self: center; min-height: var(--grown-tall); padding-top: 0; padding-bottom: 0; }
+
 /* the ring: the map's own picture of the nine tiles, and over it hairlines, veils and nine tap
    targets. The picture runs a quarter tile past the nine on every side and fades out there; the
    tiles sit inside that margin, which is --ring-inset of the width, set from the renderer's look */
@@ -743,7 +756,7 @@ input[type=text] {
 @supports (width: 1cqw) {
   .settlement .st-ring {
     max-width: 100%;
-    width: clamp(var(--ring-min), min(100cqw, 100cqh - var(--town-min) - var(--goods-h) - 2 * var(--st-gap)), var(--ring-max));
+    width: clamp(var(--ring-min), min(100cqw, 100cqh - var(--town-min) - var(--goods-h) - 2 * var(--st-gap) - var(--grown-room)), var(--ring-max));
   }
 }
 .st-ring .picture { position: absolute; inset: 0; }
@@ -961,7 +974,7 @@ input[type=text] {
 }
 #app.landscape .settlement .st-ring { grid-column: 1; grid-row: 1 / span 2; align-self: start; width: min(100%, calc(var(--vw) * 50)); }
 @supports (width: 1cqw) {
-  #app.landscape .settlement .st-ring { width: clamp(var(--ring-min), min(100cqh, 50cqw), var(--ring-max)); }
+  #app.landscape .settlement .st-ring { width: clamp(var(--ring-min), min(100cqh - var(--grown-room), 50cqw), var(--ring-max)); }
 }
 #app.landscape .st-town { grid-column: 2; grid-row: 1; flex: none; height: auto; min-height: var(--town-min); }
 #app.landscape .st-goods { grid-column: 2; grid-row: 2; }
@@ -1077,6 +1090,13 @@ input[type=text] {
 }
 .st-ring.compact .cell { cursor: default; }
 .st-ring.compact .cell.bad { opacity: 0.45; }
+/* what a good becomes, on its own sheet: the chain with its prices, then where and by whom */
+.use { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-4) 0; padding: var(--space-4) var(--space-5); background: var(--surface-raised); border-radius: var(--radius-md); }
+.use-chain, .use-where { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.use-where { justify-content: space-between; }
+.use-where > span { flex: 1 1 60%; }
+.use-good { display: inline-flex; align-items: center; gap: var(--space-2); }
+.use-good b { font-variant-numeric: lining-nums tabular-nums; }
 .found { display: flex; gap: var(--space-5); align-items: flex-start; flex-wrap: wrap; }
 .found .about { flex: 1; min-width: 9rem; }
 .found .about .big { font-size: var(--text-head); font-weight: var(--weight-strong); }
@@ -1102,6 +1122,28 @@ input[type=text] {
 @keyframes coach-pulse { 0%, 100% { transform: scale(var(--coach-small)); opacity: 0.75; } 50% { transform: scale(var(--coach-big)); opacity: 1; } }
 @keyframes coach-nudge { 0% { transform: scale(1); } 50% { transform: scale(var(--coach-nudge)); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { #coach .pulse, #coach.nudge .pulse { animation: none; } }
+/* the shore beside the lander: a ring on every place it could beach or put someone off, and a flagged
+   disc on the one Found here and Send a scout would use (decision 285). A tap on the map under one
+   chooses it, so the marks themselves take no touches */
+#shore { position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none; }
+#shore .mark { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+#shore .mark i {
+  position: absolute; box-sizing: border-box; width: var(--shore-ring); height: var(--shore-ring);
+  left: calc(var(--shore-ring) / -2); top: calc(var(--shore-ring) / -2);
+  border-radius: var(--radius-pill); border: var(--coach-line) solid var(--ink); background: var(--shore-fill);
+  box-shadow: 0 0 0 var(--line-hair) var(--coach-shade);
+  animation: coach-pulse var(--shore-ms) var(--ease) infinite;
+}
+#shore .mark.on i {
+  width: var(--shore-on); height: var(--shore-on); left: calc(var(--shore-on) / -2); top: calc(var(--shore-on) / -2);
+  background: var(--accent); border-color: var(--ink); animation: none;
+  box-shadow: 0 0 0 var(--line-hair) var(--coach-shade), 0 0 var(--shore-on) var(--coach-glow);
+}
+/* the flag: a pole and a pennant */
+#shore .mark.on i::before, #shore .mark.on i::after { content: ''; position: absolute; background: var(--surface-base); }
+#shore .mark.on i::before { left: 34%; top: 20%; width: 3px; height: 62%; border-radius: 2px; }
+#shore .mark.on i::after { left: calc(34% + 3px); top: 20%; width: 40%; height: 34%; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+@media (prefers-reduced-motion: reduce) { #shore .mark i { animation: none; } }
 #holdring {
   position: fixed; display: none; z-index: 8;
   width: var(--hold-ring); height: var(--hold-ring);

@@ -9,7 +9,10 @@ import { createGame, applyAction } from '../src/sim/actions'
 import { C } from '../src/sim/constants'
 import { maxMoves, findPath, makeUnit } from '../src/sim/units'
 import { neighbours8, landHeadings, HEADINGS, sailingDistance, isLand, dist } from '../src/sim/worldgen'
-import { sailHint, siteReport } from '../src/sim/autopilot'
+import { sailHint, siteReport, exploreWay } from '../src/sim/autopilot'
+import { deriveQueue } from '../src/sim/queue'
+import { SYSTEMS } from '../src/sim/systems'
+import { goodAbout, GROWN_FOR } from '../src/ui/glossary'
 import { sightOf } from '../src/sim/fog'
 import { playOpening } from './helpers'
 import type { GameState, Unit } from '../src/sim/state'
@@ -190,5 +193,66 @@ describe('ground is told before it is founded on', () => {
     for (const n of neighbours8(w, h, tile)) s.world.tiles[n].explored = false
     expect(siteReport(s, tile).unseen).toBe(8)
     expect(siteReport(s, tile).poor).toBe(false)
+  })
+})
+
+describe('someone can be put ashore to look about before anything is founded', () => {
+  /** The lander sailed by the opening card until it lies beside a coast, and a shore beside it. */
+  function beside(seed: string): { s: GameState; l: Unit; shore: number } {
+    const s = createGame(seed, { size: 'small', difficulty: 'standard' }, 5)
+    const l = lander(s), w = s.world.width, h = s.world.height
+    const shoreBy = () => neighbours8(w, h, l.tile).find(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain')
+    for (let k = 0; k < 40 && shoreBy() === undefined; k++) {
+      const to = l.moves > 0 ? sailHint(s) : null
+      const path = to === null ? null : findPath(s, l, l.tile, to)
+      if (path?.length) applyAction(s, { t: 'moveUnit', unit: l.id, path })
+      else applyAction(s, { t: 'endTurn' })
+    }
+    expect(shoreBy(), seed).toBeDefined()
+    return { s, l, shore: shoreBy()! }
+  }
+
+  it('a scout steps off, explores by itself, and the queue never offers it what it cannot do', () => {
+    for (const seed of ['scout-one', 'scout-two', 'scout-three']) {
+      const { s, l, shore } = beside(seed)
+      const aboard = l.aboard.length
+      applyAction(s, { t: 'disembark', unit: l.id, tile: shore })
+      const scout = s.units.find(u => u.owner === 0 && u.kind === 'colonist')!
+      expect(scout.tile, seed).toBe(shore)
+      expect(l.aboard.length, seed).toBe(aboard - 1)
+      const way = exploreWay(s, scout)
+      const card = () => deriveQueue(s, SYSTEMS)
+      const item = [...card().shown, ...card().folded].flatMap(g => g.items).find(i => i.key === `unitIdle:${scout.id}`)
+      // a card that asks for this scout says only the lander can found, and never offers founding
+      if (item) {
+        expect(item.body, seed).toMatch(/Only the lander can found/)
+        expect(item.choices.map(c => c.label), seed).toEqual(way?.path?.length ? ['Explore'] : [])
+      }
+      if (!way?.path?.length) continue
+      const seen = s.world.tiles.filter(t => t.explored).length
+      applyAction(s, { t: 'setUnitOrder', unit: scout.id, order: { kind: 'explore' } })
+      for (let k = 0; k < 6; k++) applyAction(s, { t: 'endTurn' })
+      expect(s.world.tiles.filter(t => t.explored).length, seed).toBeGreaterThan(seen)
+      expect(s.settlements.some(x => x.owner === 0), seed).toBe(false)
+    }
+  })
+
+  it('and comes back aboard, with the lander none the worse', () => {
+    const { s, l, shore } = beside('scout-back')
+    const aboard = l.aboard.length
+    applyAction(s, { t: 'disembark', unit: l.id, tile: shore })
+    const scout = s.units.find(u => u.owner === 0 && u.kind === 'colonist')!
+    applyAction(s, { t: 'embark', unit: scout.id, lander: l.id })
+    expect(s.units.some(u => u.id === scout.id)).toBe(false)
+    expect(l.aboard.length).toBe(aboard)
+  })
+})
+
+describe('every crop says what it is for', () => {
+  it('a raw good that something is made from names what it becomes, on its sheet and on the settlement', () => {
+    for (const g of ['flax', 'hemp', 'madder', 'bloom', 'ore'] as const) {
+      expect(goodAbout(g), g).toMatch(/\bturns?\b|\bmakes?\b/)
+      expect(GROWN_FOR[g], g).toBeTruthy()
+    }
   })
 })

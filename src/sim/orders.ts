@@ -13,7 +13,7 @@ import { isHostileTo } from './military'
 import { surplusRuleFor } from './settlement'
 import { pick } from './rng'
 import { unitLabel } from './queue'
-import { bestSites, nearbyFrontier } from './autopilot'
+import { bestSites, nearbyFrontier, exploreWay } from './autopilot'
 
 /** Goods in transit between settlements under a surplus rule. Abstract, arriving after a few turns. */
 function transits(s: GameState) { if (!s.transits) s.transits = []; return s.transits }
@@ -115,19 +115,13 @@ function runExplore(s: GameState, u: Unit, ctx: TurnContext) {
     return
   }
   // head for the nearest unexplored land tile, else wander
-  let best = -1, bd = 1e9
-  for (let i = 0; i < s.world.tiles.length; i++) {
-    const t = s.world.tiles[i]
-    if (t.explored || !isLand(t) || t.terrain === 'mountain') continue
-    const d = dist(w, u.tile, i)
-    if (d < bd) { bd = d; best = i }
-  }
-  if (best < 0) {
+  const way = exploreWay(s, u)
+  let path = way ? way.path : null
+  if (!way) {
     const cands = neighbours8(w, h, u.tile).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain')
     if (!cands.length) return
-    best = pick(ctx.rngPlay, cands)
+    path = findPath(s, u, u.tile, pick(ctx.rngPlay, cands), 120)
   }
-  const path = findPath(s, u, u.tile, best, 120)
   if (!path) { u.order = null; return }
   u.path = path
   advance(s, u)

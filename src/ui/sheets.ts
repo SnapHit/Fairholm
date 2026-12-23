@@ -15,7 +15,7 @@ import { maxMoves, cargoCapacity, equipCost, isHull, isArmed, isWarden, unitAtta
 import { sightMask } from '../sim/fog'
 import { signatoryList, signatoryCost } from '../sim/grievance'
 import { predecessorStore, offerTerms } from '../sim/predecessors'
-import { term, TERMS } from './glossary'
+import { term, TERMS, goodAbout } from './glossary'
 import { settlementProblems } from '../sim/problems'
 import { h, button, row, muted, fmt, signed, plural } from './dom'
 import { TERRAIN_WORDS, FOREST_WORDS, PRIME_WORDS, tileLook, tileWords } from '../render/tiles'
@@ -336,6 +336,7 @@ function assignTileSheet(app: App, s: GameState, st: Settlement, tile: number, g
   const panel = h('div', { class: 'panel' }, heroHeader(app, chosen ? goodMark(chosen, 'hero') : h('span', {}), 'Who works this ground', cell.words))
   if (!chosen) { panel.append(h('p', { class: 'muted' }, 'Nothing grows or is dug here.')); return panel }
   if (cell.reason && !cell.available) panel.append(h('p', { class: 'warn' }, cell.reason))
+  panel.append(h('p', { class: 'muted' }, app.withTerms(goodAbout(chosen))))
   if (offers.length > 1) {
     // one tap changes what is made here: the one working it switches at once, with Undo; with
     // nobody on it, the tap chooses what the people below would make (DECISIONS.md 205)
@@ -387,6 +388,29 @@ function assignBuildingSheet(app: App, s: GameState, st: Settlement, l: Building
   return panel
 }
 
+/** What becomes of a good: each building that turns it into something else, as the good, an arrow and
+ *  what it makes, with what the Company pays for each, and whether this settlement has the building
+ *  and anyone in it, with the one tap that is next (decision 287). */
+function usesOf(app: App, s: GameState, st: Settlement, g: GoodId): HTMLElement[] {
+  const lines = (Object.keys(C.buildings.lines) as BuildingLine[]).filter(l => { const d = C.buildings.lines[l]; return d.output && d.output !== 'frame' && (d.input === g || d.secondInput === g) })
+  return lines.map(l => {
+    const d = C.buildings.lines[l]
+    const out = d.output as GoodId
+    const tier = st.buildings[l]
+    const name = buildingName({ line: l, tier: Math.max(1, tier) as 1 | 2 | 3 })
+    const inside = buildingWorkers(st, l)
+    const pays = (x: GoodId) => h('span', { class: 'use-good' }, goodMark(x, 'pill'), `${GOOD_NAMES[x]} `, C.market.goods[x].traded ? h('b', {}, String(sellPrice(s, x))) : null)
+    return h('div', { class: 'use' },
+      h('div', { class: 'use-chain' }, pays(g), intoArrow(), pays(out), h('small', { class: 'muted' }, 'what the Company pays for one')),
+      h('div', { class: 'use-where' },
+        h('span', { class: 'muted' }, tier === 0 ? `Needs a ${name.toLowerCase()}. ${st.name} has none yet.`
+          : inside === 0 ? `${st.name} has a ${name.toLowerCase()}, with nobody working in it.`
+          : `${plural(inside, 'person', 'people')} at work in the ${name.toLowerCase()}.`),
+        tier === 0 ? button('Build order', () => app.open({ kind: 'build', settlement: st.id }), 'tiny')
+          : inside < C.labour.workersPerBuilding ? button(inside === 0 ? 'Put someone in' : 'Add someone', () => app.open({ kind: 'assignBuilding', settlement: st.id, line: l }), 'tiny') : null))
+  })
+}
+
 function goodActionsSheet(app: App, s: GameState, st: Settlement, g: GoodId): HTMLElement {
   if (!st || st.owner !== 0) return h('div', { class: 'panel' }, header(app, 'Not yours'))
   const cap = storageCapacity(st)
@@ -403,7 +427,10 @@ function goodActionsSheet(app: App, s: GameState, st: Settlement, g: GoodId): HT
   const starts = ruleStarts(s, st, g)
   const state = !food && held > cap ? 'spoils' : !food && held >= STORE_WARM * cap ? 'warm' : 'plain'
   const panel = h('div', { class: 'panel' }, heroHeader(app, goodMark(g, 'hero'), [T(app, g, GOOD_NAMES[g])],
-    food ? `${fmt(held)} banked of ${whole} toward the next colonist at ${st.name}` : `${fmt(held)} of ${whole} held at ${st.name}`))
+    food ? `Toward the next colonist at ${st.name}` : `At ${st.name}`))
+  // what it is and what it is for come first: a player meets it on the ground before anything has
+  // said what it is (decision 287)
+  panel.append(h('p', {}, app.withTerms(goodAbout(g))), ...usesOf(app, s, st, g))
   const store = h('div', { class: 'meter' },
     fillBar(held / whole, state, starts !== null ? Math.min(1, starts / whole) : null, 'wide'),
     h('div', { class: 'meter-words' },
@@ -849,9 +876,10 @@ function unitSheet(app: App, s: GameState, u: Unit): HTMLElement {
   const lander = u.kind === 'lander'
   // its picture, whose it is, its quality, and its moves as pips: whole for the moves it has left
   const whose = lander || mine ? 'yours' : u.owner === -1 ? 'the Company' : s.charters[u.owner]?.name ?? 'a rival'
-  const sub = h('span', { class: 'figs' }, whose,
-    lander ? `${plural(u.aboard.length, 'colonist')} aboard` : h('span', {}, T(app, 'quality', u.quality)),
-    !lander && u.colonist ? standingWords(u.colonist) : null,
+  // each part is an item of its own: two bare words side by side ran together as one
+  const sub = h('span', { class: 'figs' }, h('span', {}, whose),
+    lander ? h('span', {}, `${plural(u.aboard.length, 'colonist')} aboard`) : h('span', {}, T(app, 'quality', u.quality)),
+    !lander && u.colonist ? h('span', {}, standingWords(u.colonist)) : null,
     h('span', { class: 'moves' }, pips(u.moves, maxMoves(u), 'moves'), h('small', { 'aria-hidden': 'true' }, 'moves'), h('span', { class: 'sr' }, `${u.moves} of ${maxMoves(u)} moves left`)))
   const panel = h('div', { class: 'panel' }, heroHeader(app, unitPicture(u.kind, isHull(u.kind) || lander ? 'var(--hull-person)' : 'var(--hero-person)'), [T(app, u.kind, unitLabel(u.kind))], sub))
   if (!mine && isPledgedShip(u)) { panel.append(h('p', { class: 'muted' }, `Here under ${whose}'s pledge, between you and the Company. It neither raids nor trades, and goes home when the war is over.`)); return panel }
@@ -1013,6 +1041,7 @@ function landerControls(app: App, s: GameState, u: Unit): HTMLElement {
     const look = tileLook(s, t)
     return h('button', { class: 'chip' + (t === target ? ' on' : ''), type: 'button', onClick: () => app.setFoundTarget(t) }, `${bearing(w, u.tile, t)}: ${tileWords(look).toLowerCase()}`)
   })))
+  if (shore.length > 1) box.append(muted('Or tap a ring on the map.'))
   if (target === null) {
     box.append(muted(first ? 'Pick the shore to beach on. Everyone aboard becomes the settlement, and the boat stays on the water.' : 'Pick the shore to beach on.'))
     return box
@@ -1036,7 +1065,7 @@ function aboardSection(app: App, s: GameState, u: Unit): HTMLElement | null {
       personPicture(c, 'var(--row-figure-h)'),
       h('span', { class: 'l who' }, h('b', {}, standingWords(c)), k === n - 1 && n > 1 ? h('span', { class: 'now' }, 'next off') : null),
       shore ? h('span', { class: 'acts' }, button('Choose', () => app.choosePassenger(u.id, k), 'tiny')) : null)),
-    muted(shore ? 'Choose one, then hold the shore beside the lander and let go to send them ashore. The aboard count on the card chooses the next one off.' : 'Beside a shore, any of them can be sent ashore to look about.'),
+    muted(shore ? 'Choose one, and send them onto the shore marked on the map. The last one aboard has to stay for the lander to found.' : 'Beside a shore, any of them can be sent ashore to look about.'),
   )
 }
 

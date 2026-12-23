@@ -5883,6 +5883,46 @@ the last few moves so one jitter as the finger lifts cannot turn it round, and i
 frame instead of 0.92, so a quick flick glides on for about a second (`C.feel.momentumDecay`,
 `C.feel.velocitySmoothing`).
 
+### 285. Every shore the lander can use is marked, and a tap chooses one
+
+A player beside the coast he wanted could find no way to say exactly where to settle. The card had
+picked the best shore itself, tinted nine tiles round it, and left the rest to a hold nobody had been
+told about. Now every shore beside the lander that someone could stand on has a ring, and the one
+being looked at has an orange disc with a flag. A tap on a ring looks at that shore: the tint, the
+card's line (food, forest, fresh water) and Found here all follow it. A mark is tapped before the
+lander's picture, which overlaps it, and works above the lander's open sheet as well.
+
+It commits nothing, so tap still only selects. When the lander arrives or is chosen, the map is moved
+if any of its marks is off the edge. The marks are `shoreMarks`, `chooseShore` and `placeShore` in
+`src/ui/app.ts`; their sizes are in `src/ui/theme.ts`.
+
+### 286. Send a scout, Explore and Go aboard
+
+People could already go ashore before anything was founded, by tapping the count aboard and holding
+the shore, and nobody could have known. The lander's card now has **Send a scout** beside Found here,
+which puts the next one off onto the marked shore. The scout's card has **Explore**, a standing order,
+and **Go aboard** while the lander is beside it.
+
+Send a scout and Go aboard are an exception to the rule that no card moves a unit to a place. The place
+is one step away and already marked on the map, there is one undo, and both are the same actions the
+hold still makes. No other card gets one.
+
+The last person aboard is not offered as a scout, because only the lander can found the first settlement
+and it needs someone in it; the lander's sheet can still send them. Explore is offered only where there
+is unseen land and a way to it, read from the same `exploreWay` the order itself uses (194). A scout's
+card in the queue says that only the lander can found, rather than marking ground it cannot use.
+
+### 287. A good says what it is and what it is for
+
+A settler was growing madder and nothing said what madder was. Three places now do. The settlement
+screen has one line under the ring for the crop most people are on ("Madder roots become red dye,
+which sells for far more"), and tapping it opens the good. The good's sheet opens with what it is, then what it
+becomes with both prices, whether this settlement has the shop, whether anyone works in it, and the
+one button that gets it going. The sheet for a tile says what the chosen crop is for.
+
+The text is `goodAbout` and `GROWN_FOR` in `src/ui/glossary.ts`. The prices are the Company's now, not a
+promise. Words like "dye shop" are no longer linked to the good dye.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

@@ -79,7 +79,9 @@ known yet. You are already here, and you do not know where here is.
   land tile that is not mountain and not too close to someone else's settlement, and everyone aboard
   becomes the settlement
 
-There is no landing-site chooser and nothing is offered. You find your ground by sailing to it.
+There is no landing-site chooser and nothing is offered. You find your ground by sailing to it. Once the
+lander lies beside a coast, each shore it could use has a ring, and a scout can be put off to look inland
+before anything is founded (added 24 December 2026, `DECISIONS.md` 285 and 286).
 
 The five lines, exactly:
 
