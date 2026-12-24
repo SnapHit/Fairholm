@@ -165,6 +165,11 @@ two gates it owns.
 Gate: the phase 1 rows of the table; typecheck, tests and smoke green; the pace windows held; new shots of
 the first twelve turns at 393 by 742, at 320 by 640 and sideways.
 
+*Phase 1 was built on 24 December 2026: `DECISIONS.md` 289 to 299 say what was chosen and what did
+not work the way this section assumed, and 299 has the table after it. Three goals were added to the
+draft above (look in on the settlement, a cargo of something made, meet a neighbour), and the goals
+are worded to fit two lines on a narrow phone.*
+
 ## 6. Phase 2: quicken it
 
 **The ship overhead.** The vessel that brought you holds off the planet and leaves (setting brief section

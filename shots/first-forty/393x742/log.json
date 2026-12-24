@@ -1,0 +1,576 @@
+[
+ {
+  "name": "01-the-opening-lines.jpg",
+  "what": "the opening lines",
+  "turn": 1,
+  "goal": "Find a coast with food and forest, and go ashore",
+  "bar": "The lander is at seaEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [],
+  "jobs": null,
+  "queue": null,
+  "gold": 40
+ },
+ {
+  "name": "02-after-the-first-tap.jpg",
+  "what": "after the first tap",
+  "turn": 1,
+  "goal": "Find a coast with food and forest, and go ashore",
+  "bar": "The lander5 aboard, 6 movesPress and hold the ring on the water, then let goMoreShow meEnd turn",
+  "orange": "Show me",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [],
+  "jobs": null,
+  "queue": null,
+  "gold": 40
+ },
+ {
+  "name": "03-pressed-show-me.jpg",
+  "what": "pressed \"Show me\"",
+  "turn": 1,
+  "goal": "Find a coast with food and forest, and go ashore",
+  "bar": "The lander5 aboard, 6 movesPress and hold the ring on the water, then let go to sail there.MoreShow meEnd turn",
+  "orange": "Show me",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [],
+  "jobs": null,
+  "queue": null,
+  "gold": 40
+ },
+ {
+  "name": "04-held-the-ring-and-let-go.jpg",
+  "what": "held the ring and let go",
+  "turn": 1,
+  "goal": "Find a coast with food and forest, and go ashore",
+  "bar": "The lander5 aboard, 2 movesTap a ring to choose the spot · north-east: food 15, forest on 2 tilesMoreFound hereSend a scoutEnd turn",
+  "orange": "Found here",
+  "over": null,
+  "sheet": null,
+  "toast": "The lander moved",
+  "people": [],
+  "jobs": null,
+  "queue": null,
+  "gold": 40
+ },
+ {
+  "name": "05-pressed-found-here.jpg",
+  "what": "pressed \"Found here\"",
+  "turn": 1,
+  "goal": "Put up your first building",
+  "bar": "Choose The Landing's first buildingChoose a buildingEnd turn",
+  "orange": "Choose a building",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": "",
+  "gold": 40
+ },
+ {
+  "name": "06-pressed-choose-a-building.jpg",
+  "what": "pressed \"Choose a building\"",
+  "turn": 1,
+  "goal": "Put up your first building",
+  "bar": "Choose The Landing's first buildingEnd turn",
+  "orange": null,
+  "over": null,
+  "sheet": "step",
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": "",
+  "gold": 40
+ },
+ {
+  "name": "07-chose-granary-10-turnskeeps-80-of-each-good.jpg",
+  "what": "chose \"Granary · 10 turnsKeeps 80 of each good \"",
+  "turn": 1,
+  "goal": "Send the boat to look along the coast",
+  "bar": "Your boat is waitingSend the boat exploringEnd turn",
+  "orange": "Send the boat exploring",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": "storage",
+  "gold": 40
+ },
+ {
+  "name": "08-pressed-send-the-boat-exploring.jpg",
+  "what": "pressed \"Send the boat exploring\"",
+  "turn": 1,
+  "goal": "Put up your first building · frame 0 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": "The boat is away along the coast.Undo",
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": "storage",
+  "gold": 40
+ },
+ {
+  "name": "09-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 2,
+  "goal": "Put up your first building · frame 3 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 3]",
+  "gold": 40
+ },
+ {
+  "name": "10-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 3,
+  "goal": "Put up your first building · frame 6 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 6]",
+  "gold": 40
+ },
+ {
+  "name": "11-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 4,
+  "goal": "Put up your first building · frame 9 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 9]",
+  "gold": 40
+ },
+ {
+  "name": "12-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 5,
+  "goal": "Put up your first building · frame 12 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 12]",
+  "gold": 40
+ },
+ {
+  "name": "13-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 6,
+  "goal": "Send your first cargo to the Company · flax 25 of 25",
+  "bar": "Your first cargoSend your first cargoEnd turn",
+  "orange": "Send your first cargo",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 15]",
+  "gold": 40
+ },
+ {
+  "name": "14-pressed-send-your-first-cargo.jpg",
+  "what": "pressed \"Send your first cargo\"",
+  "turn": 6,
+  "goal": "Put up your first building · frame 15 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": "Your first cargo is on its way: 73 gold when it lands, in 3 turns.Undo",
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 15]",
+  "gold": 40
+ },
+ {
+  "name": "15-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 7,
+  "goal": "Look in on The Landing",
+  "bar": "See who does what at The LandingOpen The LandingEnd turn",
+  "orange": "Open The Landing",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 18]",
+  "gold": 40
+ },
+ {
+  "name": "16-pressed-open-the-landing.jpg",
+  "what": "pressed \"Open The Landing\"",
+  "turn": 7,
+  "goal": "Put up your first building · frame 18 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": "settlement",
+  "toast": "Carry a person onto other ground, or into a building, to change their work.",
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 18]",
+  "gold": 40
+ },
+ {
+  "name": "17-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 8,
+  "goal": "Make something from what you grow",
+  "bar": "Hal wants a word2Meet HalEnd turn",
+  "orange": "Meet Hal",
+  "over": null,
+  "sheet": "settlement",
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 21]",
+  "gold": 40
+ },
+ {
+  "name": "18-pressed-meet-hal.jpg",
+  "what": "pressed \"Meet Hal\"",
+  "turn": 8,
+  "goal": "Make something from what you grow",
+  "bar": "Hal wants a word2End turn",
+  "orange": null,
+  "over": null,
+  "sheet": "meeting",
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 21]",
+  "gold": 40
+ },
+ {
+  "name": "19-chose-we-came-on-its-charter-we-re-not-here-.jpg",
+  "what": "chose \"We came on its charter. We're not here f\"",
+  "turn": 8,
+  "goal": "Make something from what you grow",
+  "bar": "Flax becomes linenStaff the linen shopEnd turn",
+  "orange": "Staff the linen shop",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter flax flax",
+  "queue": " [storage 21]",
+  "gold": 40
+ },
+ {
+  "name": "20-pressed-staff-the-linen-shop.jpg",
+  "what": "pressed \"Staff the linen shop\"",
+  "turn": 8,
+  "goal": "Put up your first building · frame 21 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": "The Landing is making linen, which pays far more than flax.Undo",
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter linenWorks flax",
+  "queue": " [storage 21]",
+  "gold": 40
+ },
+ {
+  "name": "21-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 9,
+  "goal": "Bring out somebody new · Word 9 of 20",
+  "bar": "A passage can be paid forPay a passage · 60 goldEnd turn",
+  "orange": "Pay a passage · 60 gold",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber carpenter linenWorks flax",
+  "queue": " [storage 24]",
+  "gold": 113
+ },
+ {
+  "name": "22-pressed-pay-a-passage-60-gold.jpg",
+  "what": "pressed \"Pay a passage · 60 gold\"",
+  "turn": 9,
+  "goal": "Put up your first building · frame 24 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": "Somebody new has come ashore.Undo",
+  "people": [
+   6
+  ],
+  "jobs": "carpenter timber carpenter linenWorks flax flax",
+  "queue": " [storage 24]",
+  "gold": 53
+ },
+ {
+  "name": "23-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 10,
+  "goal": "Put up your first building · frame 27 of 30",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   6
+  ],
+  "jobs": "carpenter timber carpenter linenWorks flax flax",
+  "queue": " [storage 27]",
+  "gold": 53
+ },
+ {
+  "name": "24-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 11,
+  "goal": "Found a second settlement on different ground",
+  "bar": "The Landing can found a new settlement2Send someone outEnd turn",
+  "orange": "Send someone out",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   6
+  ],
+  "jobs": "carpenter timber carpenter linenWorks flax flax",
+  "queue": "",
+  "gold": 53
+ },
+ {
+  "name": "25-pressed-send-someone-out.jpg",
+  "what": "pressed \"Send someone out\"",
+  "turn": 11,
+  "goal": "Found a second settlement on different ground",
+  "bar": "A colonist1/1 movesPress and hold the marked ground, then let go to walk there.MoreShow me whereEnd turn",
+  "orange": "Show me where",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": "",
+  "gold": 53
+ },
+ {
+  "name": "26-pressed-show-me-where.jpg",
+  "what": "pressed \"Show me where\"",
+  "turn": 11,
+  "goal": "Found a second settlement on different ground",
+  "bar": "A colonist1/1 movesPress and hold the marked ground, then let go to walk there.MoreShow me whereEnd turn",
+  "orange": "Show me where",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": "",
+  "gold": 53
+ },
+ {
+  "name": "27-held-the-ring-and-let-go.jpg",
+  "what": "held the ring and let go",
+  "turn": 11,
+  "goal": "Found a second settlement on different ground",
+  "bar": "A colonist0/1 movesDebtor · on its wayMoreBuild a school · 30 frameEnd turn",
+  "orange": "Build a school · 30 frame",
+  "over": null,
+  "sheet": null,
+  "toast": "A colonist movedUndo",
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": "",
+  "gold": 53
+ },
+ {
+  "name": "28-pressed-build-a-school-30-frame.jpg",
+  "what": "pressed \"Build a school · 30 frame\"",
+  "turn": 11,
+  "goal": "Found a second settlement on different ground",
+  "bar": "A colonist0/1 movesDebtor · on its wayMoreEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": "Build a school · 30 frameUndo",
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": "school",
+  "gold": 53
+ },
+ {
+  "name": "29-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 12,
+  "goal": "Found a second settlement on different ground",
+  "bar": "A colonist0/1 movesDebtor · on its wayMoreEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": " [school 2]",
+  "gold": 53
+ },
+ {
+  "name": "30-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 13,
+  "goal": "Found a second settlement on different ground",
+  "bar": "A colonist0/1 movesGood ground here: food 10, forest on 2 tiles · debtorMoreFound hereExploreEnd turn",
+  "orange": "Found here",
+  "over": null,
+  "sheet": null,
+  "toast": null,
+  "people": [
+   5
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": " [school 4]",
+  "gold": 53
+ },
+ {
+  "name": "31-pressed-found-here.jpg",
+  "what": "pressed \"Found here\"",
+  "turn": 13,
+  "goal": "Send a cargo of something made · linen 5 of 25",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": "settlement",
+  "toast": null,
+  "people": [
+   5,
+   1
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": " [school 4]",
+  "gold": 53
+ },
+ {
+  "name": "32-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 14,
+  "goal": "Send a cargo of something made · linen 6 of 25",
+  "bar": "Review The Landing's standing ordersEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": "settlement",
+  "toast": null,
+  "people": [
+   5,
+   1
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": " [school 6]",
+  "gold": 53
+ },
+ {
+  "name": "33-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 15,
+  "goal": "Send a cargo of something made · linen 7 of 25",
+  "bar": "Review The Landing's standing ordersEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": "settlement",
+  "toast": null,
+  "people": [
+   5,
+   1
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": " [school 8]",
+  "gold": 53
+ },
+ {
+  "name": "34-pressed-end-turn.jpg",
+  "what": "pressed \"End turn\"",
+  "turn": 16,
+  "goal": "Send a cargo of something made · linen 8 of 25",
+  "bar": "Nothing needs you this turnEnd turn",
+  "orange": "End turn",
+  "over": null,
+  "sheet": "settlement",
+  "toast": null,
+  "people": [
+   5,
+   1
+  ],
+  "jobs": "carpenter timber linenWorks flax flax",
+  "queue": " [school 10]",
+  "gold": 53
+ }
+]

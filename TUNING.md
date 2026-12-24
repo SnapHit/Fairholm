@@ -28,6 +28,26 @@ map in a few seconds.
 | Payments feel disconnected from the sale | Crossing lag | `C.market.crossingTurns[crossing]` | Lower | Word arrives with the gold, so immigration lags by the same amount |
 | A busy turn takes more than a minute | Too many cards | `C.queue.paces.normal` | Lower | Only what is shown; the fold keeps the rest |
 
+## The first forty turns lead badly
+
+The opening (`DECISIONS.md` 289 to 299). All in `C.guide` unless named. Run
+`npx vite-node scripts/first-forty.ts` before and after: it plays a hundred worlds three ways and
+prints the table the build's gates are read from, and `tests/guide.test.ts` holds the phase 1 rows
+over twenty worlds.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| The ring sails past a good shore, or settles for a thin one | What counts as a good first home | `home.forest`, `home.food` | Raise to be choosier | How many moves the voyage takes; with none in reach the ring goes to the nearest land |
+| The flag beside the lander is on the wrong shore | How the shores there are ranked | `home.perForest`, `home.freshWater`, `home.noForest` | Raise what should win | Only which shore is flagged |
+| The first building takes too long | Too few hands in the shop at the start | `firstCarpenters` | Raise (two is the most a shop holds) | Fewer on a crop, so the first cargo is later |
+| The first cargo takes too long | One hold is too much for one or two growers | `cargo` | Lower | Less gold and Word from it, so the first newcomer is later |
+| The settlement screen is asked for too soon or too late | When the goal opens | `lookAfter` | Move it | At 5 or less it is a fourth kind of card by turn 5, which the gate forbids |
+| The orange button stops leading too early, or never stops | How many goals are the opening | `openingRungs` | Nine ends it with the second settlement | While it leads, turns do not run on by themselves |
+| A neighbour interrupts the first turns | How long a first meeting waits | `meetingWaits` | Raise | Nothing once the first building is chosen |
+| A card staffs a workshop that is idle again in a few turns | How long its input must last | `adviceTurns` | Raise | Fewer one tap fixes offered; the card says nobody is spare instead |
+| A step's words are cut on the button | Too long for one tap | `buttonChars` | Lower | The button opens the card instead of doing it |
+| The second settlement is asked for before the first can spare anyone | It opens when the first building stands | `secondBy`, `C.founding.fromPeople` | Raise | The hand over comes later |
+
 ## A rival turns on you too soon, or never; a gift buys too much
 
 Diplomacy, phase 1 (`DECISIONS.md` 208 to 215). All in `C.diplomacy`. A party's sheet shows every

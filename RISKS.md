@@ -114,6 +114,35 @@ These are finished and might be wrong. Unfinished things are in the README and a
     numbered turn ends read at a glance, and whether `C.feel.routeHoldFloor` is the right zoom to stop
     accepting destination holds, were judged from headless screenshots on one seed.
 
+### The first forty turns, phase 1 (24 December 2026)
+
+- **The ladder's rungs are read from many systems.** `src/sim/guide.ts` asks the market, the
+  problems, the ledger and the labour code whether each goal is met or open. A change to any of them
+  can leave a rung open and unmet for good, and while any of the first nine is, the opening never
+  hands over: the orange button stays the next step and turns never run on. It happened twice while
+  this was built (a handful of a crop held as a gift; an agreement asked for on turn 1).
+  `tests/guide.test.ts` checks the hand over on one world only. `scripts/first-forty.ts` does not
+  print it; a scratch run over 37 worlds found none stuck
+- **What is held back is a list of keys.** `holdsBack` knows the cards a goal replaces by their key
+  and group. A new card about the boat, the first cargo or a settler walking out would show beside
+  the goal's own and say the same thing twice
+- **The step never moves a unit, by convention.** `nextStep` gives `show` for a hold, and the test
+  checks no step's action is a move. A new rung whose first choice is a move would break the three
+  gestures without any type saying so
+- **`state.goals` is written by `noteGoals` after every action,** and filled silently when a save
+  without it loads (`fromSave`). A rung added later is announced, with its tick, in games that met
+  it long ago, unless its `met` gives no words for that case, as looking in does
+- **The first settlement's jobs are set once, at founding.** `openingJobs` puts two in the
+  carpenter's shop; nothing takes them out when the building is done but the card that says frame is
+  not being asked for
+- **A run of spoilage rewrites a line of the dispatch.** Anything that keeps a reference to a
+  dispatch entry across turns (the written playthrough did) sees the old one go
+- **The camera goes back where it was when a sheet closes,** if a sheet moved it. Choosing a unit
+  from a sheet clears that; anything else that means to leave the map somewhere new while a sheet is
+  up has to clear `lifted` as well
+- **The bar is three rows with a unit's card up and a step waiting elsewhere.** It fits at 320 by
+  640 with a 20 pixel root font (`scripts/first-forty-layout.mjs`), with little to spare
+
 ## 2. What was rushed, and what more room would have bought
 
 - **The sheets.** Every sheet exists and is reachable, but none of them was designed. The settlement

@@ -5923,6 +5923,222 @@ one button that gets it going. The sheet for a tile says what the chosen crop is
 The text is `goodAbout` and `GROWN_FOR` in `src/ui/glossary.ts`. The prices are the Company's now, not a
 promise. Words like "dye shop" are no longer linked to the good dye.
 
+## The first forty turns, phase 1: lead the player, 24 December 2026
+
+Built from `docs/builds/first-forty-turns.md` sections 1 to 5, and from what two blind testers found
+on the build before it (their notes are with the commissioning session). Number 288 is the new
+typeface, on `main`. The gate's table, before and after, is in 299.
+
+### 289. The ring leads to the nearest shore that would make a good first home
+
+**What.** `sailHint` headed for the nearest land, and in 57 worlds of 100 that was a shore with no
+forest. `landing` in `src/sim/autopilot.ts` now says where the lander stands: the shores beside it
+that it could found on, the best first home first (`homeScore`: the ring's worth, more for forest up
+to three tiles and for fresh water, a heavy charge for no forest), whether the best of them is bare,
+and where to hold next, a turn's sailing toward `homeShore`, the nearest shore within three moves
+with forest on a tile and food for those aboard, fewest moves first and the best ground among those.
+The flag on the shore beside the lander is the best of those there by the same score. Beside bare
+ground the card says so and the ring shows where to try next, and Look for better ground, in the one
+question the game asks, puts the ring there.
+
+**What else was possible.** The machine's own `bestLanding`, which weighs the whole reach at once
+and sails past a good shore for a better one two moves on. The brief asks for the nearest good one,
+so the voyage stays one to three moves (85 worlds in one move, 12 in two, 3 in three or four).
+
+**It reads the ground as it is,** as the ring always did: it gave away which way land lay, and now
+gives away which way land with forest lies. Nothing else about the country is shown.
+
+### 290. The settlement comes first: how its people begin, its first card, and who waits
+
+- **The first people** (`openingJobs` in `src/sim/settlement.ts`) begin on food until a little is
+  spare, one cutting timber where there is forest, the best hands in the carpenter's shop while there
+  is timber to work, two of them where five came down, and only whoever is left on a crop. Until now
+  everyone past the first on food went to the crop, in 47 worlds of 100 half or more of them. The
+  lander's stores go ashore before work is given out, so the work fits what is held
+- **The first card after founding is the settlement's own:** choose its first building, from two or
+  three that suit it (`firstBuildChoices` in `src/sim/problems.ts`: a workshop for a crop it grows
+  and has none for, a granary, a wharf on a coast, a school, a wall), each with one line on what it
+  brings and how many turns it takes at the frame being made. The same question stands on the
+  settlement screen. Frame is said where it is first met: "Every building is made of frame, which
+  the carpenter makes from timber"
+- **One new thing at a time** (`holdsBack` in `src/sim/guide.ts`): the boat's card waits for the
+  first building to be chosen, the first cargo for the boat, the workshop for the first cargo, the
+  second settlement for the first building to stand. Nothing lost, due or stuck is ever held back,
+  and a test holds that on every turn of three worlds
+- **A neighbour sighted early waits** until the first building is chosen, or eight turns
+  (`C.guide.meetingWaits`), unless a unit of theirs stands beside something of the player's or
+  somebody of the player's has walked up to their settlement (`openMeeting` in
+  `src/sim/diplomacy.ts`). Two diplomacy tests changed to say so
+
+**What it cost.** A settlement left alone with nothing chosen turns its timber into frame nobody asked
+for, where it used to sell the timber: the passive pin in `tests/pins.test.ts` is recorded again with
+its reason, and `workerWasted` now says "makes frame nothing is asking for" once enough is held for
+the dearest building the place could start.
+
+### 291. One next step, the ladder of goals, the orange button, and where it hands over
+
+**What.** `src/sim/guide.ts`, behind `C.flags.guide`.
+
+- **The goals are a ladder worked out from the state.** Sixteen rungs: go ashore, be fed, the first
+  building, the boat along the coast, the first cargo, look in on the settlement, make something from
+  the crop, bring somebody out, a second settlement, a cargo of something made, meet a neighbour, an
+  agreement with one, grow to eight, make tooling, answer the Company's demand, the first signatory;
+  then the charter's own line, which the player may rewrite as before. Each says what it is, why, how
+  far along, and whether it is met. The goal the player is on is the first rung not met that the
+  state leaves open and that has something to do now; with nothing to do on any, the first under
+  way, with its progress. A rung the ground makes impossible is not open and is passed over. Three
+  rungs are added to the brief's draft because play showed the line standing still for twenty turns
+  after the second settlement (the made cargo, meeting a neighbour) and nobody ever being told a
+  person can be carried to other work (looking in)
+- **The goal is never stored; that a rung was met is** (`state.goals`, optional, filled when a save
+  without it loads, with nothing already done announced). So a goal met stays met and its line in the
+  dispatch, kind `goal`, led by a tick, is written once
+- **The goal the player is on is a card,** ranked after whatever is lost, due or stuck and before
+  whatever is idle or merely possible, with its step as its first choice. The cards it replaces are
+  held back while it speaks (the lander's, the first build order's, the boat's, the first
+  consignment's, the founding chance's and the walking settler's)
+- **`nextStep` reads the queue's first card that offers something** and gives the goal line, the card
+  the bar leads with and the orange button, so the three cannot disagree. The button is one tap where
+  the step is an action, puts the choices up where it is a choice, opens the card where its words are
+  long or it is an answer to somebody, and **never moves a unit**: where the step is a move it shows
+  where to hold, as Show me did for the lander, now for somebody walking out to found as well
+- **The bar** has the step on a row of its own under the card, with End turn beside it, plain. With a
+  unit's card up whose own action is the step (Found here), that action is the orange one. When
+  nothing needs the player End turn is orange and a quiet turn is one tap
+
+**Where it hands over.** The opening is led while any of the first nine rungs is unmet and open, the
+last of them a second settlement; then the bar is as it was, End turn orange and the top card beside
+it, and the dispatch says so once. Judged by play: by then the player has chosen a building, sent the
+boat, sold a cargo, staffed a workshop, opened the settlement and founded a second one, which is every
+kind of thing a card asks for. In 37 worlds played by the button alone the hand over fell at turn 13
+in the middle world and 50 at the ninetieth (worlds where the first newcomer or a workshop is slow).
+Past it the later goals go on in the line at the top, and their cards are ordinary chances that are
+said twice and then left to the line.
+
+**What else was possible.** The orange button as the top card's fix for the whole game: by turn 100
+the queue always holds something, so End turn would never be orange again. Or the step as a banner
+over the map: a third place saying what to do, where the brief asks for fewer.
+
+### 292. Cards never sell what another bought, or spend what another is saving
+
+The first cargo is something the settlement does not need (`cargoGood` in `src/sim/market.ts`): never
+timber, tooling, arms, instruments or food, never what a staffed workshop here works, and of horses
+only past a herd of twenty. It was whatever was held most, which was the timber for the build. Timber
+is not bought while some is on its way from another settlement, never past what the store can keep,
+and never sold to pay for tooling. The measuring script counts a good bought and sold within five
+turns: 57 worlds of 100 before, none now, and `tests/guide.test.ts` holds it.
+
+### 293. A place the map marks is a place the game stands behind
+
+A tester walked a settler to marked ground and was then told "No timber here". `bestSites`, asked for
+what the player may be shown, now gives ground with forest in sight wherever any ground in reach has
+it, and bare ground only where none does, when the card says so. Somebody sent out is chosen, in
+view, with the best ground ringed and "Hold here" under it; their card says to hold the marked
+ground and offers nothing else until they have.
+
+### 294. Advice is still right a few turns later
+
+From the testers: "Staff the dye shop", then "the dye shop has no madder", then madder overflowing.
+
+- A workshop is staffed only where what it works would last six turns with the new hand in it
+  (`C.guide.adviceTurns`, in `spareFor`): the one growing the crop is not moved into its workshop
+  when that leaves it nothing to work
+- An empty carpenter's shop with little timber held and nobody cutting has Put someone on timber
+  offered first, then the shop
+- Nothing is suggested to build whose tooling could not be had: held, made, or bought with the gold
+  there is
+- A purpose the ground cannot serve has its one tap, the purpose the ground does serve
+
+The follower's top card led nowhere or in circles on 12 of 450 turns after, 7 before the phase and
+28 part way through it; its bound of one in ten holds.
+
+### 295. Founding stays on the map, and the map goes back where it was
+
+Founding the first settlement no longer opens its screen: a new player took it for a wall of
+numbers, and the first building question was nowhere on it. The map stays, the settlement in the
+middle, with one question in the bar. A goal six turns on (`C.guide.lookAfter`, so that it is the
+fourth new thing and not the third) asks the player to look in, and says what the screen is for. A
+sheet that lifts a place into the strip above itself (a first meeting, the choices) remembers where
+the map stood, and the map goes back there when the sheet closes unless the player has moved it: a
+first meeting had left the map on the stranger's shore, and a sheet over the new settlement left it
+under the top strip with the rest of the screen empty sea.
+
+### 296. During the opening, turns are the player's
+
+Both testers: twenty turns went by on four touches. While the opening is led, a quiet turn does not
+end itself, and a run after End turn lasts only while somebody of the player's is on the way
+somewhere and no next step waits (`mayRunOn` in `src/ui/app.ts`, `led` and `mayRunOn` on the
+runner's host). After the hand over it is decision 190 again. A run a sheet is holding up no longer
+reads "Turns running on", and what the turns brought is headed by the turn it has come to ("What 3
+turns brought, to turn 9"), since "2 turns ran on" never matched the counter. The smoke test's check
+of a run takes the steps on offer first, as a player would.
+
+### 297. Small things
+
+- A run of spoilage is one line that grows, "Brightwater lost 14 hemp to spoilage over 14 turns":
+  the line of the turn before is taken out and said again (`run` on a dispatch entry)
+- "Free forest" and "free ground" are "forest nobody works" and "open ground": free was linked to a
+  settler's standing
+- The boat's cards wear a sail, not a person, and say "your boat" before "a lighter"
+- The Full screen button waits while a half sheet is up, upright or sideways, instead of standing on
+  the sheet's last row of buttons; a toast on the settlement screen stands under its header and not
+  over the stock
+- The goal's sheet says the whole goal, why, how far along, and the rungs met so far; it used to be
+  a text field with the line cut off inside it. Every goal fits two lines at 320 points and the line
+  may take a third, so none ends in dots
+
+### 298. An inland settlement whose orders consign is told at once
+
+A tester's second settlement, inland, piled up flax and linen for sixteen turns under "Nothing needs
+you". Its orders said consign, which it cannot, and the card only came once a whole lot stood above
+what the orders keep, more than a new store holds. The card now comes as soon as there is anything
+the order would send, with Ship surplus to the nearest settlement on a coast. Changing the orders at
+founding instead was tried and moved the machine players' large games, so the card it is. The card
+that asks for orders to be reviewed now says what they are, and so does the line that a settlement
+was founded.
+
+### 299. The gate, and what did not work the way the brief assumed
+
+`npx vite-node scripts/first-forty.ts`, a hundred worlds, middle world with the tenth and ninetieth:
+
+| Measure | 24 December, before | After phase 1 | Gate |
+|---|---|---|---|
+| The ring leads to ground with no forest | 57 of 100 | 0 of 100 | 3 or fewer |
+| Half or more start on a cash crop | 47 of 100 | 0 of 100 | none |
+| Cards buy a good, then sell it within five turns | 57 of 100 | 0 of 100 | none |
+| Kinds of card met by turn 5 | 5 (4 to 7) | 3 (2 to 4) | 3, and 4 |
+| Turn of the last new goal | 13 (5 to 33) | 31 (13 to 39), goals left in 100 of 100 | still arriving at 40 |
+| Only the orange button: nothing built after 40 | 100 of 100 | 0 of 100 | 5 or fewer |
+| Only the orange button: a second settlement | none | 99 of 100 | 80 or more |
+| First building finished | 25 (15 to 36) | 9 (9 to 9) | 12 |
+| First new person (phase 2's) | 12 (5 to 27) | 12 (9 to 29) | 6 |
+| First price fall (phase 2's) | past 40 | 34 (12 to 41) | 15 |
+| Turns of the first 41 with nothing new (phase 2's) | 31 (27 to 35) | 32 (28 to 34) | 20 |
+| Longest wait for something new (phase 2's) | 8 (5 to 15) | 8 (6 to 10) | 4, and 6 |
+
+Typecheck, 280 tests and the smoke run are green, and the later windows of the pace table did not
+move. Goals past turn 100 in a whole game: in the written small game
+(`reports/playthrough-small.txt`) rungs are met at turns 42, 47, 74, 106 and 134, the last of them
+the first signatory, and making tooling is still to come when the game ends.
+
+**What did not work the way the brief assumed.**
+
+- **The dull stretch is untouched, and on ground with no crop it is worse to look at.** Turns 2 to
+  10 are End turn nine times while the first building rises, with one meeting if there is one. The
+  brief gives that to phase 2, and nothing in phase 1 could fill it honestly
+- **Two carpenters are what make the first building come by turn 12.** Thirty frame at three a turn
+  is ten turns, so the gate is met by putting two of five people in the shop, not by anything about
+  the building. Phase 2 tunes what buildings cost; when it does, one carpenter may be enough again
+- **"A second settlement in 80 or more" needs a hold,** which no button may make. The player who
+  only presses the orange button is shown where to hold, and the script makes the hold it shows
+- **The first cargo comes later, at turn 9, not sooner.** It used to be the timber, on turn 1. With
+  one or two people on the crop a hold of 25 takes six to ten turns, and on ground with no crop
+  there is none to send by hand. First new person holds at 12 only because Word follows the cargo
+- **A first meeting's words are still full of raiders, charters and suspicion.** They were written
+  for a player who has been here a while; holding the meeting back a few turns does not mend them
+- **Handing over is a cliff.** The button that has been the next step becomes End turn. One line
+  says so. A tester should be watched across it
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

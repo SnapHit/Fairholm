@@ -90,11 +90,25 @@ is a card only while a ship with cargo is within its reach; otherwise a line in 
 `tests/follower.test.ts` plays three worlds by the cards alone and must stay green (199): no tap may
 leave its card as it was, and the top card must lead somewhere on nine turns in ten.
 
+## One next step
+
+One function decides the single most useful thing to do now, `nextStep` in `src/sim/guide.ts`, and
+the goal line at the top, the card the bar leads with and the orange button all read it (`DECISIONS.md`
+289 to 299). The goals are a ladder worked out from the state; only that a rung was met is stored.
+The goal the player is on is a card whose first choice is its step. While the opening is led, until
+the first nine goals are met, the orange button is that step and End turn stands beside it, plain;
+after it the orange button is End turn. **A step never moves a unit:** where it is a move, the button
+shows where to hold. A card that belongs to a later goal is held back (`holdsBack`); nothing lost, due
+or stuck ever is. A new early card says which goal it belongs to there, and `tests/guide.test.ts` and
+`npx vite-node scripts/first-forty.ts` must hold.
+
 ## Turns run on
 
 Turns end by themselves while nothing new needs the player (`src/ui/turns.ts`, `DECISIONS.md` 190):
 a quiet turn after the player acts, and every turn after one the player ends, until the queue holds
-something it did not, or something that grows worse each turn. Any touch stops a run. Rigs drive
+something it did not, or something that grows worse each turn. Any touch stops a run. While the
+opening is led a quiet turn waits for the player, and a run lasts only while somebody is on the way
+somewhere and no next step waits (296). Rigs drive
 their own turns; the runner stays off under automation unless a check sets `turns.allowInRigs`.
 
 ## Repository layout
@@ -110,7 +124,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
             of a settlement that falls, and how every war ends), crew and ultimatum (the Crew's
             hoards, wardens, raids, taking, tribute, guides, protection and joining; the price a
             break is made good at before it is war), company (the assessor's counter-offers to a
-            demand, and what the declaration pays out)
+            demand, and what the declaration pays out), guide (the ladder of goals and the one
+            next step the goal line, the top card and the orange button read)
   /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette,
             sprites and buildings-atlas (every settlement drawn from paintings, the settlers' and the
             Crew's, from one sheet loaded after the first frame)
@@ -129,7 +144,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
                 pack-buildings.py, the paintings in /art/settlement and /art/diplomacy cut to one scale;
                 payload.mjs, what the first frame loads;
                 playthrough.ts, a whole game by a machine player written to /reports;
-                first-forty.ts, what the first forty turns are like for somebody new, over 100 worlds
+                first-forty.ts, what the first forty turns are like for somebody new, over 100 worlds,
+                with first-forty-film.mjs and first-forty-layout.mjs, which picture them on a phone
 /reports        playthrough-small.txt, the dispatch of a whole small game, for reading, and the same
                 game played by the taker and by the trader (playthrough-small-taker.txt, -trader.txt)
 /docs           the seventeen design briefs (see docs/README.md); /docs/builds holds briefs for a
@@ -177,7 +193,8 @@ against build specification section 6 before touching a constant.
 10. The tab can be backgrounded and restored without losing the WebGL context
 
 `npm run smoke` exercises all ten in a headless mobile Chromium, and an eleventh: turns run on by
-themselves and stop when something new needs the player. Do it on a real phone as well.
+themselves and stop when something new needs the player. Check 5 takes the next steps the orange
+button offers first, and then one tap ends the turn. Do it on a real phone as well.
 
 ## Deployments
 

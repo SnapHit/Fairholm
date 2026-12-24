@@ -1,5 +1,14 @@
 # Onboarding and the first session
 
+**Changed 24 December 2026, for the first forty turns** (`docs/builds/first-forty-turns.md`, phase 1,
+`DECISIONS.md` 289 to 299). The objective line of section 10 is a ladder of goals worked out from the
+state, each with why it is worth doing and how far along it is, and the orange button is its next
+step until a second settlement stands. The first card after founding is the settlement's first
+building, not the boat, and a neighbour sighted early waits for it (sections 4.6 and 5). In section
+5 the second settlement comes at about turn 12 to 17 after founding, not 50 to 90; the dumping lesson
+moves in phase 2. The ring of section 2 leads to the nearest shore with food and forest. Founding
+stays on the map, and the settlement's screen is asked for a few turns on (section 6).
+
 **Changed 22 November 2026.** The five lines in section 2 fade in about three and a half seconds apart,
 slow enough to read, and the fifth now ends with waking from stasis at sea in the lander.
 

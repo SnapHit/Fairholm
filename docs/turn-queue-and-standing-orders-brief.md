@@ -195,6 +195,12 @@ Opportunities getting a second appearance is the fix for the information-loss pr
 
 ## 9. Ending a turn early
 
+*Changed 24 December 2026, for the first forty turns (`docs/builds/first-forty-turns.md`, phase 1,
+`DECISIONS.md` 291 and 296): while the opening's goals are being met the orange button is the next
+step and End turn stands beside it, a quiet turn waits for the player, and a run lasts only while
+somebody is on the way somewhere. The goal the player is on is a card, ranked after anything lost,
+due or stuck, and the cards of later goals are held back until their turn (section 5).*
+
 *Changed 21 November 2026, at the owner's request: turns now run on by themselves while nothing new
 needs the player, so a quiet turn takes no tap at all, and an ended turn carries on until something
 new turns up in the queue or the player touches the screen. `DECISIONS.md` 190 has the rule.*
