@@ -903,6 +903,9 @@ input[type=text] {
   font-size: var(--head-plate); color: var(--ink);
 }
 .lot .plate .sub { font-size: var(--text-micro); line-height: var(--leading-tight); color: var(--ink-faint); }
+/* still in the lander, the board says so on its second line, so the name keeps to the first and the
+   board widens its lot: there is room, with three of them and one drawing between them */
+.lot.aboard .plate .n, .lot.aboard .plate .sub { white-space: nowrap; }
 .lot:active .art { filter: brightness(1.12); }
 /* a building that can take the colonist being placed */
 .lot.can-take .art::after {

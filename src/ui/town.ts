@@ -99,7 +99,7 @@ function buildingLot(app: App, s: GameState, st: Settlement, slot: BuildingSlot,
   const sign = h('span', { class: 'sign' }, slot.warning ? h('span', { class: 'flag', title: slot.warning }, '!') : null, pill)
   const who = slot.capacity > 0 ? `, ${slot.workers.length} of ${slot.capacity} at work` : ''
   return withWidth(box, h('button', {
-    class: 'lot' + (lit ? ' can-take' : ''), type: 'button',
+    class: 'lot' + (aboard ? ' aboard' : '') + (lit ? ' can-take' : ''), type: 'button',
     'aria-label': `${slot.name}, ${slot.conversion}${who}${slot.output > 0 ? `, making ${slot.output}` : ''}${slot.warning ? `. ${slot.warning}` : ''}`,
     'data-line': slot.line,
     onClick: () => app.settlementTapSlot(st, slot),
