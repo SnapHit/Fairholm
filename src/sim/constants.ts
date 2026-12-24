@@ -1052,6 +1052,57 @@ export const C = {
   },
 
   // -------------------------------------------------------------------------------------------
+  // The old places: docs/builds/first-forty-turns.md section 7, setting brief section 10,
+  // src/sim/finds.ts. Starting points, none of them played at a table (decisions FIND-1 to FIND-9)
+  // -------------------------------------------------------------------------------------------
+  finds: {
+    /** How many lie on a map of each size: about ten on a small one, more on a bigger. */
+    count: { small: 10, standard: 13, large: 16, massive: 20 } as Record<MapSize, number>,
+    /** A short walk from the first settlement: this many tiles at least and at most, for the two
+     *  that are laid there, and a third in this share of worlds. */
+    near: { min: 3, max: 6, count: 2, third: 0.5 },
+    /** On the shore where the boat will pass. The boat the lander carried, sent exploring from the
+     *  first settlement, is sailed ahead for `routeTurns` turns on what is known at the founding, and
+     *  the first shore find is laid where it will first come into the boat's sight on one of
+     *  `firstTurns`, the earliest listed that has room. The boat turns aside for it and lies
+     *  alongside the turn after: the fifth turn for choice, late enough that the first building and
+     *  the boat have had their turns, soon enough to be found within six. Two more come into its
+     *  sight later, from turn `laterFrom`. Where its course has no room, the bands: within so many
+     *  tiles of sailing from the first settlement (a lighter sails three a turn). */
+    shore: { routeTurns: 18, firstTurns: [4, 3, 5, 2, 1], laterFrom: 8, first: { min: 3, max: 8 }, rest: { min: 5, max: 16 } },
+    /** No two closer than this, none this close to any settlement, anyone's, and the rest at least
+     *  this far from the first settlement. */
+    spacing: 4,
+    clear: 3,
+    far: 7,
+    /** And this far from the shore another charter's lander, still at sea, is making for. */
+    clearOfLanders: 5,
+    /** How far somebody told to explore goes out of their way to an old place they can see. */
+    lookRange: 7,
+    /** The card of an old place somebody stands beside ranks just above the goal's own card. */
+    cardRank: 260,
+    /** What the Crew, a charter and the Company make of what was done: points on their ledgers,
+     *  and for how many turns. */
+    remembered: 48,
+    /** The first landing: its timbers, which come as frame, and its hull panel, or a marker. */
+    landing: { frame: 12, metal: 4, taken: -1, honoured: 1 },
+    /** A wrecked freight lander: what is loose; what three turns' stripping brings, which the
+     *  Company marks against whoever did it; or what the Company pays for word of it. */
+    wreck: { loose: { tooling: 4 }, strip: { turns: 3, metal: 8, tooling: 6, company: -1 }, report: { gold: 50, company: 1 } },
+    /** A shut core works: its last core and the copper of its still, or the door barred again. */
+    coreworks: { cores: 1, metal: 6, taken: -2, left: 2 },
+    /** A field gone to seed: what one gathering brings. Marked instead it is Bloom ground. */
+    bloomfield: { bloom: 12 },
+    /** A cold camp: what Harrow Charter makes of its walker taken in, or brought back. Three points
+     *  worse is its tense mark by itself (C.diplomacy.rival.tenseAt). */
+    camp: { taken: -3, home: 2 },
+    /** An old adit: what comes out, the chance in ten of a fall, and how long a fall lays somebody up. */
+    adit: { ore: 8, gold: 2, fallInTen: 3, laidUp: 3 },
+    /** A cairn and a journal: how far round it the country is shown, or the shore. */
+    cairn: { country: 5, coast: 9 },
+  },
+
+  // -------------------------------------------------------------------------------------------
   // Feel brief: gesture, level of detail, audio
   // -------------------------------------------------------------------------------------------
   feel: {
@@ -1229,6 +1280,9 @@ export const C = {
      *  the top card and the orange button. Off, the goal line is the charter's own, nothing is held
      *  back, the first cargo and the second settlement have the cards they had, and the game runs. */
     guide: true,
+    /** The old places (src/sim/finds.ts). Off, none is laid, none already laid is drawn or opens,
+     *  explorers pass them by, and the game runs. */
+    finds: true,
     diplomacy: true,
     /** The deal table, word with a deadline and the rivals' dealings with each other, phase 2 of
      *  the diplomacy build (src/sim/table.ts, word.ts, between.ts). Off, the first meetings leave

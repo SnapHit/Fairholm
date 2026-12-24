@@ -38,6 +38,7 @@ import { crewParty, recordOf, agreementsWith } from './ledger'
 import { unitAttack } from './units'
 import type { PredecessorSettlement } from './state'
 import { companyOn, counterProblem, demandLeft } from './company'
+import { findsToPass } from './finds'
 
 /** A stance toward the Crew, laid over the competent policy for the test of the two roads (build
  *  brief "diplomacy and conquest", section 9): the taker raids, takes and demands tribute where its
@@ -1150,7 +1151,10 @@ export function colonyWorth(s: GameState): number {
 export function policyTurn(s: GameState, policy: Policy, opts: { mute?: boolean; stance?: Stance } = {}) {
   const k: Knobs = C.autopilot.policies[policy] as Knobs
   stance = opts.stance ?? null
-  try { turnOf(s, policy, k, opts) } finally { stance = null }
+  // a machine player passes every old place by, before it acts and after, so its explorers never
+  // turn aside and its games are the games they were (decision FIND-9)
+  const pass = () => { for (const a of findsToPass(s)) tryAction(s, a) }
+  try { pass(); turnOf(s, policy, k, opts); pass() } finally { stance = null }
 }
 
 function turnOf(s: GameState, policy: Policy, k: Knobs, opts: { mute?: boolean; stance?: Stance }) {

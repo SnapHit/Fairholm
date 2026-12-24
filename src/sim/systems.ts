@@ -17,8 +17,10 @@ import { contractsSystem } from './table'
 import { wordSystem } from './word'
 import { conquestSystem } from './conquest'
 import { guideSystem } from './guide'
+import { findsSystem } from './finds'
 
 export const SYSTEMS: System[] = [
+  findsSystem,          // before anything moves: whoever is busy at an old place stays there; and its one card (decision FIND-1)
   settlementSystem,     // 2 production, 3 consumption, 4 growth, 5 construction
   ordersSystem,         // 6 orders
   contractsSystem,      // 6a standing purchases and payments agreed at the table, before the market sells what is left

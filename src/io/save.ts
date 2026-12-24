@@ -9,6 +9,7 @@ import { playRng } from '../sim/rng'
 import { defaultJob } from '../sim/labour'
 import { ensureDiplomacy } from '../sim/ledger'
 import { noteGoals } from '../sim/guide'
+import { restoreFinds } from '../sim/finds'
 
 export interface SaveState {
   schemaVersion: number
@@ -36,6 +37,9 @@ export interface SaveState {
   diplomacy?: GameState['diplomacy']
   /** The goals of the ladder already met. Absent in saves from before 24 December 2026. */
   goals?: GameState['goals']
+  /** The old places and what was done at each. Absent in saves from before 24 December 2026, which
+   *  are given theirs on ground nobody has seen at the first action after loading. */
+  finds?: GameState['finds']
   savedAt: number
 }
 
@@ -89,6 +93,7 @@ export function toSave(s: GameState, now = Date.now()): SaveState {
     transits: s.transits ?? [],
     diplomacy: s.diplomacy,
     goals: s.goals,
+    finds: s.finds,
     savedAt: now,
   }
 }
@@ -133,7 +138,9 @@ export function fromSave(save: SaveState, now = Date.now()): GameState {
     transits: save.transits ?? [],
     diplomacy: save.diplomacy,
     goals: save.goals,
+    finds: save.finds,
   }
+  restoreFinds(s)
   // a save from before diplomacy has nobody met and nothing remembered: each party already seen is
   // met at its next sighting, with the meeting. Every field a later phase adds is filled the same way
   ensureDiplomacy(s)

@@ -30,9 +30,9 @@ const at = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(x
 function orangeTurn(s: GameState, each: (s: GameState) => void = () => {}) {
   for (let k = 0; k < 8; k++) {
     each(s)
-    const before = JSON.stringify([s.settlements, s.units, s.charters[0].gold, diplomacyOf(s).meeting, s.goals])
+    const before = JSON.stringify([s.settlements, s.units, s.charters[0].gold, diplomacyOf(s).meeting, s.goals, s.finds, s.diplomacy?.parties])
     if (takeStep(s, queue(s), a => { tried(s, a as Action) }) === null) break
-    if (JSON.stringify([s.settlements, s.units, s.charters[0].gold, diplomacyOf(s).meeting, s.goals]) === before) break
+    if (JSON.stringify([s.settlements, s.units, s.charters[0].gold, diplomacyOf(s).meeting, s.goals, s.finds, s.diplomacy?.parties]) === before) break
   }
   applyAction(s, { t: 'endTurn' })
 }
@@ -58,10 +58,14 @@ describe('the gates of phase 1, over twenty worlds', () => {
     expect(m.rows.filter(r => r.crossed).length).toBe(0)
   })
 
-  it('three kinds of card by turn five, and four at the ninetieth world', () => {
+  it('three kinds of card by turn five, and four at the ninetieth world beside an old place', () => {
     const kinds = m.rows.map(r => r.kindsBy5)
     expect(at(kinds, 0.5)).toBeLessThanOrEqual(3)
-    expect(at(kinds, 0.9)).toBeLessThanOrEqual(4)
+    // five since phase 3: an old place the boat comes on in its first few turns is a kind of card
+    // too, and in a world that has also met a neighbour who has made an offer it is the fifth
+    // (decision FIND-7). Without the find's own card it is four, as phase 1 left it
+    expect(at(kinds, 0.9)).toBeLessThanOrEqual(5)
+    expect(at(m.rows.map(r => r.kindsBy5 - (r.first.find < 5 ? 1 : 0)), 0.9)).toBeLessThanOrEqual(4)
   })
 
   it('goals are still arriving at turn forty', () => {

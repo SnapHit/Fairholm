@@ -33,7 +33,9 @@ const at = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(x
 const spread = (xs: number[]) => `${at(xs, 0.5)} (${at(xs, 0.1)} to ${at(xs, 0.9)})`
 const queue = (s: GameState) => deriveQueue(s, SYSTEMS)
 /** Everything a press could change, to tell a press that changed nothing. */
-const snapshot = (s: GameState) => JSON.stringify([s.settlements, s.units, s.charters, s.company, s.diplomacy, s.opportunitiesShown, s.goals])
+const snapshot = (s: GameState) => JSON.stringify([s.settlements, s.units, s.charters, s.company, s.diplomacy, s.opportunitiesShown, s.goals, s.finds, s.world.tiles.reduce((n, t) => n + (t.explored ? 1 : 0), 0)])
+/** The old places somebody of the player's has reached (src/sim/finds.ts). */
+const reached = (s: GameState) => (s.finds?.places ?? []).filter(f => f.opened !== undefined).length
 
 /** Sail where the game's own ring says until the orange button says Found here, and found there.
  *  Says whether that ground had no forest to build with, or null if forty turns were not enough. */
@@ -62,7 +64,10 @@ function tap(s: GameState): QueueItem | null {
 
 export interface Row {
   poor: boolean; crops: number; start: number; crossed: boolean; kindsBy5: number; quiet: number; longest: number; lastGoal: number; goalsLeft: boolean
-  first: Record<'building' | 'person' | 'consignment' | 'priceFall' | 'second' | 'meeting', number>
+  first: Record<'building' | 'person' | 'consignment' | 'priceFall' | 'second' | 'meeting' | 'find', number>
+  /** The turn the boat was first sent exploring, and how many turns after it the first old place was
+   *  reached by anybody: the gate of phase 3. */
+  explored: number; sought: number
 }
 
 function cardsPlayer(seed: string, turns: number): Row | null {
@@ -73,11 +78,11 @@ function cardsPlayer(seed: string, turns: number): Row | null {
   const start = home.colonists.length
   const crops = home.colonists.filter(c => c.job.kind === 'tile' && c.job.good !== 'food' && c.job.good !== 'timber').length
   const never = turns + 1
-  const row: Row = { poor, crops, start, crossed: false, kindsBy5: 0, quiet: 0, longest: 0, lastGoal: 0, goalsLeft: false, first: { building: never, person: never, consignment: never, priceFall: never, second: never, meeting: never } }
+  const row: Row = { poor, crops, start, crossed: false, kindsBy5: 0, quiet: 0, longest: 0, lastGoal: 0, goalsLeft: false, first: { building: never, person: never, consignment: never, priceFall: never, second: never, meeting: never, find: never }, explored: never, sought: never }
   const first = (k: keyof Row['first'], t: number) => { if (row.first[k] === never) row.first[k] = t }
   const kinds = new Set<string>(), goals = new Set([goalOf(s).id]), seen = new Set(s.dispatch)
   const bought: Record<string, number> = {}
-  let before = { people: people(s), standing: standing(s), settlements: mine(s).length }, last = 0
+  let before = { people: people(s), standing: standing(s), settlements: mine(s).length, finds: reached(s) }, last = 0
   for (let t = 0; t <= turns; t++) {
     const q = queue(s)
     // each goal's card is a kind of its own: they are different things to learn
@@ -97,6 +102,7 @@ function cardsPlayer(seed: string, turns: number): Row | null {
       const site = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
       if (site !== undefined && site !== u.tile) tried(s, { t: 'moveUnit', unit: u.id, path: [site] })
     }
+    if (row.explored === never && s.units.some(u => u.owner === 0 && u.order?.kind === 'explore')) row.explored = t
     applyAction(s, { t: 'endTurn' })
     for (const d of s.dispatch) if (!seen.has(d)) {
       seen.add(d)
@@ -105,10 +111,11 @@ function cardsPlayer(seed: string, turns: number): Row | null {
     }
     const goal = goalOf(s).id
     if (!goals.has(goal)) { goals.add(goal); row.lastGoal = t + 1 }
-    const now = { people: people(s), standing: standing(s), settlements: mine(s).length }
+    const now = { people: people(s), standing: standing(s), settlements: mine(s).length, finds: reached(s) }
     if (now.people > before.people) { fresh = true; first('person', t) }
     if (built(before.standing, now.standing)) { fresh = true; first('building', t) }
     if (now.settlements > before.settlements) { fresh = true; first('second', t) }
+    if (now.finds > before.finds) { fresh = true; first('find', t); if (row.sought === never && row.explored !== never) row.sought = t - row.explored + 1 }
     before = now
     if (fresh) { row.longest = Math.max(row.longest, t - last - 1); last = t } else row.quiet++
   }
@@ -185,6 +192,9 @@ export function table(m: Measured, worlds: number, turns: number): [string, stri
     ['first price fall', spread(rows.map(r => r.first.priceFall))],
     ['second settlement', spread(rows.map(r => r.first.second))],
     ['first meeting', spread(rows.map(r => r.first.meeting))],
+    ['first old place reached', spread(rows.map(r => r.first.find))],
+    ['something found within 6 turns of the boat going exploring', count(r => r.sought <= 6)],
+    ['turns from the boat going exploring to the first find', spread(rows.map(r => r.sought))],
     [`only the orange button: nothing built after ${turns}`, oc(r => !r.built)],
     ['only the orange button: first building', spread(orange.map(r => r.firstBuilding))],
     [`only the orange button: a second settlement by ${turns}`, oc(r => r.second)],
@@ -200,6 +210,6 @@ if (env && !env.VITEST && !env.FIRST_FORTY_QUIET) {
   const TURNS = Number(env.TURNS ?? 40)
   const SEED = env.SEED ?? 'new'
   console.log(`Turns count from founding. Middle world, with the tenth and ninetieth of a hundred in brackets.`)
-  console.log(`New means a new person, building, settlement or meeting. ${TURNS + 1} means never.\n`)
+  console.log(`New means a new person, building, settlement, meeting or find. ${TURNS + 1} means never.\n`)
   for (const [k, v] of table(measure(WORLDS, TURNS, SEED), WORLDS, TURNS)) console.log(k.padEnd(56) + v)
 }

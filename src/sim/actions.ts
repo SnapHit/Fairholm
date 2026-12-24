@@ -39,6 +39,7 @@ import { mark } from './ledger'
 import { declareWar, nameAim, takeSurrender } from './conquest'
 import { chooseFall, warOn, type FallChoice } from './war'
 import { noteGoals } from './guide'
+import { noteFinds, answerFind, busyUntil } from './finds'
 
 export type Action =
   | { t: 'assignWorker'; settlement: number; colonist: number; job: Job }
@@ -128,6 +129,8 @@ export type Action =
   | { t: 'guide'; crew: number }
   /** Have a Crew settlement post a warden at one of the player's, paid in its crop. */
   | { t: 'protection'; crew: number; settlement: number }
+  /** Take one of an old place's choices, by its name, or 'leave' it for now (src/sim/finds.ts). */
+  | { t: 'find'; find: number; choice: string }
   | { t: 'endTurn' }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -272,6 +275,8 @@ export function applyAction(s: GameState, a: Action): GameState {
   // whatever moved, the ground in its sight is known now, and so is anyone seen there for the
   // first time: contact, and the first meeting it leads to (src/sim/diplomacy.ts)
   noteContact(s, reveal(s))
+  // and any old place come into sight, or reached (src/sim/finds.ts)
+  noteFinds(s, ctx)
   // a goal of the ladder met by this is written down once, with its line in the dispatch
   noteGoals(s, ctx)
   return s
@@ -457,6 +462,7 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       const u = unitOf(s, a.unit)
       const dest = a.path[a.path.length - 1]
       if (dest === undefined) throw new Error('empty path')
+      if (busyUntil(s, u)) throw new Error(`They are kept where they are until turn ${busyUntil(s, u)}.`)
       const path = findPath(s, u, u.tile, dest)
       if (!path) throw new Error('no route')
       u.path = path
@@ -775,6 +781,11 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     case 'protection': {
       takeProtection(s, a.crew, a.settlement, standing(s, crewParty(a.crew)), ctx)
       s.actionsThisTurn++
+      return s
+    }
+    case 'find': {
+      answerFind(s, a.find, a.choice, ctx)
+      if (a.choice !== 'leave') s.actionsThisTurn++
       return s
     }
     case 'endTurn': {

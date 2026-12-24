@@ -754,6 +754,34 @@ export interface GameState {
   /** Who the player has met and what each remembers. Absent in saves from before diplomacy;
    *  `fromSave` fills it (src/sim/ledger.ts, `ensureDiplomacy`). */
   diplomacy?: Diplomacy
+  /** The old places laid over the country and what has been done at each (src/sim/finds.ts). Absent
+   *  before the first settlement is founded and in a game saved before them, which is given its own
+   *  on ground nobody has seen at the first action after it loads. */
+  finds?: Finds
+}
+
+/** An old place the first ship's people left: which painting, where, and what has become of it.
+ *  Whether it has been seen is the fog's to say (its tile explored); `seen` is only the turn that
+ *  was first noticed, so it is said once. */
+export type FindKind = 'landing' | 'wreck' | 'coreworks' | 'bloomfield' | 'camp' | 'adit' | 'cairn'
+export interface Find {
+  id: number
+  kind: FindKind
+  tile: number
+  /** A later one of its kind on this map, which has a shorter text of its own. */
+  again?: boolean
+  seen?: number
+  /** The turn somebody of the player's first stood beside it and its sheet came up. */
+  opened?: number
+  /** The turn the player left it for now: quiet until they come back to it. */
+  left?: number
+  /** What was chosen, and when: one of its choices, or 'built' for one a settlement was founded over. */
+  done?: { turn: number; choice: string }
+}
+export interface Finds {
+  /** The first settlement's tile, which the stream that laid them was seeded with. */
+  from: number
+  places: Find[]
 }
 
 export interface TurnContext {
@@ -787,7 +815,7 @@ export interface QueueItem {
   magnitude: number
   since: number                // turn the condition began
   choices: QueueChoice[]
-  opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school' | 'meeting' | 'party' | 'table' | 'fall'
+  opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school' | 'meeting' | 'party' | 'table' | 'fall' | 'find'
   /** A few words for the queue bar where the title would not fit: a problem's short form. */
   short?: string
   /** On the card of the goal the player is on (src/sim/guide.ts): the words for the orange button,

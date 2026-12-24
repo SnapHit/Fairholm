@@ -623,6 +623,8 @@ export function nextStep(s: GameState, q: DerivedQueue): NextStep {
     if (g.group === 'firstMeeting' && it.party !== undefined) {
       return { goal, led: true, card: it, button: { label: `Meet ${it.title.replace(/ wants a word$/, '')}`, does: { kind: 'meet', party: it.party } } }
     }
+    // an old place is looked at on its own sheet, never answered from the bar (src/sim/finds.ts)
+    if (g.group === 'find') return { goal, led: true, card: it, button: { label: it.step?.label ?? it.title, does: { kind: 'card', key: it.key } } }
     // several of a kind are taken from their list, one at a time or all at once
     if (g.items.length > 1) {
       if (g.items.some(x => x.choices.length > 0)) return { goal, led: true, card: it, button: { label: 'See what can be done', does: { kind: 'card', key: it.key } } }

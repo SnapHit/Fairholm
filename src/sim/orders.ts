@@ -14,6 +14,7 @@ import { surplusRuleFor } from './settlement'
 import { pick } from './rng'
 import { unitLabel } from './queue'
 import { bestSites, nearbyFrontier, exploreWay } from './autopilot'
+import { exploreHeld } from './finds'
 
 /** Goods in transit between settlements under a surplus rule. Abstract, arriving after a few turns. */
 function transits(s: GameState) { if (!s.transits) s.transits = []; return s.transits }
@@ -91,6 +92,8 @@ function runImprover(s: GameState, u: Unit, ctx: TurnContext) {
 
 function runExplore(s: GameState, u: Unit, ctx: TurnContext) {
   const w = s.world.width, h = s.world.height
+  // an old place in sight is gone to first, and the explorer stops beside it (src/sim/finds.ts)
+  if (exploreHeld(s, u)) return
   // a ship explores the water near home, the nearest unseen first, and stops when it is all seen
   // rather than sailing off one way (DECISIONS.md 200)
   if (isHull(u.kind)) {
