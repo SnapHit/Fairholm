@@ -1077,4 +1077,14 @@
   <path d="M32 11 A20 20 0 0 0 13.6 23.2 A27 27 0 0 1 45.5 16.2 A20 20 0 0 0 32 11 Z" fill="#6aa874"/>
   <path d="M21.5 31.5 L28.8 39 L43 23.5" fill="none" stroke="#f3ecd8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
 </symbol>
+<symbol id="ic-ship" viewBox="0 0 64 64">
+  <path d="M4 60 C18 47 46 47 60 60 Z" fill="#3f6f86"/>
+  <path d="M4 60 C18 47 46 47 60 60" fill="none" stroke="#9cc4cf" stroke-width="2"/>
+  <path d="M8 27 L20 19 L48 19 C54 19 58 23 58 27 C58 31 54 35 48 35 L20 35 Z" fill="#ece3cf"/>
+  <path d="M8 27 L20 35 L48 35 C54 35 58 31 58 27 Z" fill="#cdbf9f"/>
+  <rect x="24" y="24.5" width="4.5" height="4.5" rx="1" fill="#e0913c"/>
+  <rect x="32" y="24.5" width="4.5" height="4.5" rx="1" fill="#e0913c"/>
+  <rect x="40" y="24.5" width="4.5" height="4.5" rx="1" fill="#e0913c"/>
+  <path d="M50 12 L52 16 L56 17 L52 18.5 L50 22 L48.5 18.5 L45 17 L48.5 16 Z" fill="#f3ecd8"/>
+</symbol>
 </svg>

@@ -442,6 +442,10 @@ export const TOKENS: Record<string, string> = {
   '--board-gap': '8px',
   /** A sheet led by a picture: the box the picture stands in at the sheet's head. */
   '--hero-box': '4rem',
+  /** A face (src/ui/faces.ts): at the head of somebody's own sheet, and beside a choice that is a person. */
+  '--hero-face': '5.5rem',
+  '--choice-face': '4.5rem',
+  '--toast-face': '3.25rem',
   /** Pictures in sheets, build brief phase 3. Buildings stand in boxes this tall at one scale: on a
    *  catalogue card, under way, queued, and in a row of a list. People are drawn this tall: in a row
    *  of a list and on a tile of a grid of people. A unit is drawn at its own size against a person

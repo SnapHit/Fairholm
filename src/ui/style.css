@@ -1614,3 +1614,30 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .stands-row .kn-name { font-weight: var(--weight-strong); }
 .stands-row .kn-sub { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .stands-row.warn .kn-name { color: var(--warn); }
+
+/* ---- the ship overhead, and people's faces (docs/builds/first-forty-turns.md section 6) --------- */
+/* the ship's mark by the turn: its icon and the turns it has left, warm in its last few */
+#hud .fig.ship.leaving .u { color: var(--warn); border-bottom-color: var(--warn); }
+/* what brings the goal about, where there is nothing to tap for it, and the ship's leaving */
+#hud .intent .how { color: var(--ink-dim); }
+#hud .intent .leaving { color: var(--warn); white-space: nowrap; }
+.ship-note { display: flex; align-items: flex-start; gap: var(--space-3); }
+.ship-note .ic { flex: none; }
+/* a face: the painting in a square, the settler's figure standing in until it has come */
+.face { position: relative; display: inline-block; flex: none; width: var(--face); height: var(--face); }
+.face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+.face.come img { opacity: 1; }
+.face .stand-in { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; }
+.face.come .stand-in { display: none; }
+.pic-box.person.faced { width: auto; height: auto; align-items: center; }
+.pic-box.person.faced .chevrons { position: absolute; right: -2px; bottom: 0; }
+.person-row .who .under { font-size: var(--text-small); }
+.who-is { margin: var(--space-2) 0 var(--space-4); }
+/* a choice that is a person: their face beside their name and what they would add */
+.answer.faced { flex-direction: row; align-items: center; gap: var(--space-5); }
+.answer .answer-words { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; color: var(--ink); font-size: inherit; }
+.answer .answer-words b { color: var(--ink); }
+.answer .answer-words span { color: var(--ink-dim); font-size: var(--text-small); }
+.card-lead .face { display: block; }
+#toast.news { align-items: center; gap: var(--space-4); text-align: left; }
+#toast.news .face { flex: none; }

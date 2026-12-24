@@ -17,6 +17,8 @@ import { neighbours8, isLand } from '../sim/worldgen'
 import { foundingProblem } from '../sim/settlement'
 import { openingAction, homeScore, bestSites, siteReport } from '../sim/autopilot'
 import { nextStep, type NextStep } from '../sim/guide'
+import { overhead, turnsLeft } from '../sim/ship'
+import { facePicture } from './faces'
 import { planRoute, type RoutePlan, type Route } from '../sim/route'
 import type { HaulStop, UnitOrder } from '../sim/state'
 import { authoringCard } from './card'
@@ -550,6 +552,27 @@ export class App {
     else if (this.state.declaration?.lost) this.showEnd(false)
     else if (this.state.turn >= this.state.settings.turns) this.showEnd(null)
     if (by === 'player') this.turns.ended(seen)
+    this.tellTurn()
+  }
+
+  /** What a turn brought that is worth a moment of its own, where the toast stands (SHIP-5): what
+   *  the Company's cut is all for, the first time it is taken; the ship's leaving; or somebody who
+   *  arrived, with their face and what they did before. One at most, the first of those. */
+  private tellTurn() {
+    const fresh = this.state.dispatch.filter(d => d.turn === this.state.turn)
+    const owed = fresh.find(d => d.kind === 'company' && d.text.includes('you owe it for your passage'))
+    const left = fresh.find(d => d.kind === 'event' && d.text.startsWith('The ship has left'))
+    const came = fresh.find(d => d.kind === 'growth' && d.face !== undefined && !d.text.includes('is being woken'))
+    const d = owed ?? left ?? came
+    if (!d) return
+    // a toast is two sentences at the most: the rest is in the dispatch
+    const words = d.text.split(/(?<=\.) /).slice(0, 2).join(' ')
+    this.toast(words)
+    this.toastEl.classList.add('goal', 'news')
+    if (d.face !== undefined) this.toastEl.prepend(facePicture(d.face, 'var(--toast-face)'))
+    else this.toastEl.prepend(icon(owed ? 'coin' : 'ship', 'pill'))
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer)
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), GOAL_TOAST_MS)
   }
 
   // ---- first meetings ----------------------------------------------------------------------------
@@ -1856,19 +1879,27 @@ export class App {
     const s = this.state
     clear(this.hud)
     const ch = s.charters[0]
+    const ship = overhead(s)
+    const shipLeft = turnsLeft(s)
     // each figure is its icon and its number, and opens its glossary entry; the word is said to a
     // screen reader and is one tap away for everyone else (art direction brief section 11a)
     const figure = (key: string, name: IconName, value: string, word: string) =>
       h('span', { class: 'term fig', role: 'button', 'aria-label': word, onClick: () => this.open({ kind: 'glossary', key }) }, icon(name, 'hud'), h('span', { class: 'u' }, value))
     this.hud.append(
       // the goal the player is on, and how far along it is where that helps (src/sim/guide.ts)
-      h('div', { class: 'intent', role: 'button', onClick: () => this.open({ kind: 'intent' }) }, this.next.goal.words, this.next.goal.progress ? h('span', { class: 'prog' }, ` · ${this.next.goal.progress}`) : null),
+      // where there is nothing to tap for it this turn it says what brings it about, so a goal that
+      // stands still is never a line with a number and no way to it (SHIP-3)
+      h('div', { class: 'intent', role: 'button', onClick: () => this.open({ kind: 'intent' }) }, this.next.goal.words, this.next.goal.progress ? h('span', { class: 'prog' }, ` · ${this.next.goal.progress}`) : null,
+        this.next.goal.waiting && this.next.goal.how ? h('span', { class: 'how' }, ` · ${this.next.goal.how}`) : null,
+        this.next.goal.ship ? h('span', { class: 'leaving' }, ` · ${this.next.goal.ship}`) : null),
       // the clock keeps to one line and gives up the end of its words before it wraps; the purse
       // takes the far end of that line, or the start of one of its own when there is no room
       h('div', { class: 'status' },
         h('span', { class: 'clock' },
           h('button', { class: 'menu', type: 'button', 'aria-label': 'menu', onClick: () => this.open({ kind: 'menu' }) }, '⋯'),
           figure('turn', SEASON_ICONS[season(s.turn)], `Turn ${s.turn}`, `Turn ${s.turn}, ${SEASON_NAMES[season(s.turn)]}`),
+          // the ship overhead and the turns it has left, by the turn: a tap says what it means (SHIP-1)
+          ship ? h('span', { class: 'term fig ship' + (shipLeft <= C.ship.warns ? ' leaving' : ''), role: 'button', 'aria-label': `The ship overhead leaves in ${plural(shipLeft, 'turn')}, with ${ship.asleep.length} asleep aboard`, onClick: () => this.open({ kind: 'glossary', key: 'ship' }) }, icon('ship', 'hud'), h('span', { class: 'u' }, String(shipLeft))) : null,
           h('span', { class: 'when muted' }, `year ${year(s.turn)}, ${SEASON_NAMES[season(s.turn)]}`),
         ),
         h('span', { class: 'purse' },
@@ -2238,7 +2269,7 @@ export class App {
 
   toast(text: string, undo?: () => void) {
     clear(this.toastEl)
-    this.toastEl.classList.remove('goal')
+    this.toastEl.classList.remove('goal', 'news')
     this.toastEl.append(h('span', {}, text))
     if (undo) this.toastEl.append(button('Undo', () => { undo(); }, 'small'))
     this.toastEl.classList.add('show')

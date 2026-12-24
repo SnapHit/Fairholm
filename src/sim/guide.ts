@@ -308,7 +308,7 @@ const RUNGS: Rung[] = [
     progress(s) {
       const st = home(s)
       const c = st ? cargoGood(s, st) : null
-      return c ? `${c.good} ${Math.min(C.ship.cargo, Math.floor(c.held))} of ${C.ship.cargo}` : null
+      return c && c.held < C.ship.cargo ? `${c.good} ${Math.floor(c.held)} of ${C.ship.cargo}` : null
     },
     how(s) {
       const st = home(s)

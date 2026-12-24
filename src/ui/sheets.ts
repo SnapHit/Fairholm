@@ -9,6 +9,7 @@ import { unitLabel } from '../sim/queue'
 import { workableTiles, tileOffers, tileYield, passageCost, goldPassageCost, buildingWorkers, foodBalance, workerOutput, landingSettlement, clerksRequired, addsHere } from '../sim/labour'
 import { tradeWords } from '../sim/people'
 import { facePicture } from './faces'
+import { overhead, turnsLeft } from '../sim/ship'
 import { previewProduction, buildable, buildingName, storageCapacity, isCoastalSettlement, canStart, foundingProblem, surplusRuleFor } from '../sim/settlement'
 import { neighbours8, isLand, dist } from '../sim/worldgen'
 import { turnsToCoast, settlerFrom } from '../sim/autopilot'
@@ -682,18 +683,21 @@ function marketSheet(app: App, s: GameState, st: Settlement): HTMLElement {
     `${st.name}${loss > 0 ? ` · freight takes ${Math.round(loss * 100)}%` : ''}`,
     h('span', { class: 'charge', onClick: () => app.open({ kind: 'glossary', key: 'charge' }) }, h('b', {}, `${charge}%`), h('small', {}, 'charge'))))
   if (!ok.ok) panel.append(h('p', { class: 'warn' }, ok.reason ?? 'Cannot consign from here.'))
+  // while the ship is overhead it is its hold that takes what is sold, food as well (SHIP-2)
+  const ship = overhead(s)
+  if (ship && ok.ok) panel.append(h('p', { class: 'muted on-water ship-note' }, icon('ship', 'pill'), h('span', {}, `The ship overhead takes what you sell for the next ${plural(turnsLeft(s), 'turn')}, food as well, and pays at the end of the turn. Its hold is small: its price for a thing falls fast.`)))
   if (s.company.embargoed.length) panel.append(h('p', { class: 'warn' }, `Embargoed: ${s.company.embargoed.map(g => GOOD_NAMES[g].toLowerCase()).join(', ')}.`))
   const due = s.company.payments.filter(p => p.due > s.turn)
   if (due.length) panel.append(h('p', { class: 'muted on-water' }, icon('coin', 'pill'), `${due.reduce((a, p) => a + p.gold, 0)} gold on the water, due over ${plural(Math.max(...due.map(p => p.due - s.turn)), 'turn')}.`))
   const dumped = new Set(dumpedGoods(s).map(d => d.good))
-  panel.append(h('div', { class: 'board' }, GOODS.filter(g => C.market.goods[g].traded).map(g => marketTile(app, s, st, g, ok.ok, dumped.has(g)))))
+  panel.append(h('div', { class: 'board' }, GOODS.filter(g => C.market.goods[g].traded || (ship && g === 'food')).map(g => marketTile(app, s, st, g, ok.ok, dumped.has(g)))))
   return panel
 }
 
 /** One good on the market board. */
 function marketTile(app: App, s: GameState, st: Settlement, g: GoodId, canTrade: boolean, dumped: boolean): HTMLElement {
   const emb = isEmbargoed(s, g)
-  const held = st.stock[g]
+  const held = g === 'food' ? Math.floor(st.foodStore) : st.stock[g]
   const sell = sellPrice(s, g), buy = buyPrice(s, g)
   const word = GOOD_NAMES[g].toLowerCase()
   return h('div', { class: 'mtile' + (dumped ? ' dumped' : '') + (emb ? ' embargoed' : '') },
@@ -723,8 +727,9 @@ function deal(n: number, g: GoodId, gold: number, goldWords: string): HTMLElemen
 }
 
 function consignSheet(app: App, s: GameState, st: Settlement, g: GoodId): HTMLElement {
-  const held = st.stock[g]
-  let amount = Math.min(held, C.market.lotSize * 2)
+  const held = g === 'food' ? Math.floor(st.foodStore) : st.stock[g]
+  const ship = overhead(s)
+  let amount = Math.min(held, C.market.lotSize * (ship ? 1 : 2))
   const smuggling = !!(s.declaration?.declared && !s.declaration.won)
   const rate = (1 - s.company.charge) * (1 - freightLoss(s, st)) * (smuggling ? C.market.smugglerRate : 1)
   const preview = h('div', { class: 'preview' })
@@ -733,18 +738,18 @@ function consignSheet(app: App, s: GameState, st: Settlement, g: GoodId): HTMLEl
     // the market's own formula, lot by lot, on a copy: where the price would stand after this lot
     const p = consignPreview(s, g, amount)
     preview.replaceChildren(
-      deal(amount, g, Math.round(p.gross * rate), `gold after the charge, due in ${plural(C.market.crossingTurns[s.settings.crossing], 'turn')}`),
+      deal(amount, g, Math.round(p.gross * rate), ship ? 'gold after the charge, from the ship at the end of this turn' : `gold after the charge, due in ${plural(C.market.crossingTurns[s.settings.crossing], 'turn')}`),
       priceGauge(s, g, { ghost: amount > 0 ? p.after : null, wide: true }),
       h('div', { class: 'small-print' }, `Price ${p.first}${p.after !== p.first ? `, falling to ${p.after}` : ''}.`),
-      p.after < p.first ? h('div', { class: 'warn small-print' }, `Each lot of ${C.market.lotSize} moves the price. ${amount > C.market.lotSize * 3 ? 'Sending less now and more later would earn more.' : ''}`) : h('div', { class: 'muted small-print' }, 'Below the volume that moves the price.'),
+      p.after < p.first ? h('div', { class: 'warn small-print' }, `${ship ? 'The more of one thing the hold is sent, the less it pays for the next.' : `Each lot of ${C.market.lotSize} moves the price.`} ${amount > C.market.lotSize * 3 ? 'Sending less now and more later would earn more.' : ''}`) : h('div', { class: 'muted small-print' }, 'Below the volume that moves the price.'),
     )
     slider.value = String(amount)
   }
   slider.addEventListener('input', () => { amount = Number(slider.value); render() })
   render()
   const chips = h('div', { class: 'chips' }, [25, 50, 100, held].filter((v, i, a) => v > 0 && v <= held && a.indexOf(v) === i).map(v => h('button', { class: 'chip', type: 'button', onClick: () => { amount = v; render() } }, v === held ? `all ${held}` : String(v))))
-  return h('div', { class: 'panel' }, heroHeader(app, goodMark(g, 'hero'), [T(app, 'consign'), ' ', GOOD_NAMES[g].toLowerCase()], `${held} held at ${st.name}`), preview, slider, chips,
-    row(button('Consign', () => { if (amount > 0 && app.dispatch({ t: 'consign', settlement: st.id, good: g, amount }, `${amount} ${g} consigned`)) app.back() }, 'primary')))
+  return h('div', { class: 'panel' }, heroHeader(app, goodMark(g, 'hero'), ship ? [`${GOOD_NAMES[g]} for the `, T(app, 'ship', 'ship')] : [T(app, 'consign'), ' ', GOOD_NAMES[g].toLowerCase()], `${held} held at ${st.name}`), preview, slider, chips,
+    row(button(ship ? 'Send to the ship' : 'Consign', () => { if (amount > 0 && app.dispatch({ t: 'consign', settlement: st.id, good: g, amount }, ship ? `${amount} ${g} sent up` : `${amount} ${g} consigned`)) app.back() }, 'primary')))
 }
 
 function buySheet(app: App, s: GameState, st: Settlement, g: GoodId): HTMLElement {

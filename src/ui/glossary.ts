@@ -49,6 +49,13 @@ export const GROWN_FOR: Partial<Record<GoodId, string>> = {
 }
 
 export const TERMS: Record<string, Term> = {
+  ship: { title: 'The ship overhead', text: 'The ship that brought you stays a year after you found. Until it leaves, what you send up to its hold is paid at the end of the turn, food and timber as well as crops, and the people still asleep aboard can be woken one at a time, whenever your first settlement grows more food than it eats. Whoever is still asleep when it leaves goes home with it.', state: s => {
+    const ship = s.ship
+    if (!ship) return 'No ship is overhead.'
+    if (ship.left !== undefined) return `It left on turn ${ship.left}${ship.lost ? `, with ${ship.lost} still asleep aboard` : ''}. Freight is paid when it has crossed, and new people come by Word, by gold or by food banked.`
+    const left = Math.max(0, ship.until - s.turn), n = ship.asleep.length
+    return `It leaves in ${left} turn${left === 1 ? '' : 's'}. ${n === 0 ? 'Nobody is left asleep aboard.' : n === 1 ? 'One is still asleep aboard.' : `${n} are still asleep aboard.`}`
+  } },
   turn: { title: 'Turn', text: 'A turn is a month. Twelve make a year and every three the season turns.', state: s => `Turn ${s.turn} of ${s.settings.turns}, year ${year(s.turn)}, ${SEASON_NAMES[season(s.turn)]}.` },
   queue: { title: 'The queue', text: 'The queue is everything that needs a decision this turn, ranked. Losses first, then what the Company wants, then what is stuck, then what is idle, then chances.', state: s => `Pace is ${s.settings.pace}.` },
   fold: { title: 'The fold', text: 'When more needs attention than fits, the rest folds beneath. Losses and Company matters never fold.' },

@@ -136,7 +136,7 @@ export function wakeCard(s: GameState): Omit<QueueItem, 'key' | 'group' | 'type'
   const asleep = `${n === 1 ? 'One is' : `${n} are`} still asleep in the ship, which leaves in ${left} turn${left === 1 ? '' : 's'}.`
   if (!problem) return {
     title: 'Somebody can be woken', settlement: st.id, tile: st.tile,
-    body: `${asleep} ${st.name} grows food to spare, so one more can come down. Choose who: each brings what they did before.`,
+    body: `${asleep} ${st.name} has food to spare for one more. Choose who comes down.`,
     choices: wakeChoices(s), step: { label: 'Choose who to wake', choose: true },
     explain: 'The lander carried the first of you. The rest are asleep in the ship overhead until there is food for them.',
   }

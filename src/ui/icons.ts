@@ -24,6 +24,8 @@ const OTHER_ICONS = [
   'coin', 'word', 'resolve', 'colonist',
   'sprout', 'sun', 'leaf', 'frost',
   'crate', 'cannon', 'sail', 'seal', 'banner',
+  // the ship that brought the player, overhead for its year (src/sim/ship.ts)
+  'ship',
   // diplomacy: an agreement in force
   'treaty',
   // the terms a deal is built from at the table, and the scales it is weighed on (src/ui/table.ts)
