@@ -35,7 +35,7 @@ function boot() {
     const last = Save.readLastSettings()
     const seed = randomSeed(playRng(Date.now()))
     // the first game is small and generous, without saying so; after that the last settings hold
-    state = createGame(seed, last ? { size: last.size, shape: last.shape, difficulty: last.difficulty, audio: last.audio, firstGame: false } : {}, Date.now())
+    state = createGame(seed, last ? { size: last.size, shape: last.shape, difficulty: last.difficulty, audio: last.audio, sound: last.sound, firstGame: false } : {}, Date.now())
   }
   const app = new App(root, state, resumed, notice)
   ;(window as unknown as { fairholm: App }).fairholm = app

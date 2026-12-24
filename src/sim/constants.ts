@@ -1052,6 +1052,76 @@ export const C = {
         '04-marginalia.mp3',
       ],
     },
+    // The sounds of things happening. Build brief "the first forty turns", section 8; the feel
+    // brief's section 6 as amended 24 December 2026. Measured by scripts/sounds.mjs, never yet heard
+    // by a person: TUNING.md says what to listen for. SOUND-1 to SOUND-9 in DECISIONS.md
+    sound: {
+      /** Samples a second the voices are worked out at. Nothing here lives above 12 kHz. */
+      rate: 32000,
+      /** Takes of each sound kept ready. One is chosen that was not the last one played. */
+      takes: 3,
+      /** Where the level begins, 0 to 1, as the music's does. The trims below are set against it. */
+      defaultVolume: 0.7,
+      /** Below this a voice is cut away: no phone gives it and it costs headroom. Hz. */
+      floorHz: 110,
+      /** How far a struck thing's partials stray in weight from one blow to the next, as a fraction. */
+      strayPartial: 0.3,
+      /** How far a take strays in speed, as a fraction, and in level, in decibels, each time it plays. */
+      strayRate: 0.03,
+      strayDb: 1.5,
+      /** How many sounds may be heard at once. One more than this and the oldest is faded out. */
+      mostAtOnce: 4,
+      fadeOutMs: 40,
+      /** The same sound is not begun twice within this long, however fast the taps come. */
+      sameAgainMs: 90,
+      /** A sound asked for while the voices are still loading, or the context still waking, is
+       *  played if they are ready within this long, and dropped if not: a late sound is a wrong one. */
+      lateMs: 300,
+      /** With nothing played for this long the context is put to rest, so an idle game holds no
+       *  audio hardware awake. The next sound wakes it. */
+      restAfterMs: 20000,
+      /** The loudest the sum of everything may be, in decibels under full scale. */
+      ceilingDb: -4,
+      /** How loud each sound is, in decibels, at the default level. Set by scripts/sounds.mjs so
+       *  that each is heard over an ordinary passage of the music from a phone's speaker and no
+       *  louder: what is heard most often is quietest. */
+      trim: {
+        choose: -18, hold: -12, walk: -19, oars: -17, lander: -23, found: -15, work: -18, build: -19, finished: -15,
+        cargo: -17, coins: -24, fall: -17, arrive: -18, word: -15, find: -18, turn: -22, shot: -17,
+      },
+      /** The one room every sound stands in. Its early returns as [milliseconds, gain]; then a tail
+       *  that dies by 60 dB in `rt60` seconds, dull from `tailHz` down. `send` is how much of each
+       *  sound goes to it. */
+      room: {
+        seed: 1788,
+        seconds: 0.55,
+        early: [[9, 0.5], [14, 0.38], [21, 0.3], [29, 0.24], [41, 0.16]],
+        tailFromMs: 18,
+        rt60: 0.42,
+        tailHz: 4200,
+        tail: 0.6,
+        send: 0.22,
+      },
+      /** What a turn brought, as one small phrase: at most `most` sounds, the first `leadMs` after
+       *  the turn ends, each beginning `gapMs` after the one before has said what it is (`saysMs`,
+       *  below), and all begun within `withinMs`. */
+      phrase: { most: 3, leadMs: 60, gapMs: 90, withinMs: 1500 },
+      /** How long each sound takes to say what it is, in milliseconds: the next in a phrase waits
+       *  this long and the gap. Shorter than the sound, whose tail may lie under the next. */
+      saysMs: {
+        choose: 90, hold: 260, walk: 800, oars: 1100, lander: 900, found: 1000, work: 220, build: 560, finished: 620,
+        cargo: 620, coins: 380, fall: 560, arrive: 950, word: 560, find: 600, turn: 520, shot: 300,
+      },
+      /** While turns run on by themselves the wave at each turn's end is this much quieter, in
+       *  decibels, and is left out unless this long has passed since the last one, in milliseconds,
+       *  so a run of quiet turns is water at its own pace and never a beat. */
+      runWaveDb: -5,
+      runWaveEveryMs: 2600,
+      /** A turn's coins are heard only when the purse grew by this much or more, in gold. */
+      coinsFrom: 20,
+      /** A price that fell by this fraction or more in a turn is heard. */
+      fallFrom: 0.04,
+    },
   },
 
   // -------------------------------------------------------------------------------------------
@@ -1096,6 +1166,9 @@ export const C = {
     naval: true,
     fleet: true,
     audio: true,
+    /** The sounds of things happening (src/ui/sound.ts). Off, nothing is loaded, no audio context is
+     *  made and every call is a no-op; the music is untouched. */
+    sound: true,
     telemetry: true,
     onboarding: true,
     rivalDiplomacyOffers: false,   // no offers arrive; relations move by events only, build specification section 12
