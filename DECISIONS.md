@@ -6921,8 +6921,8 @@ lander's own sound.
 - **The cloud is the one shader program the moments add.** The first lander's plume is a thin line of
   puffs off a stack, and six of them laid round a hull were six spokes. A cloud wants soft round puffs
   that billow out and have a lit side and a shaded one. It is some thirty quads in one draw call, made
-  once before the scene is warmed and kept, so it is compiled with everything else at the start and
-  nothing is compiled in play (`scripts/moments.mjs` counts)
+  once when the moments arrive, compiled then, at rest, and kept, so nothing is compiled in play
+  (`scripts/moments.mjs` counts)
 - **Where it lies is asked of the water as it is drawn**, not of the tiles, which only say roughly where
   the coast is: the first cut put a lander across a beach. Where no open water is in view there is no
   picture
@@ -6996,8 +6996,10 @@ closer together, down to six tenths of its length, and past that the last to beg
 Measured by `scripts/moments.mjs` under software rendering, so the times are this machine's and the
 counts are a phone's too: a frame of a moment spends about a tenth of a millisecond in its own code; it
 adds one to three draw calls to the map's eleven; no shader program is compiled while one plays; after
-each, nothing is left playing and no frame is drawn over most of a second. **Nobody has watched any of
-this on a phone.** `shots/moments/Fairholm moments.mp4` is the owner's to judge.
+each, nothing is left playing and no frame is drawn over most of a second. The moments are not in the first payload: they are sent for once a frame
+has been drawn, 8.5 kB compressed, as the sheets of pictures are, and until they come every change of
+picture is plain (`scripts/payload.mjs`: 556.5 kB before the first frame on 24 December and 558.2 now).
+**Nobody has watched any of this on a phone.** `shots/moments/Fairholm moments.mp4` is the owner's to judge.
 
 ## Left out of version one
 

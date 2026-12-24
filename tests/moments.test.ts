@@ -11,6 +11,13 @@ import { goldPassageCost } from '../src/sim/labour'
 import { markState, brought, programme, carried, lengthOf, type Brought } from '../src/ui/moments-brought'
 import { markTurn, turnBrought, turnPhrase } from '../src/ui/sound-moments'
 import type { SoundName } from '../src/ui/sound-voices'
+import uiSource from '../src/ui/moments.ts?raw'
+import broughtSource from '../src/ui/moments-brought.ts?raw'
+import mapSource from '../src/render/moments.ts?raw'
+import actionsSource from '../src/sim/actions.ts?raw'
+import turnSource from '../src/sim/turn.ts?raw'
+import systemsSource from '../src/sim/systems.ts?raw'
+import stateSource from '../src/sim/state.ts?raw'
 import { arrived } from './helpers'
 import type { GameState } from '../src/sim/state'
 
@@ -173,5 +180,48 @@ describe('the flag', () => {
   it('is on, and the numbers are where a person tunes them', () => {
     expect(C.flags.moments).toBe(true)
     expect(M.withinMs).toBe(1500)
+  })
+})
+
+// The rules at the head of src/ui/moments.ts that can be held without a page. That a touch ends a
+// moment, that the loop is left at rest and that nothing plays under reduced motion want a browser,
+// and are scripts/moments.mjs.
+describe('the rules', () => {
+  const sources: Record<string, string> = { 'src/ui/moments.ts': uiSource, 'src/ui/moments-brought.ts': broughtSource, 'src/render/moments.ts': mapSource }
+  const files = Object.keys(sources)
+  const code = (f: string) => sources[f].split('\n').filter((l: string) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/**')).join('\n')
+
+  it('has no timer and no loop of its own: a moment is played by the renderer\'s loop', () => {
+    for (const f of files) expect(code(f), f).not.toMatch(/setTimeout|setInterval|requestAnimationFrame/)
+  })
+
+  it('never writes to the state, and never moves the camera', () => {
+    for (const f of files) {
+      expect(code(f), f).not.toMatch(/applyAction|glideTo|centreOn|panPixels/)
+      expect(code(f), f).not.toMatch(/Math\.random/)
+    }
+  })
+
+  it('works out what was brought without the page, the renderer, or the dispatch\'s words', () => {
+    const pure = code('src/ui/moments-brought.ts')
+    expect(pure).not.toMatch(/from '\.\.\/render|document|window|\.dispatch\b|\.text\b/)
+  })
+
+  it('adds nothing to the simulation but its flag and its numbers', () => {
+    for (const src of [actionsSource, turnSource, systemsSource, stateSource]) expect(src).not.toMatch(/moments/i)
+  })
+
+  it('lets nothing with weight fade: the landers are there or not', () => {
+    // the lander's own fade is only ever written as nought or one
+    expect(code('src/render/moments.ts')).toMatch(/fade\(hull, there \? 1 : 0\)/)
+  })
+
+  it('changes nothing in a run of turns but the purse, and holds the ship\'s light to two and a half seconds', () => {
+    const built: Brought = { kind: 'built', settlement: 0, tile: 1 }
+    expect(programme([built, { kind: 'cargo', settlement: 0, tile: 1, up: true }], all, true)).toEqual([])
+    const plan = programme([{ kind: 'light' }, built], all)
+    expect(plan.map(t => t.what.kind)).toEqual(['light'])
+    expect(plan[0].ms).toBe(M.light.ms)
+    expect(M.light.ms).toBeGreaterThan(M.withinMs)
   })
 })

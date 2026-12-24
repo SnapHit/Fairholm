@@ -39,7 +39,7 @@ import { MusicPlayer } from './audio'
 import { Sound } from './sound'
 import { mountStackCounts, type StackCounts } from './stacks'
 import { mountPlaceNames, type PlaceNames } from './places'
-import { Moments } from './moments'
+import type { Moments } from './moments'
 import { mountSiegeMarks, type SiegeMarks } from './war'
 import { mountRouteLayer, type RouteLayer } from './route'
 import { called, unitCard, passengerCard, tileCard, type Card } from './card'
@@ -83,8 +83,9 @@ export class App {
   input: Input
   music: MusicPlayer
   sound: Sound
-  /** What an action or a turn brought, seen when it happens (src/ui/moments.ts). */
-  moments!: Moments
+  /** What an action or a turn brought, seen when it happens (src/ui/moments.ts). Sent for after
+   *  the first frame, as the sheets of pictures are: null until it has come. */
+  moments: Moments | null = null
   queue: DerivedQueue = { shown: [], folded: [], crisis: false }
   /** The one next step, worked out with the queue (src/sim/guide.ts): the goal line at the top, the
    *  card the bar leads with and the orange button all read this, so they cannot disagree. */
@@ -223,13 +224,17 @@ export class App {
     // the sounds of things happening wake at the same tap, and wait for nothing (src/ui/sound.ts)
     this.sound = new Sound(() => this.state.settings.sound)
     document.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true, passive: true })
-    // what is seen happening: made before the scene is warmed, so it compiles nothing in play
+    // what is seen happening: not in the first payload. It is sent for once a frame has been drawn,
+    // and compiles its one program then, at rest, so nothing is compiled in play
     const self = this
-    this.moments = new Moments({
-      get state() { return self.state }, scene: this.scene, sound: this.sound, root, hud: this.hud,
-      places: () => this.places, freeArea: () => this.freeArea(),
-      mapCovered: () => (this.sheetShowing() && this.sheet.kind !== 'queue') || this.overlayEl.classList.contains('show') || !!this.opening?.showing,
-    })
+    const mount = () => import('./moments').then((m) => {
+      this.moments = new m.Moments({
+        get state() { return self.state }, scene: this.scene, sound: this.sound, root, hud: this.hud,
+        places: () => this.places, freeArea: () => this.freeArea(),
+        mapCovered: () => (this.sheetShowing() && this.sheet.kind !== 'queue') || this.overlayEl.classList.contains('show') || !!this.opening?.showing,
+      })
+    }).catch(() => { /* without it every change of picture is plain, as it was */ })
+    requestAnimationFrame(() => requestAnimationFrame(mount))
     // turns running on by themselves stop at any touch, key or wheel, before anything else hears it
     const app = this
     this.turns = new TurnRunner({
@@ -451,8 +456,8 @@ export class App {
   dispatch(a: Action, undoLabel?: string): boolean {
     // a move still being drawn is drawn to its end before anything else happens, and so is a moment
     this.scene.endRunningMove()
-    this.moments.finish()
-    const was = a.t === 'endTurn' ? null : this.moments.mark()
+    this.moments?.finish()
+    const was = a.t === 'endTurn' ? null : this.moments?.mark() ?? null
     const undoable = undoLabel !== undefined && a.t !== 'endTurn'
     let snapshot: GameState | null = null
     if (undoable) snapshot = structuredClone(this.state)
@@ -502,7 +507,7 @@ export class App {
       }
     }
     if (a.t !== 'endTurn') this.turns.acted()
-    this.moments.acted(was, a)
+    this.moments?.acted(was, a)
     return true
   }
 
@@ -510,7 +515,7 @@ export class App {
     const u = this.undoStack.pop()
     if (!u) return
     this.scene.finishMove()
-    this.moments.finish()
+    this.moments?.finish()
     this.releaseUi()
     // keep the play RNG moving so an undo never replays the same dice
     const play = this.state.rng.play
@@ -549,12 +554,12 @@ export class App {
       .map(u => ({ id: u.id, tile: u.tile, path: [...u.path], lander: u.kind === 'lander' }))
     if (going.length) { this.scene.prepareMove(this.state, going.map(g => g.id)); this.holdUi(this.scene.cam.view.activeUnit) }
     const heard = this.sound.mark(this.state)
-    const was = this.moments.mark()
+    const was = this.moments?.mark() ?? null
     this.dispatch({ t: 'endTurn' })
     if (this.state.turn === before) { this.scene.cancelMove(); this.releaseUi(); this.turns.stop(); return }
     // what the turn brought is seen, and the sounds its pictures carry are theirs (src/ui/moments.ts);
     // in a run that is going on only the purse counts
-    const shown = this.moments.turned(was, by === 'runner' && !stopsRun(this.queue, seen) && this.mayRunOn())
+    const shown = this.moments?.turned(was, by === 'runner' && !stopsRun(this.queue, seen) && this.mayRunOn()) ?? new Set<never>()
     this.sound.turned(heard, this.state, seen, this.queue, by, shown)
     // an Undo offered before the turn ended has nothing left to undo
     if (this.undoStack.length) this.toastEl.classList.remove('show')
@@ -736,7 +741,7 @@ export class App {
 
   newGame(partial: Partial<Settings>) {
     this.scene.finishMove()
-    this.moments.finish()
+    this.moments?.finish()
     this.releaseUi()
     const seed = randomSeed(playRng(Date.now()))
     const settings: Partial<Settings> = { ...partial, audio: this.state.settings.audio, sound: this.state.settings.sound, firstGame: false }
@@ -758,7 +763,7 @@ export class App {
       const save = await Save.importFromFile(file)
       const s = Save.fromSave(save, Date.now())
       this.scene.finishMove()
-      this.moments.finish()
+      this.moments?.finish()
       this.releaseUi()
       this.state = s
       this.undoStack = []

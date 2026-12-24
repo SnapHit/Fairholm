@@ -12,8 +12,8 @@
 // - **No shader program is compiled while one plays.** The pictures are the billboards' own program
 //   (billboards.ts). The lander's cloud of steam is the one program this file adds: the first
 //   lander's plume is a thin line of puffs off a stack, and a hull meeting the water wants a cloud
-//   with a lit side and a shaded one. Its mesh is made here once, before the scene is warmed, and
-//   kept for good, so it is compiled with everything else at the start and never in play
+//   with a lit side and a shaded one. Its mesh is made here once, when this file arrives after
+//   the first frame, compiled then, at rest, and kept for good: never in play
 // - **Nothing is rebuilt while one plays.** A building going up asks for the pictures to be laid once
 //   as it begins, so that its old painting can stand among the others in their order, and from then
 //   on a frame writes a handful of numbers into attributes that already exist
@@ -138,6 +138,11 @@ export class MapMoments {
   }
 
   // ---- what the scene asks ---------------------------------------------------------------------------
+
+  /** Compile what this file adds, at rest: the scene was warmed before this was sent for. */
+  warm() {
+    if (this.scene.canDraw) this.scene.renderer.compile(this.scene.scene, this.scene.cam.camera)
+  }
 
   /** The old paintings, for the layer every picture is sorted in. */
   extras(): Billboard[] { return this.ghosts }

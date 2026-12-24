@@ -108,6 +108,8 @@ export class Moments {
     this.under = h('div', { id: 'moments-under', 'aria-hidden': 'true' })
     host.root.append(this.under, this.layer)
     host.scene.moments = { tick: () => this.tick(), extras: () => this.map.extras(), dress: (mesh) => this.map.dress(mesh) }
+    // the cloud's program, compiled now, while nothing is happening, and never in play
+    this.map.warm()
     // any touch, key or wheel ends whatever is playing, before anything else hears it
     for (const ev of ['pointerdown', 'keydown', 'wheel'] as const) document.addEventListener(ev, () => this.finish(), { capture: true, passive: true })
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.finish() })
