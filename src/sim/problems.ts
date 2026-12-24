@@ -1290,7 +1290,7 @@ function school(s: GameState, lk: Look, out: Problem[]) {
   const elsewhere = next < 0 && wouldAssign(s, st, at).some((j, k) => !sameJob(j, st.colonists[at[k]].job))
   out.push({
     key: `schoolIdle:${st.id}`, group: 'schoolIdle', type: 4, title: `The ${bname} at ${st.name} has nobody to teach`,
-    body: next >= 0 ? `${cap(plural(teachers.length, 'teacher'))} and no one being taught. ${cap(person(st.colonists[next]))} ${doing(st, st.colonists[next])} could be.` : `Nobody here can be taught by ${teachers.length === 1 ? 'its teacher' : 'its teachers'}.`,
+    body: next >= 0 ? `${cap(plural(teachers.length, 'teacher'))} and no one being taught. ${cap(person(st.colonists[next]))} ${doing(st, st.colonists[next])} could be: they go on working while they learn, and make one more in any building after.` : `Nobody here can be taught by ${teachers.length === 1 ? 'its teacher' : 'its teachers'}.`,
     settlement: st.id, magnitude: 1, opens: 'school', short: 'Nobody to teach', line: 'school',
     choices: next >= 0 ? [{ label: 'Teach someone', action: { t: 'educate', settlement: st.id, colonist: next } }] : elsewhere ? [{ label: at.length === 1 ? 'Find the teacher other work' : 'Find the teachers other work', action: { t: 'autoAssign', settlement: st.id, only: at } }] : [],
   })
@@ -1373,7 +1373,7 @@ function orders(s: GameState, lk: Look, out: Problem[]) {
   if (inlandGoods.length) {
     const coast = s.settlements.filter(x => x.owner === 0 && x.id !== st.id && isCoastalSettlement(s, x)).sort((a, b) => dist(s.world.width, a.tile, st.tile) - dist(s.world.width, b.tile, st.tile))[0]
     unsat.push({
-      text: `it is inland, so the ${list(inlandGoods)} its orders would consign cannot reach the Company`,
+      text: `it is not beside the sea, so the ${list(inlandGoods)} its orders would consign cannot reach the Company`,
       fix: coast ? { label: `Ship surplus to ${coast.name}`, action: { t: 'setStandingOrder', settlement: st.id, rule: 'surplus', value: { threshold: st.orders.surplus.threshold, destination: { kind: 'ship', settlement: coast.id } } } }
         : { label: 'Hold surplus here', action: { t: 'setStandingOrder', settlement: st.id, rule: 'surplus', value: { threshold: st.orders.surplus.threshold, destination: { kind: 'hold' } } } },
     })

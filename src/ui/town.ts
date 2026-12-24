@@ -24,6 +24,7 @@ import { unitLabel } from '../sim/queue'
 import { stillInLander } from '../render/sprites'
 import { tileLook } from '../render/tiles'
 import { h, button, plural } from './dom'
+import { icon } from './icons'
 import { STREET_DOORS, STREET_PERSON_DOORS } from './theme'
 import { buildingSlots, standingWords, type BuildingSlot } from './selectors'
 import { settlementProblems } from '../sim/problems'
@@ -71,6 +72,9 @@ function atTheDoor(stands: HTMLElement[]): HTMLElement {
 function madeHere(s: GameState, st: Settlement, slot: BuildingSlot): HTMLElement | null {
   const out = C.buildings.lines[slot.line].output
   if (out) return yieldPill(slot.output, out as GoodId | 'frame', slot.output <= 0)
+  // a school shows how long the one being taught has to go: with nothing over it, somebody who had just
+  // pressed Teach someone could not tell that anything had happened (24 December 2026)
+  if (slot.line === 'school' && st.education) return h('span', { class: 'pill' }, icon('colonist', 'pill'), h('b', {}, plural(st.education.turnsLeft, 'turn')))
   if (slot.line === 'meeting' && C.flags.grievance) {
     const g = Math.round(grievanceGathered(s, st))
     return yieldPill(g, 'grievance', g <= 0)

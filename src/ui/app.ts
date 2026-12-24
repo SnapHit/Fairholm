@@ -38,17 +38,17 @@ import { Input } from './input'
 import { MusicPlayer } from './audio'
 import { Sound } from './sound'
 import { mountStackCounts, type StackCounts } from './stacks'
+import { mountPlaceNames, type PlaceNames } from './places'
 import { mountSiegeMarks, type SiegeMarks } from './war'
 import { mountRouteLayer, type RouteLayer } from './route'
 import { unitCard, passengerCard, tileCard, type Card } from './card'
 import { h, clear, append, button, row, muted, fmt, plural } from './dom'
-import { renderSheet, type SheetSpec } from './sheets'
+import { renderSheet, taughtTo, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
 import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
-import { installType } from './type'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
 import { goodMark, queueIcon, dispatchIcon, UNITS_SHEET, unitPiece } from './pictures'
 import { drawnSize } from '../render/units'
@@ -139,6 +139,7 @@ export class App {
   /** Turns that run on by themselves while nothing new needs the player (src/ui/turns.ts). */
   turns: TurnRunner
   private stacks: StackCounts
+  private places: PlaceNames
   /** The marks over settlements besieged, fallen, held or bitter (src/ui/war.ts). */
   private sieges: SiegeMarks
   private routeLayer: RouteLayer
@@ -156,7 +157,6 @@ export class App {
 
   constructor(root: HTMLElement, state: GameState, resumed: boolean, notice: string | null = null) {
     installTheme()
-    installType()
     // laid out at the window's own size when the browser lays the page out wider (decision 281)
     refit()
     // the icons' one sprite, before anything that draws an icon renders
@@ -193,10 +193,11 @@ export class App {
     // a focused field, can still scroll it, and then every tap lands a little off the map it meant
     root.addEventListener('scroll', () => { if (root.scrollTop || root.scrollLeft) { root.scrollTop = 0; root.scrollLeft = 0 } })
     this.scene = new Scene(this.canvas)
+    this.places = mountPlaceNames(root, this.scene)
     this.stacks = mountStackCounts(root, this.scene)
     this.sieges = mountSiegeMarks(root, this.scene)
     this.routeLayer = mountRouteLayer(root, this.scene)
-    this.scene.onFrame = () => { this.stacks.place(); this.sieges.place(); this.routeLayer.place(); this.placeCoach(); this.placeShore() }
+    this.scene.onFrame = () => { this.places.place(); this.stacks.place(); this.sieges.place(); this.routeLayer.place(); this.placeCoach(); this.placeShore() }
     this.music = new MusicPlayer(state.settings.audio)
     this.music.onChange = (a) => { this.state.settings.audio = { ...this.state.settings.audio, ...a }; this.renderAudio() }
     this.input = new Input(this.canvas, this.scene.cam, {
@@ -424,6 +425,16 @@ export class App {
   }
 
   // ---- state changes -----------------------------------------------------------------------------
+  /** What an action has set going, where its button's own words do not say it: who is at school, what
+   *  for and how long. Null where the button said it all. */
+  private doneWords(a: Action): string | null {
+    if (a.t !== 'educate') return null
+    const st = this.state.settlements[a.settlement], c = st?.colonists[a.colonist]
+    if (!st?.education || !c) return null
+    const now = c.standing === 'contracted' ? 'Somebody under contract' : c.standing === 'free' ? 'Somebody free' : 'A debtor'
+    return `${now} is at school: ${taughtTo(c)} in ${plural(st.education.turnsLeft, 'turn')}, and working meanwhile.`
+  }
+
   /** Apply an action. Throws are swallowed into a toast; nothing happened. Returns success. */
   dispatch(a: Action, undoLabel?: string): boolean {
     // a move still being drawn is drawn to its end before anything else happens
@@ -446,7 +457,7 @@ export class App {
     if (snapshot && !revealed) {
       this.undoStack.push({ snapshot, label: undoLabel! })
       if (this.undoStack.length > 8) this.undoStack.shift()
-      this.toast(undoLabel!, () => this.undo())
+      this.toast(this.doneWords(a) ?? undoLabel!, () => this.undo())
     } else if (revealed) {
       // and nothing before it can be undone either, or undoing that would take the new ground with it
       this.undoStack = []
@@ -744,6 +755,9 @@ export class App {
     const s = this.state
     const v = this.scene.cam.view
     const p = pick(s, this.scene.cam, px, py, this.scene.unitPositions, this.picturesForPicking(), TAP_MIN_PX)
+    // a tap on the board a place's name is on is a tap on the place (src/ui/places.ts)
+    const named = this.places.at(px, py)
+    if (named !== null) Object.assign(p, { unit: null, tile: named, settlement: s.settlements.find(x => x.tile === named)?.id ?? null, predecessor: s.predecessors.find(x => !x.gone && x.tile === named)?.id ?? null })
     if (p.unit !== null || p.settlement !== null || p.predecessor !== null || p.tile !== null) this.sound.play('choose')
     this.aimNotice = null
     // planning a circuit or a patrol: every tap on the map is a stop, and nothing else happens
@@ -1862,6 +1876,7 @@ export class App {
     this.paintRoute()
     this.queue = deriveQueue(this.state, SYSTEMS)
     this.next = nextStep(this.state, this.queue)
+    this.places.rebuild(this.state)
     this.stacks.rebuild(this.state)
     this.sieges.rebuild(this.state)
     this.renderHud()

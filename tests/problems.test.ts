@@ -813,7 +813,7 @@ describe('advice that is still right a few turns later', () => {
     expect(card(s, 'orderUnsat', out.id)).toBeUndefined()
     out.stock.flax = C.orders.surplusMinimum
     const it = card(s, 'orderUnsat', out.id)!
-    expect(it.body).toMatch(/is inland/)
+    expect(it.body).toMatch(/not beside the sea/)
     expect(it.choices[0].label).toBe(`Ship surplus to ${st.name}`)
     applyAction(s, it.choices[0].action as never)
     expect(card(s, 'orderUnsat', out.id)).toBeUndefined()

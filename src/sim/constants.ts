@@ -717,6 +717,9 @@ export const C = {
     /** First meetings, section 12: what each answer is worth and for how long, how long its other
      *  effect lasts, and how far maps and a story lift the fog. */
     answers: {
+      /** How long a promise of an offer stays open where the player has nothing they want yet. It
+       *  lapsed in silence after `within` until 24 December 2026 (DECISIONS.md 310). */
+      offerOpen: 48,
       harrowAgreed: { weight: 2, turns: 24 }, harrowBlunt: { weight: -1, turns: 24 }, harrowTrade: { weight: 1, turns: 12, within: 3 },
       vaneFriends: { weight: 1, turns: 24, within: 2 }, vaneBlunt: { turns: 24 }, vaneMaps: { weight: 1, turns: 12 },
       sableAgreed: { weight: 2, turns: 24 }, sableBlunt: { turns: 24, factor: 2 },

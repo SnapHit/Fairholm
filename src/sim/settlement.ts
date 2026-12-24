@@ -187,7 +187,7 @@ export function ordersWords(s: GameState, st: Settlement): string {
   const p = st.orders.purpose
   const d = st.orders.surplus.destination
   const first = p === 'ask' ? 'it asks what each new arrival should do' : p === 'industry' ? 'new arrivals go to its workshops' : p === 'civic' ? 'new arrivals go to its meeting house' : `new arrivals are put on ${p} first`
-  const rest = d.kind === 'consign' ? 'sends the rest to the Company' : d.kind === 'ship' ? `sends the rest to ${s.settlements[d.settlement]?.name ?? 'another settlement'}` : d.kind === 'hold' ? 'holds the rest' : 'offers the rest to a people nearby'
+  const rest = d.kind === 'consign' ? `sends the rest to the Company, ${C.market.lotSize} at a time` : d.kind === 'ship' ? `sends the rest to ${s.settlements[d.settlement]?.name ?? 'another settlement'}` : d.kind === 'hold' ? 'holds the rest' : 'offers the rest to a people nearby'
   return `${first}, and it keeps ${st.orders.surplus.threshold} of each good and ${rest}`
 }
 
