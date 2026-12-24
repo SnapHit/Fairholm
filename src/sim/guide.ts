@@ -542,7 +542,9 @@ const RUNGS: Rung[] = [
     progress: s => `grievance ${Math.floor(s.charters[0].grievance)} of ${signatoryCost(s.charters[0].signatories.length)}`,
     how: s => mine(s).some(st => buildingWorkers(st, 'meeting') > 0) ? 'it gathers each turn in your meeting houses' : 'put somebody in a meeting house to gather it',
     done: s => s.charters[0].signatories.length > 0,
-    open: s => C.flags.grievance && mine(s).some(st => st.colonists.length >= C.onboarding.grievanceUnlockPop || buildingWorkers(st, 'meeting') > 0),
+    // (not in the first year, when the ship's sleepers make six people of the first five: the cause is
+    // a goal once the charter is a dozen strong, or as soon as somebody is gathering grievance)
+    open: s => C.flags.grievance && (everyone(s) >= C.guide.causePeople || mine(s).some(st => buildingWorkers(st, 'meeting') > 0)),
     met: () => 'The first name is behind the cause.',
     step: () => null,
   },

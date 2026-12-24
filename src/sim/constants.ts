@@ -1049,6 +1049,8 @@ export const C = {
     /** A second settlement is asked for once the first building stands, or this many turns after
      *  founding where none ever does. */
     secondBy: 20,
+    /** The first signatory is a goal once the charter has this many people. */
+    causePeople: 12,
     /** And never sooner than this many turns after founding: the ship's sleepers and its hold are
      *  the news of the first turns, and a second place is the news after them (SHIP-10). */
     secondAfter: 7,

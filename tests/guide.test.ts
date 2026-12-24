@@ -122,8 +122,9 @@ describe('the goal, the card and the button are one step', () => {
     expect(handed).toBeGreaterThan(0)
     expect(mine(s).length).toBeGreaterThanOrEqual(2)
     expect(nextStep(s, queue(s)).button).toBeNull()
-    // and the goals go on in the line at the top
-    expect(goalOf(s).id).not.toBe('charter')
+    // and there are goals still to come, which the line at the top takes up as each opens (the first
+    // signatory waits for a dozen people now, so the line may be the charter's own for a while)
+    expect(ladder(s).some(r => r.state !== 'met')).toBe(true)
   })
 
   it('the lander is led to a shore with forest, and the best of the shores beside it is the one flagged', () => {
