@@ -1610,3 +1610,27 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .stands-row .kn-name { font-weight: var(--weight-strong); }
 .stands-row .kn-sub { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .stands-row.warn .kn-name { color: var(--warn); }
+
+/* ---- an old place's sheet (src/ui/find.ts): the painting large at its head on a pool of light, its
+   name, where it is, a few sentences, and its choices as a first meeting's answers ---- */
+.find { padding-top: 0; }
+.find-pic {
+  display: flex; justify-content: center; align-items: flex-end;
+  margin: 0 calc(-1 * var(--space-6)); padding: var(--space-3) var(--space-6) 0;
+  background: radial-gradient(ellipse 62% 78% at 50% 62%, color-mix(in srgb, var(--ink) 16%, transparent) 0%, transparent 74%);
+}
+.find-pic img { display: block; width: auto; height: auto; max-width: 100%; max-height: var(--find-pic-h); user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.5)); }
+.find-pic.done img { filter: saturate(0.55) drop-shadow(0 3px 8px rgba(0,0,0,0.5)); }
+#app.landscape .find-pic img { max-height: var(--find-pic-h-wide); }
+.find-head { margin-top: var(--space-2); }
+.find-head .name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: var(--head-sheet); line-height: var(--leading-tight); }
+.find-head .where { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
+.find .mt-words { margin: var(--space-4) 0; }
+.find .mt-words.far { color: var(--ink-dim); }
+.find-foot { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-4); }
+.find-foot .muted { font-size: var(--text-small); }
+.find-foot .btn { flex: none; white-space: nowrap; }
+.find-done { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-5); border-left: var(--line-accent) solid var(--accent); background: var(--surface-raised); border-radius: var(--radius-md); }
+.find-done span { color: var(--ink-dim); font-size: var(--text-small); }
+.find-told { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) 0; border-top: var(--line-hair) solid var(--line); cursor: pointer; }
+.find-told span { color: var(--ink-dim); font-size: var(--text-small); }

@@ -47,6 +47,7 @@ import { hasMet, crewParty, charterParty, diplomacyOf } from '../sim/ledger'
 import { giftProblem } from '../sim/diplomacy'
 import { wardensOf, crewShut, struck } from '../sim/crew'
 import { crewRoads, crewOfferSheet, crewGoneSheet } from './crew'
+import { findSheet } from './find'
 
 export type SheetSpec =
   | { kind: 'queue' } | { kind: 'fold' } | { kind: 'group'; group: string }
@@ -72,6 +73,8 @@ export type SheetSpec =
   | { kind: 'war'; party: PartyId } | { kind: 'fall'; settlement: number }
   /** The Crew (src/ui/crew.ts): what a settlement of theirs takes, each term a tap. */
   | { kind: 'crewOffer'; crew: number }
+  /** An old place (src/ui/find.ts): its painting, what is there, and its choices. */
+  | { kind: 'find'; id: number }
   | { kind: 'authoring' }
   | { kind: 'menu' } | { kind: 'newgame' } | { kind: 'intent' } | { kind: 'settings' }
   /** The choices of the card the next step is about, put up to pick from (src/sim/guide.ts). */
@@ -176,6 +179,7 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'war': return aimSheet(app, s, spec.party)
     case 'fall': return fallSheet(app, s, spec.settlement)
     case 'crewOffer': return crewOfferSheet(app, s, spec.crew)
+    case 'find': return findSheet(app, s, spec.id)
     case 'declaration': return declarationSheet(app, s)
     case 'menu': return menuSheet(app, s)
     case 'newgame': return newGameSheet(app, s)

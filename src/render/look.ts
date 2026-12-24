@@ -356,6 +356,15 @@ export const BUILD = {
   predecessorRing: '#7d6a48',
 }
 
+// ---- the old places ------------------------------------------------------------------------------------
+
+export const FIND = {
+  /** How large a find stands against the size its painting was cut to, which is a cabin's. */
+  scale: 1.5,
+  /** How far toward grey one goes once it has been dealt with. */
+  doneGrey: 0.55,
+}
+
 // ---- the buildings, painted -------------------------------------------------------------------------
 
 export const SPRITE = {

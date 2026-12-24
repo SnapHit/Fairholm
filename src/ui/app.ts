@@ -60,6 +60,8 @@ import { diplomacyOf, recordOf } from '../sim/ledger'
 import { companyOn, firstDemand } from '../sim/company'
 import type { PartyId, Deal } from '../sim/state'
 import { setDraft } from './table'
+import { showFind, takeFind, leaveFind } from './find'
+import { findAt, findsOf } from '../sim/finds'
 
 /** A passenger's step from the lander onto the shore beside it, plotted as a route is and drawn as a
  *  boarding is, the other way: the disembark action, which puts the next one off on that tile. */
@@ -624,6 +626,14 @@ export class App {
     this.open({ kind: 'demand' })
   }
 
+  /** Put an old place somebody has just reached in front of the player, once, when the screen is
+   *  free and no first meeting is waiting (src/ui/find.ts). */
+  showFind() {
+    if (this.meetingOpen() !== null || this.heldFor !== null || this.overlayEl.classList.contains('show') || this.opening?.showing) return
+    if (this.sheetShowing() && this.sheet.kind !== 'queue') return
+    showFind(this)
+  }
+
   /** Sit down at the table with a party: with a deal already on it where one is given (their own
    *  offer, to change; an agent, to place), or with whatever was being built there before. */
   openTable(party: PartyId, deal?: Deal) {
@@ -756,6 +766,10 @@ export class App {
       this.afterSelect()
       return
     }
+    // an old place the player has seen: its sheet, unless somebody of theirs stands on it and is not
+    // yet chosen, when the first tap chooses them and the second opens it
+    const old = p.tile !== null ? findAt(s, p.tile) : undefined
+    if (old && (selected?.tile === old.tile || !s.units.some(x => x.tile === old.tile && x.owner === 0))) { this.open({ kind: 'find', id: old.id }); this.showAboveSheet(old.tile); return }
     // no picture under the finger, and no mark: the tile. A unit of the player's standing on it is
     // tapped as if on its picture, so the water under the lander's hull is the lander too
     const standing = p.tile !== null ? s.units.find(x => x.tile === p.tile && x.owner === 0 && this.scene.unitPositions.has(x.id)) : undefined
@@ -1008,7 +1022,7 @@ export class App {
       case 'card': {
         // a card that opens something of its own (a neighbour's sheet) opens it; anything else is
         // read where the cards are, with what each can do about it
-        if (step.card && step.card.key.startsWith('goal:') && step.card.opens) this.openItem(step.card)
+        if (step.card && (step.card.key.startsWith('goal:') || step.card.group === 'find') && step.card.opens) this.openItem(step.card)
         else this.open({ kind: 'queue' })
         return
       }
@@ -1643,6 +1657,7 @@ export class App {
     this.showMeeting()
     this.showFall()
     this.showDemand()
+    this.showFind()
     // the map goes back to where it stood before a sheet moved it (see `lifted`); a unit chosen from
     // the sheet, or a settler just sent out, has its own place to be shown and keeps it
     if (this.lifted !== null && !this.sheetShowing()) { const b = this.lifted; this.lifted = null; this.scene.glideToPoint(b.cx, b.cz, b.zoom) }
@@ -1670,6 +1685,7 @@ export class App {
     switch (it.opens) {
       case 'meeting': if (it.party !== undefined) { this.open({ kind: 'meeting', party: it.party }); if (it.tile !== undefined) this.showAboveSheet(it.tile) } return
       case 'party': if (it.party !== undefined) this.open({ kind: 'party', party: it.party }); return
+      case 'find': { const id = Number(it.key.split(':')[1]); this.open({ kind: 'find', id }); if (it.tile !== undefined) this.showAboveSheet(it.tile); return }
       case 'fall': { const id = Number(it.key.split(':')[1]); this.open({ kind: 'fall', settlement: id }); if (it.tile !== undefined) this.showAboveSheet(it.tile); return }
       case 'table': {
         if (it.party === undefined) return
@@ -1848,6 +1864,7 @@ export class App {
     this.showMeeting()
     this.showFall()
     this.showDemand()
+    this.showFind()
   }
 
   renderHud() {
@@ -1895,7 +1912,7 @@ export class App {
     // what will happen. End turn stands beside it, plain, always there (DECISIONS.md 291)
     const offered = !ended && !running && !this.opening?.showing ? this.next.button : null
     // with the step's own sheet up, the choices or the meeting, the bar does not say it a second time
-    const own = offered !== null && this.sheetShowing() && ((offered.does.kind === 'choose' && this.sheet.kind === 'step') || (offered.does.kind === 'meet' && this.sheet.kind === 'meeting'))
+    const own = offered !== null && this.sheetShowing() && ((offered.does.kind === 'choose' && this.sheet.kind === 'step') || (offered.does.kind === 'meet' && this.sheet.kind === 'meeting') || (offered.does.kind === 'card' && this.sheet.kind === 'find'))
     const step = own ? null : offered
     let turn: HTMLElement
     if (ended) turn = button('Over', () => this.showEnd(s.declaration?.won ? true : s.declaration?.lost ? false : null), 'primary end')
@@ -1996,6 +2013,7 @@ export class App {
     this.showMeeting()
     this.showFall()
     this.showDemand()
+    this.showFind()
   }
 
   private sheetHeld(): boolean {
@@ -2013,7 +2031,7 @@ export class App {
     this.scene.setCovered(full)
     this.sheetEl.classList.toggle('open', showing)
     this.sheetEl.classList.toggle('full', full)
-    this.sheetEl.classList.toggle('tall', showing && (this.sheet.kind === 'meeting' || this.sheet.kind === 'table' || this.sheet.kind === 'term' || this.sheet.kind === 'war'))
+    this.sheetEl.classList.toggle('tall', showing && (this.sheet.kind === 'meeting' || this.sheet.kind === 'find' || this.sheet.kind === 'table' || this.sheet.kind === 'term' || this.sheet.kind === 'war'))
     this.sheetEl.classList.toggle('taller', showing && this.sheet.kind === 'demand' && companyOn())
     this.sheetEl.classList.toggle('fallen', showing && this.sheet.kind === 'fall')
     // every sheet over the map, a unit's full detail included, goes away with a tap on the map: the
@@ -2108,6 +2126,16 @@ export class App {
       // a first meeting's answers, each with its line of effect, the same as on its sheet
       actions.classList.add('answers')
       single.choices.forEach((c, i) => actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.answerMeeting(i)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null)))
+    } else if (single && g.group === 'find') {
+      // an old place: its choices, each with what it does, the same as on its sheet
+      actions.classList.add('answers')
+      const f = findsOf(this.state).find(x => `find:${x.id}` === single.key)
+      for (const c of single.choices) {
+        const choice = (c.action as { choice: string }).choice
+        if (f && choice !== 'leave') actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => takeFind(this, f, choice, c.label)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
+      }
+      actions.append(button('Show it', () => this.openItem(single), 'small ghost'))
+      if (f) actions.append(button('Leave it for now', () => this.resolved(() => leaveFind(this, f)), 'small ghost'))
     } else if (single && (g.group === 'fall' || g.group === 'surrender')) {
       // a settlement that has fallen, or asks for terms: its answers, each with what it does, as on its sheet
       actions.classList.add('answers')

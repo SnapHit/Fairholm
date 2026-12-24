@@ -235,6 +235,8 @@ const QUEUE_ICONS: Record<string, IconName> = {
   fall: 'keys', surrender: 'siege', garrison: 'siege', held: 'keys', empty: 'colonist', siegeShort: 'siege',
   // word with a deadline that would be war (in the queue's list it is led by the speaker's badge)
   ultimatum: 'ultimatum',
+  // an old place somebody has reached (src/sim/finds.ts)
+  find: 'map',
 }
 
 /** The goals of the ladder (src/sim/guide.ts), by the icon that leads each one's card. */

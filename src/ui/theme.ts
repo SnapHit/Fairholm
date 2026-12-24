@@ -500,6 +500,10 @@ export const TOKENS: Record<string, string> = {
   '--portrait-band': '10rem',      // 160
   '--portrait-figure': '15.5rem',  // 248: the head and shoulders to the waist fill the band
   '--portrait-w': '10.25rem',
+  // an old place's painting at the head of its sheet (src/ui/find.ts): as tall as this share of the
+  // window at most, so its words and its first choice are on the screen with it
+  '--find-pic-h': 'calc(var(--vh) * 27)',
+  '--find-pic-h-wide': 'calc(var(--vh) * 40)',
   '--badge': '3rem',               // 48
   '--badge-large': '3.75rem',      // 60
   '--badge-ring': '2px',

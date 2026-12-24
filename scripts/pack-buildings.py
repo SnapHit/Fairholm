@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Packs the paintings of buildings for the game: the settlers' twenty-nine (art/settlement), the
-# Crew's four (art/diplomacy/predecessor-*.png) and the beached lander (art/buildings). Build brief
+# Crew's four (art/diplomacy/predecessor-*.png), the beached lander (art/buildings) and the seven
+# old places (art/finds). Build brief
 # "diplomacy and conquest", section 5, "The settlers' buildings". Nothing is repainted: this only
 # scales, softens an edge, crops and encodes.
 #
@@ -48,7 +49,9 @@ SHEET_WIDTH = 2048
 #   foot    where it meets the ground, as a share of its height, when the usual guess is wrong
 #   water   True where the painting carries its own strip of water, which fades with the ground
 #   unit    for a painting already cut to a standing person of that many pixels, not to a door
-S, D = 'art/settlement/', 'art/diplomacy/predecessor-'
+S, D, F = 'art/settlement/', 'art/diplomacy/predecessor-', 'art/finds/'
+LARGE_PX = 820       # an old place's own picture: sharp across a phone's sheet at two device pixels to one
+LARGE_QUALITY = 80
 PIECES = [
     # the dwellings. The bunkhouse's door is read from the doors along its side, which are a
     # person's; the one in its near end is drawn larger
@@ -93,6 +96,17 @@ PIECES = [
     # brought everyone is larger than anything they have built. `unit` marks it as cut to a person
     # rather than to a door, and it is not scaled again
     dict(name='lander-beached', src='art/buildings/lander-beached.png', unit=80),
+    # the old places a scout can find (art/finds, docs/builds/first-forty-turns.md section 7). None
+    # has a door to measure, and they are not buildings of anyone's: each is cut so that its patch of
+    # ground is about a cabin's width on the map, a tile and a little, which is what makes it read as
+    # a place from the zoom people play at. `large` is the picture its own sheet shows
+    dict(name='find-landing', src=F + 'landing.png', door=135, street=False, large=True),
+    dict(name='find-wreck', src=F + 'wreck.png', door=135, street=False, large=True, water=True),
+    dict(name='find-coreworks', src=F + 'coreworks.png', door=135, street=False, large=True),
+    dict(name='find-bloomfield', src=F + 'bloomfield.png', door=135, street=False, large=True),
+    dict(name='find-camp', src=F + 'camp.png', door=135, street=False, large=True),
+    dict(name='find-adit', src=F + 'adit.png', door=135, street=False, large=True),
+    dict(name='find-cairn', src=F + 'cairn.png', door=135, street=False, large=True),
 ]
 
 
@@ -193,7 +207,7 @@ def foot(im, share):
 
 def main():
     os.makedirs('public/buildings', exist_ok=True)
-    map_pieces, street = [], {}
+    map_pieces, street, larges = [], {}, {}
     for job in PIECES:
         src = Image.open(job['src']).convert('RGBA')
         unit = job.get('unit')
@@ -219,6 +233,17 @@ def main():
             sx, sy = foot(pic, job.get('foot', 0.80))
             street[job['name']] = dict(w=pic.width, h=pic.height, door=person, unit=bool(unit), ax=sx, ay=sy, bytes=os.path.getsize(out))
             line += f"; street {pic.width}x{pic.height}, {os.path.getsize(out)} bytes"
+        if job.get('large'):
+            # an old place's picture for its sheet: the whole painting, the ground kept, its keyed edge
+            # taken in a pixel so no line of the key shows against a dark sheet
+            a = np.asarray(src).copy()
+            a[..., 3] = np.where(ndimage.binary_erosion(a[..., 3] > 128, iterations=2), a[..., 3], 0)
+            big = trim(resample(Image.fromarray(a, 'RGBA'), LARGE_PX / src.width))
+            os.makedirs('public/finds', exist_ok=True)
+            out = f"public/finds/{job['name'][5:]}.webp"
+            big.save(out, 'WEBP', quality=LARGE_QUALITY, alpha_quality=90, method=6)
+            larges[job['name'][5:]] = dict(w=big.width, h=big.height)
+            line += f"; large {big.width}x{big.height}, {os.path.getsize(out)} bytes"
         print(line)
 
     # the sheet: shelves, tallest first
@@ -275,6 +300,10 @@ def main():
         v = street[name]
         key = name if name.isidentifier() else f"'{name}'"
         lines.append(f"  {key}: {{ w: {v['w']}, h: {v['h']}, door: {v['door']}, anchorX: {v['ax']}, anchorY: {v['ay']}{', unit: true' if v['unit'] else ''} }},")
+    lines += ['}', '', '/** The old places\' own pictures, one file each in public/finds, fetched when a sheet first shows one. */',
+              'export const FIND_PICTURES: Record<string, { w: number; h: number }> = {']
+    for name in sorted(larges):
+        lines.append(f"  {name}: {{ w: {larges[name]['w']}, h: {larges[name]['h']} }},")
     lines += ['}', '']
     open('src/render/buildings-atlas.ts', 'w').write('\n'.join(lines))
 

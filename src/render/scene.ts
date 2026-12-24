@@ -40,6 +40,7 @@ import { detailTextures, type DetailTextures } from './textures'
 import { spriteSheet, buildBillboards, buildSilhouettes, setBillboardFade, placeBillboard, manifestFrom, pictureBox, pictureCover, type AtlasManifest, type BillboardTag, type Billboard } from './billboards'
 import { SelectionMark } from './selection'
 import { BUILDINGS_ATLAS } from './buildings-atlas'
+import { buildFinds, findsKey } from './finds'
 import UNITS_ATLAS_JSON from '../../public/textures/units.json'
 import { seasonLook, sunVector, hexRgb, PROPS, SHADOW, FOG, FOUND_PREVIEW, SITE_MARKS, ARRIVAL, WAVE_COAST, MOVE, RING_PICTURE } from './look'
 import { sightOf } from '../sim/fog'
@@ -249,7 +250,7 @@ export class Scene {
       this.vis.minFilter = THREE.LinearFilter
       this.vis.needsUpdate = true
       this.light.uVis.value = this.vis
-      this.lastClearKey = s.settlements.map(x => x.tile).join(',') + '|' + s.predecessors.map(x => x.tile).join(',')
+      this.lastClearKey = s.settlements.map(x => x.tile).join(',') + '|' + s.predecessors.map(x => x.tile).join(',') + '|' + findsKey(s)
       this.buildPropLayers(s, sn)
       this.shadow = new ShadowBake(s.world.width, s.world.height)
       this.light.uShadowMap.value = this.shadow.texture
@@ -394,7 +395,7 @@ export class Scene {
     this.updateVisibility(s)
     const vis = this.visibility(s)
     // a settlement clears the ground it stands on, so a new one means the props change
-    const clearKey = s.settlements.map(x => x.tile).join(',') + '|' + s.predecessors.map(x => x.tile).join(',')
+    const clearKey = s.settlements.map(x => x.tile).join(',') + '|' + s.predecessors.map(x => x.tile).join(',') + '|' + findsKey(s)
     if (clearKey !== this.lastClearKey) {
       this.lastClearKey = clearKey
       this.buildPropLayers(s, sn)
@@ -429,11 +430,13 @@ export class Scene {
     this.scene.add(this.units)
     // every picture on the map in one layer, so a person in front of a barn is drawn in front of it
     if (this.billboards) { this.scene.remove(this.billboards); this.billboards.geometry.dispose(); (this.billboards.material as THREE.Material).dispose() }
-    this.billboards = buildBillboards([...sb.billboards, ...ub.billboards], this.light, this.sheets, this.sheetManifests.map(m => m.size))
+    // the old places the player has seen, on the buildings' sheet (src/render/finds.ts)
+    const fb = buildFinds(s, h, SHEET_SETTLEMENTS)
+    this.billboards = buildBillboards([...sb.billboards, ...fb, ...ub.billboards], this.light, this.sheets, this.sheetManifests.map(m => m.size))
     if (this.billboards) this.scene.add(this.billboards)
     // no unit is ever fully hidden: a unit a building covers shows through it as a silhouette
     if (this.silhouettes) { this.scene.remove(this.silhouettes); this.silhouettes.geometry.dispose(); (this.silhouettes.material as THREE.Material).dispose() }
-    this.silhouettes = buildSilhouettes(ub.billboards, sb.billboards, this.light, this.sheets, this.sheetManifests.map(m => m.size))
+    this.silhouettes = buildSilhouettes(ub.billboards, [...sb.billboards, ...fb], this.light, this.sheets, this.sheetManifests.map(m => m.size))
     if (this.silhouettes) this.scene.add(this.silhouettes)
     this.applyFades()
     this.applyTierVisibility()

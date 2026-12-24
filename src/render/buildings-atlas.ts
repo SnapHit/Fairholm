@@ -11,7 +11,7 @@ import type { AtlasManifest } from './billboards'
 
 export const BUILDINGS_ATLAS: AtlasManifest = {
   texture: 'buildings.webp',
-  size: [2048, 788],
+  size: [2048, 928],
   pieces: {
     agent: { x: 4, y: 256, w: 223, h: 200, anchorX: 111.4, anchorY: 160.0, personPx: 28 },
     armoury: { x: 950, y: 256, w: 219, h: 172, anchorX: 103.0, anchorY: 137.6, personPx: 28 },
@@ -22,8 +22,15 @@ export const BUILDINGS_ATLAS: AtlasManifest = {
     'crew-frames': { x: 1400, y: 630, w: 195, h: 146, anchorX: 88.4, anchorY: 116.8, personPx: 28 },
     'crew-hall': { x: 1200, y: 630, w: 196, h: 146, anchorX: 91.0, anchorY: 116.8, personPx: 28 },
     'crew-house': { x: 1398, y: 256, w: 220, h: 170, anchorX: 103.3, anchorY: 136.0, personPx: 28 },
-    'crew-wall': { x: 1599, y: 630, w: 195, h: 132, anchorX: 73.5, anchorY: 105.6, personPx: 28 },
+    'crew-wall': { x: 596, y: 788, w: 195, h: 132, anchorX: 73.5, anchorY: 105.6, personPx: 28 },
     dye: { x: 397, y: 630, w: 196, h: 153, anchorX: 92.1, anchorY: 122.4, personPx: 28 },
+    'find-adit': { x: 398, y: 788, w: 194, h: 133, anchorX: 96.2, anchorY: 106.4, personPx: 28 },
+    'find-bloomfield': { x: 993, y: 788, w: 194, h: 125, anchorX: 97.0, anchorY: 100.0, personPx: 28 },
+    'find-cairn': { x: 200, y: 788, w: 194, h: 135, anchorX: 96.1, anchorY: 108.0, personPx: 28 },
+    'find-camp': { x: 795, y: 788, w: 194, h: 131, anchorX: 97.1, anchorY: 104.8, personPx: 28 },
+    'find-coreworks': { x: 1797, y: 630, w: 194, h: 138, anchorX: 96.1, anchorY: 110.4, personPx: 28 },
+    'find-landing': { x: 1599, y: 630, w: 194, h: 139, anchorX: 97.2, anchorY: 111.2, personPx: 28 },
+    'find-wreck': { x: 4, y: 788, w: 192, h: 135, anchorX: 96.0, anchorY: 108.0, personPx: 28 },
     finishing: { x: 1622, y: 256, w: 211, h: 166, anchorX: 98.8, anchorY: 132.8, personPx: 28 },
     foundry: { x: 1499, y: 4, w: 267, h: 209, anchorX: 129.4, anchorY: 167.2, personPx: 28 },
     frame: { x: 797, y: 630, w: 196, h: 151, anchorX: 92.5, anchorY: 120.8, personPx: 28 },
@@ -83,4 +90,15 @@ export const BUILDING_PICTURES: Record<string, BuildingPicture> = {
   toolworks: { w: 321, h: 262, door: 44, anchorX: 152.4, anchorY: 209.6 },
   warehouse: { w: 398, h: 346, door: 44, anchorX: 195.1, anchorY: 276.8 },
   wharf: { w: 313, h: 238, door: 44, anchorX: 158.0, anchorY: 190.4 },
+}
+
+/** The old places' own pictures, one file each in public/finds, fetched when a sheet first shows one. */
+export const FIND_PICTURES: Record<string, { w: number; h: number }> = {
+  adit: { w: 809, h: 548 },
+  bloomfield: { w: 808, h: 521 },
+  cairn: { w: 809, h: 565 },
+  camp: { w: 809, h: 549 },
+  coreworks: { w: 809, h: 576 },
+  landing: { w: 808, h: 587 },
+  wreck: { w: 812, h: 571 },
 }

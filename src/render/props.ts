@@ -21,6 +21,7 @@ import { forestCanopy } from './palette'
 import { PROPS, SHADOW, seasonLook, hexRgb } from './look'
 import { surfaceMaterial, type LightUniforms } from './shading'
 import type { Occluder } from './shadow'
+import { knownFinds } from '../sim/finds'
 
 function hash(a: number, b: number): number {
   let h = (a * 374761393 + b * 668265263) | 0
@@ -114,6 +115,8 @@ export function buildProps(s: GameState, heightAt: (x: number, z: number) => num
   }
   for (const st of s.settlements) clear(st.tile)
   for (const pr of s.predecessors) clear(pr.tile)
+  // an old place the player has seen stands on bare ground: its own tile only
+  for (const f of knownFinds(s)) clearance[f.tile] = 0
   const look = seasonLook(season)
   const coarse = new THREE.Group(), fine = new THREE.Group()
   const matCoarse = only ? only.materials[0] : surfaceMaterial(light, 1)
