@@ -108,23 +108,27 @@ body {
 #audio {
   position: absolute; z-index: 4;
   right: calc(var(--space-4) + var(--safe-right)); top: calc(var(--space-3) + var(--safe-top));
-  display: flex; align-items: center; gap: var(--space-3);
+  /* the note stays in its corner whatever opens beside it, and the strip has only the room that is
+     left: on a phone it was wider than the screen and pushed the note, which closes it, off the edge */
+  display: flex; flex-direction: row-reverse; align-items: center; gap: var(--space-3);
+  max-width: calc(100% - var(--space-4) * 2 - var(--safe-left) - var(--safe-right));
 }
 #audio .speaker {
-  width: var(--speaker); height: var(--speaker); border-radius: var(--radius-pill);
+  flex: 0 0 auto; width: var(--speaker); height: var(--speaker); border-radius: var(--radius-pill);
   border: var(--line-hair) solid var(--ink-faint); background: var(--surface-bar); color: var(--ink);
   font-size: var(--text-head); line-height: 1; display: flex; align-items: center; justify-content: center;
 }
 #audio .speaker.off { color: var(--ink-dim); text-decoration: line-through; }
 #audio .strip {
-  display: none; align-items: center; gap: var(--space-3);
+  display: none; align-items: center; gap: var(--space-3); min-width: 0;
   background: var(--surface-bar); border: var(--line-hair) solid var(--line);
   border-radius: var(--radius-pill); padding: var(--space-2) var(--space-4);
 }
 #audio.open .strip { display: flex; }
-#audio .strip input[type=range] { width: calc(var(--speaker) * 2); margin: 0; }
+#audio .strip .btn { flex: 0 0 auto; }
+#audio .strip input[type=range] { flex: 1 1 calc(var(--speaker) * 2); width: calc(var(--speaker) * 2); min-width: var(--speaker); margin: 0; }
 #audio .strip .track {
-  font-size: var(--text-micro); max-width: calc(var(--speaker) * 3);
+  flex: 0 1 auto; min-width: 0; font-size: var(--text-micro); max-width: calc(var(--speaker) * 3);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 

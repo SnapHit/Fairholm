@@ -1238,8 +1238,11 @@ function glossarySheet(app: App, s: GameState, key: string): HTMLElement {
   const state = t.state ? t.state(s) : ''
   const name: IconName | null = isGood(key) ? key : key === 'turn' || key === 'season' ? SEASON_ICONS[season(s.turn)] : TERM_PICTURES[key] ?? null
   const head = name ? heroHeader(app, icon(name, 'tile', name === 'banner' ? 'company-banner' : ''), t.title) : header(app, t.title)
-  return h('div', { class: 'panel' }, head, h('p', {}, app.withTerms(t.text)), state ? h('p', { class: 'state' }, state) : null,
-    h('div', { class: 'chips' }, Object.keys(TERMS).filter(k => k !== key).slice(0, 60).map(k => h('button', { class: 'chip small', type: 'button', onClick: () => app.open({ kind: 'glossary', key: k }) }, TERMS[k].title))))
+  const others = h('div', { class: 'chips' }, Object.keys(TERMS).filter(k => k !== key).slice(0, 60).map(k => h('button', { class: 'chip small', type: 'button', onClick: () => app.open({ kind: 'glossary', key: k }) }, TERMS[k].title)))
+  // the whole list only for somebody who came to look a word up, from the menu: under the one word a
+  // player tapped, sixty others read as homework (a tester, 24 December 2026)
+  const more = button('Look up another word', () => { more.replaceWith(others) }, 'small ghost')
+  return h('div', { class: 'panel' }, head, h('p', {}, app.withTerms(t.text)), state ? h('p', { class: 'state' }, state) : null, key === 'queue' ? others : more)
 }
 
 function dispatchSheet(app: App, s: GameState): HTMLElement {

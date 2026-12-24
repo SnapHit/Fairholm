@@ -210,6 +210,8 @@ export class App {
     })
     // the first tap anywhere starts the music; every tap after it quietly rescues a refused start
     document.addEventListener('pointerdown', () => this.music.unlock(), { capture: true })
+    // the music's strip lies over the goal line, so a touch anywhere else puts it away
+    document.addEventListener('pointerdown', (e) => { if (!this.audioStrip.contains(e.target as Node)) this.audioStrip.classList.remove('open') }, { capture: true, passive: true })
     // the sounds of things happening wake at the same tap, and wait for nothing (src/ui/sound.ts)
     this.sound = new Sound(() => this.state.settings.sound)
     document.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true, passive: true })
