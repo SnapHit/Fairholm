@@ -3,6 +3,7 @@ import { BUILDING_LINES, type Settlement } from '../src/sim/state'
 import { C } from '../src/sim/constants'
 import { createGame, applyAction } from '../src/sim/actions'
 import { policyTurn } from '../src/sim/policy'
+import { completeBuilding } from '../src/sim/settlement'
 import { BUILDINGS_ATLAS, BUILDING_PICTURES } from '../src/render/buildings-atlas'
 import { LINE_PIECES, linePiece, piecesFor, pieceCount, wharfPiece, dwellingFor, layOut, FRAME_PIECE, LANDER_PIECE } from '../src/render/sprites'
 
@@ -115,6 +116,47 @@ describe('the paintings of buildings', () => {
     st.building = null
     const mill = layOut(st, 8, 10.5, 10.5, flat, land, 0).find(p => p.piece === BUILDINGS_ATLAS.pieces.sawmill)!
     expect([mill.x, mill.z]).toEqual([shop.x, shop.z])
+  })
+
+  // the first building of a first settlement on hemp or flax was never drawn, nor its frame: the workshop
+  // the ground had given it came before a granary in the order, and three are drawn for five people
+  it('always draws what is going up and what was finished last, and what the ground gave after what was built', () => {
+    const { st } = home()
+    const flat = () => 0.2, land = () => true
+    for (const line of BUILDING_LINES) st.buildings[line] = line === 'carpenter' || line === 'meeting' || line === 'ropeWorks' ? 1 : 0
+    st.given = 'ropeWorks'
+    st.orders.purpose = 'hemp'
+    delete st.conditions['built']
+    st.building = { id: { line: 'storage', tier: 1 }, frame: 0, tooling: 0 } as Settlement['building']
+    expect(piecesFor(st, 5, true)).toEqual([LANDER_PIECE, FRAME_PIECE])
+    const at = (list: ReturnType<typeof layOut>, name: string) => { const b = list.find(p => p.piece === BUILDINGS_ATLAS.pieces[name]); return b ? [b.x, b.z] : null }
+    const frame = at(layOut(st, 5, 10.5, 10.5, flat, land, 0, true), FRAME_PIECE)
+    completeBuilding({ settlements: [st], turn: 4 } as never, st, { line: 'storage', tier: 1 }, { log: () => {} } as never)
+    expect(at(layOut(st, 5, 10.5, 10.5, flat, land, 0, true), 'granary')).toEqual(frame)
+    // and one with more made things standing than there are places still shows what it is putting up
+    Object.assign(st.buildings, { linenWorks: 1, dyeWorks: 1, still: 1 })
+    for (const pop of [1, 3, 8]) {
+      st.building = { id: { line: 'school', tier: 1 }, frame: 0, tooling: 0 } as Settlement['building']
+      const going = at(layOut(st, pop, 10.5, 10.5, flat, land, 0), FRAME_PIECE)
+      expect(going, `${pop} people`).not.toBeNull()
+      st.building = null
+      st.buildings.school = 1; st.lastBuilt = 'school'
+      expect(at(layOut(st, pop, 10.5, 10.5, flat, land, 0), 'school'), `${pop} people`).toEqual(going)
+      st.buildings.school = 0; st.lastBuilt = 'storage'
+    }
+  })
+
+  it('stands a palisade going up as its frame, where the palisade will stand', () => {
+    const { st } = home()
+    const flat = () => 0.2, land = () => true
+    for (const line of BUILDING_LINES) st.buildings[line] = line === 'carpenter' || line === 'meeting' ? 1 : 0
+    st.building = { id: { line: 'works', tier: 1 }, frame: 0, tooling: 0 } as Settlement['building']
+    const going = layOut(st, 4, 10.5, 10.5, flat, land, 0).find(p => p.piece === BUILDINGS_ATLAS.pieces[FRAME_PIECE])!
+    expect(going).toBeTruthy()
+    st.building = null
+    st.buildings.works = 1
+    const wall = layOut(st, 4, 10.5, 10.5, flat, land, 0).find(p => p.piece === BUILDINGS_ATLAS.pieces.palisade)!
+    expect([wall.x, wall.z]).toEqual([going.x, going.z])
   })
 
   it('draws a first settlement as its lander and its first frame, each where it stays', () => {

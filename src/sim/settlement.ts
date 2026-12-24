@@ -323,7 +323,7 @@ export function foundSettlement(s: GameState, tile: number, owner: number, colon
   // make frame can never build anything (DECISIONS.md 151). The line its ground suggests as well
   st.buildings.carpenter = 1
   const fb = orders.purpose === 'ask' ? null : firstBuilding(orders.purpose)
-  if (fb) st.buildings[fb] = 1
+  if (fb) { st.buildings[fb] = 1; st.given = fb }
   if (s.charters[owner]?.signatories.includes(4)) st.buildings.works = 1
   for (const t of [tile, ...neighbours8(s.world.width, s.world.height, tile)]) {
     const tl = s.world.tiles[t]
@@ -558,6 +558,7 @@ function construct(s: GameState, st: Settlement, ctx: TurnContext) {
 export function completeBuilding(s: GameState, st: Settlement, id: BuildId, ctx: TurnContext) {
   st.buildings[id.line] = id.tier
   st.building = null
+  st.lastBuilt = id.line
   // the first thing the settlement built for itself: until then the first settlement is drawn as the
   // lander it came down in, and nothing standing (DECISIONS.md 203)
   st.conditions['built'] = st.conditions['built'] ?? s.turn

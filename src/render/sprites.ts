@@ -148,7 +148,11 @@ function drawnTier(st: Settlement, line: BuildingLine, era: number): number {
  *  most developed first and otherwise in the order above. A place whose purpose is food or horses
  *  shows its granary or stable before it has built one, as it always has. Something being raised a
  *  tier keeps its old painting until the new one stands, in the place the new one will have. Only
- *  the first few are drawn (pieceCount); the wharf is not among them (wharfPiece). */
+ *  the first few are drawn (pieceCount); the wharf is not among them (wharfPiece).
+ *
+ *  What is going up is always among the few, and so is what was finished last, in the same place: the
+ *  first building of all was not drawn, with its frame, where the ground had given the settlement a
+ *  workshop that came before it in the order. What the ground gave comes after what was built. */
 function planned(st: Settlement, pop: number, landing: boolean): string[] {
   const out: string[] = []
   const want = (name: string) => { if (!out.includes(name) && BUILDINGS_ATLAS.pieces[name]) out.push(name) }
@@ -158,18 +162,22 @@ function planned(st: Settlement, pop: number, landing: boolean): string[] {
   const era = eraFor(st, pop)
   want(dwellingFor(pop, era))
   if (st.buildings.works > 0) want(linePiece('works', st.buildings.works))
+  else if (up?.line === 'works') want(FRAME_PIECE)
   if (landing && era === 0 && BUILDINGS_ATLAS.pieces[LANDER_PIECE]) want(LANDER_PIECE)
-  const lines: { piece: string; tier: number; at: number }[] = []
+  const lines: { piece: string; tier: number; at: number; line: BuildingLine }[] = []
   LINE_ORDER.forEach((line, at) => {
     let tier = drawnTier(as, line, era)
     if (tier === 0 && ((line === 'storage' && st.orders.purpose === 'food') || (line === 'stable' && st.orders.purpose === 'horses'))) tier = 1
     if (tier <= 0) return
     const rising = up !== null && up.line === line
-    lines.push({ piece: rising ? (up.fresh ? FRAME_PIECE : linePiece(line, drawnTier(st, line, era))) : linePiece(line, tier), tier: Math.min(3, tier), at })
+    lines.push({ piece: rising ? (up.fresh ? FRAME_PIECE : linePiece(line, drawnTier(st, line, era))) : linePiece(line, tier), tier: Math.min(3, tier), at: line === st.given ? LINE_ORDER.indexOf('carpenter') - 0.5 : at, line })
   })
   // the most developed first: a town with an ironworks is an iron town, whatever else it holds
   lines.sort((a, b) => (b.tier - a.tier) || (a.at - b.at))
   for (const l of lines) want(l.piece)
+  // what is going up, or was finished last, takes the last of the places drawn where it would have none
+  const news = lines.find(l => l.line === (up ? up.line : st.lastBuilt))?.piece, n = pieceCount(pop)
+  if (news && out.indexOf(news) >= n) { out.splice(out.indexOf(news), 1); out.splice(n - 1, 0, news) }
   return out
 }
 
@@ -273,7 +281,9 @@ export function layOut(
   const place = new Map<string, number>()
   const dwelling = names.find(nm => nm === 'cabin' || nm === 'bunkhouse' || nm === 'house' || nm === 'townhouse')
   if (dwelling) { place.set(dwelling, SPRITE.dwellingSlot); taken.add(SPRITE.dwellingSlot) }
-  if (names.includes('palisade')) { place.set('palisade', SPRITE.palisadeSlot); taken.add(SPRITE.palisadeSlot) }
+  // (and its frame where it is going up, which is where it will stand)
+  const wall = names.includes('palisade') ? 'palisade' : underWay(st)?.line === 'works' && names.includes(FRAME_PIECE) ? FRAME_PIECE : null
+  if (wall) { place.set(wall, SPRITE.palisadeSlot); taken.add(SPRITE.palisadeSlot) }
   for (const nm of names) {
     if (place.has(nm)) continue
     let k = 0

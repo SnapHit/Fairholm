@@ -210,6 +210,10 @@ export interface Settlement {
   imported: Partial<Record<BuildingLine, ImportedMachine>>
   buildQueue: BuildId[]
   building: BuildProgress | null
+  /** The workshop its ground gave it at its founding, and what it finished last: for the map, which
+   *  shows what the player had built before what they were given (decision 341). */
+  given?: BuildingLine
+  lastBuilt?: BuildingLine
   orders: StandingOrders
   grievance: number            // accumulated, for resolve
   resolve: number              // 0..1, stored so it can decay

@@ -7050,10 +7050,13 @@ there was nothing to see.
 - A first settlement that is still only its lander draws the lander and the frame, each where it will
   stay when the cabin goes up beside them
 
-This changes which paintings some settlements show, the rivals' among them. Where a building under way
-would still not be one of the four (a small place that already shows two things more made), there is no
-frame on the map and no picture when it is finished, only its line: one honest silence, where before
-there were many.
+- **What is going up is always one of the few drawn, and so is what was finished last,** in the same place
+  (`Settlement.lastBuilt`). Played by hand on the joined build, the first building of all had no frame on
+  the map: the ground had given that settlement a rope shop, which came before a granary in the order, and
+  a place of five shows three. What the ground gave (`Settlement.given`) now comes after what was built,
+  and a palisade going up is a frame where the palisade will stand
+
+This changes which paintings some settlements show, the rivals' among them.
 
 ### 342. The finished building goes up in the frame's place
 
