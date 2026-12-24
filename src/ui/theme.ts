@@ -183,6 +183,8 @@ export const TOKENS: Record<string, string> = {
   '--ink': '#e9e2cc',
   '--ink-dim': '#b9b2a0',
   '--ink-faint': 'rgba(233,226,204,0.45)',
+  /** The line under a word or a figure that opens when it is tapped: there, and no louder than that. */
+  '--term-line': 'rgba(233,226,204,0.26)',
   '--ink-on-accent': '#2a1a0a',
 
   // Accent and meaning
@@ -242,32 +244,44 @@ export const TOKENS: Record<string, string> = {
 
   // Type. In rem, so the whole interface follows the reader's own font size rather than ignoring
   // it. The numbers in brackets are what each comes to at the usual 16px root.
-  // A printer's serif, chosen at the table from five set in the game itself (DECISIONS.md 207):
-  // Vollkorn (Friedrich Althausen) for everything read, and its small capitals in bold for titles,
-  // names and the opening. Dark, bracketed and old in feel, and still easy to read small on a phone.
-  // Self hosted, OFL. Its figures are old style by default; the interface sets them level.
-  '--font': '"Vollkorn", Georgia, "Times New Roman", serif',
-  '--font-display': '"Vollkorn SC", "Vollkorn", Georgia, "Times New Roman", serif',
-  '--text-micro': '0.6875rem',   // 11
-  '--text-tiny': '0.75rem',      // 12
-  '--text-small': '0.8125rem',   // 13
-  '--text-body': '0.9375rem',    // 15
-  '--text-lead': '1rem',         // 16
-  '--text-title': '1.0625rem',   // 17
-  '--text-head': '1.125rem',     // 18
-  '--text-display': '1.625rem',  // 26
+  // Two faces and two jobs (DECISIONS.md 288). Titles and names are cut like a painted sign: Sansita
+  // (Omnibus-Type), a sans whose strokes swell at their ends. Everything read is plain and open:
+  // Figtree (Erik Kennedy). Self hosted, OFL. A face that sits large or small on its body is brought
+  // level by the two scales, so nothing else in the interface knows which face is in use.
+  '--font': '"Figtree", system-ui, sans-serif',
+  '--font-display': '"Sansita", "Figtree", system-ui, sans-serif',
+  '--type-scale': '1',
+  '--title-scale': '1.2',
+  '--plate-scale': '1.04',
+  '--text-micro': 'calc(0.6875rem * var(--type-scale))',   // 11
+  '--text-tiny': 'calc(0.75rem * var(--type-scale))',      // 12
+  '--text-small': 'calc(0.8125rem * var(--type-scale))',   // 13
+  '--text-body': 'calc(0.9375rem * var(--type-scale))',    // 15
+  '--text-lead': 'calc(1rem * var(--type-scale))',         // 16
+  '--text-title': 'calc(1.0625rem * var(--type-scale))',   // 17
+  '--text-head': 'calc(1.125rem * var(--type-scale))',     // 18
+  '--text-display': 'calc(1.625rem * var(--type-scale))',  // 26
+  /** The title face's sizes: a building's board, a card or the goal, a sheet, a name, a whole screen. */
+  '--head-plate': 'calc(0.8125rem * var(--plate-scale))',  // 13
+  '--head-card': 'calc(1rem * var(--title-scale))',        // 16
+  '--head-sheet': 'calc(1.125rem * var(--title-scale))',   // 18
+  '--head-name': 'calc(1.1875rem * var(--title-scale))',   // 19
+  '--head-screen': 'calc(1.5rem * var(--title-scale))',    // 24
+  /** The goal over the map: a title, but never so large that a narrow phone cuts it short. */
+  '--head-goal': 'clamp(var(--text-body), 4.9vw, var(--head-card))',
+  /** What hangs below the line, kept clear where a title is clipped. */
+  '--head-tail': '0.18em',
   /** The opening's lines: the display face a size down, because at twenty-six a sentence wraps to
    *  three rows on a phone and five of them covered the picture they are meant to sit over. */
   '--text-opening': '1.375rem',  // 22
   '--weight-normal': '400',
-  /** The title face's weight (Vollkorn SC is drawn bold) and the air between its small capitals. */
+  /** The title face's weight, and the air between its letters. */
   '--weight-display': '700',
-  '--display-tracking': '0.03em',
+  '--display-tracking': '0',
   '--weight-medium': '500',
   '--weight-strong': '700',
   '--leading': '1.35',
   '--leading-tight': '1.1',
-  '--tracking-caps': '0.06em',
 
   // Shadow and depth
   '--shadow-sheet': '0 -8px 28px rgba(0,0,0,0.45)',
@@ -353,12 +367,13 @@ export const TOKENS: Record<string, string> = {
   '--grown-tall': '44px',
   '--grown-room': '0px',
   /** The settlement's name in the header shrinks with the header's width on a narrow screen. */
-  '--name-cqw': '4.4cqw',
+  '--name-cqw': '3.9cqw',
   '--ring-min': '216px',
   '--ring-max': '420px',
   '--lot-art-min': '68px',
   '--lot-art-max': '120px',
-  '--lot-name-h': 'calc(var(--text-micro) * var(--leading) * 2)',
+  // a board of two lines, with its rule, its padding and the gap over it
+  '--lot-name-h': 'calc(var(--head-plate) * var(--leading-tight) * 2 + var(--space-5))',
   '--town-min': 'calc(var(--lot-art-min) + var(--lot-name-h) + var(--space-4))',
   '--lot-ground-share': String(STREET_GROUND),
   /** How far in front of a building's foot its people stand, as a share of the street's height. */
@@ -590,6 +605,38 @@ export const TOKENS: Record<string, string> = {
  *  phase 2). A width a container query asks about cannot be a custom property, so this one rule is
  *  written by installTheme rather than the stylesheet. */
 export const BOARD_THREE_ACROSS_PX = 600
+
+/** One face for titles and one for reading, with what brings them level. `files` is what is fetched. */
+export interface TypeSet { name: string; tokens: Record<string, string>; files: { family: string; weight: string; file: string }[] }
+
+/** Four more pairs on trial beside the one the stylesheet carries, each reached by address (`?type=2`
+ *  to `?type=5`) so the owner can play with each on his own phone and choose. Once he has, the chosen
+ *  one's tokens go above, and this, src/ui/type.ts and public/fonts/trial go (DECISIONS.md 288). */
+export const TYPE_TRIALS: Record<string, TypeSet> = {
+  2: {
+    name: 'Barlow',
+    tokens: { '--font': '"Barlow", system-ui, sans-serif', '--font-display': '"Barlow Condensed", "Barlow", system-ui, sans-serif', '--type-scale': '1.03', '--title-scale': '1.36', '--plate-scale': '1.2', '--display-tracking': '0.005em' },
+    files: [
+      { family: 'Barlow', weight: '400', file: 'barlow-latin-400-normal' }, { family: 'Barlow', weight: '500', file: 'barlow-latin-500-normal' }, { family: 'Barlow', weight: '700', file: 'barlow-latin-700-normal' },
+      { family: 'Barlow Condensed', weight: '700', file: 'barlow-condensed-latin-700-normal' },
+    ],
+  },
+  3: {
+    name: 'Jost',
+    tokens: { '--font': '"Jost", system-ui, sans-serif', '--font-display': '"Jost", system-ui, sans-serif', '--type-scale': '1.06', '--title-scale': '1.14', '--plate-scale': '1.04', '--weight-display': '600', '--weight-strong': '600' },
+    files: [{ family: 'Jost', weight: '400', file: 'jost-latin-400-normal' }, { family: 'Jost', weight: '500', file: 'jost-latin-500-normal' }, { family: 'Jost', weight: '600', file: 'jost-latin-600-normal' }],
+  },
+  4: {
+    name: 'Proza',
+    tokens: { '--font': '"Proza Libre", system-ui, sans-serif', '--font-display': '"Proza Libre", system-ui, sans-serif', '--type-scale': '0.94', '--title-scale': '1.08', '--plate-scale': '0.94', '--weight-display': '800', '--weight-strong': '800', '--display-tracking': '-0.005em' },
+    files: [{ family: 'Proza Libre', weight: '400', file: 'proza-libre-latin-400-normal' }, { family: 'Proza Libre', weight: '500', file: 'proza-libre-latin-500-normal' }, { family: 'Proza Libre', weight: '800', file: 'proza-libre-latin-800-normal' }],
+  },
+  5: {
+    name: 'Rubik',
+    tokens: { '--font': '"Rubik", system-ui, sans-serif', '--font-display': '"Rubik", system-ui, sans-serif', '--type-scale': '0.97', '--title-scale': '1.06', '--plate-scale': '0.95', '--weight-display': '600', '--weight-strong': '600', '--display-tracking': '-0.005em' },
+    files: [{ family: 'Rubik', weight: '400', file: 'rubik-latin-400-normal' }, { family: 'Rubik', weight: '500', file: 'rubik-latin-500-normal' }, { family: 'Rubik', weight: '600', file: 'rubik-latin-600-normal' }],
+  },
+}
 
 /** Write the tokens onto the document root, and the one rule that needs a number of its own. Called
  *  once, before anything renders. */
