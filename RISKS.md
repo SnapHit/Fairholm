@@ -114,6 +114,33 @@ These are finished and might be wrong. Unfinished things are in the README and a
     numbered turn ends read at a glance, and whether `C.feel.routeHoldFloor` is the right zoom to stop
     accepting destination holds, were judged from headless screenshots on one seed.
 
+### The sounds, which nobody who built them has heard
+
+Added 24 December 2026 with the sounds (`DECISIONS.md` SOUND-1 to SOUND-9). In the order I would worry:
+
+1. **Whether they sound like what they are.** Each is a model of the thing that makes the noise, and
+   every measurement in `scripts/sounds.mjs` holds, and none of that says a creak sounds like a rope. The
+   measurements catch a sound that is too loud, too long, harsh, lost or like another. They cannot catch
+   one that is merely unconvincing. The owner's film (`shots/sounds/Fairholm sounds.mp4`) is the only
+   test of that. The musket and the saw are the two I trust least; the knocks and the coins most.
+2. **An iPhone.** Everything was run in headless Chromium. Not tried on a phone: that a context made in
+   the first tap starts on iOS Safari; that it comes back after a call (the state is `interrupted`
+   there, and the next tap asks again); that `navigator.audioSession.type = 'playback'` lets the sounds
+   through with the ring switch off as the music is let through, and does not change how the music
+   behaves; that a buffer at 32 kHz is accepted (as far as I know only rates under 22.05 kHz were ever
+   refused, by older Safari).
+   If a context will not wake outside a tap after its twenty second rest, a turn's sounds in a run
+   are dropped until the next tap: raise `C.feel.sound.restAfterMs`.
+3. **The phone's speaker is a curve in a script**, one rough one. A real phone may ring where this one
+   does not. The levels against the music are right to a few decibels at best.
+4. **The phrase reads the dispatch's words** to tell an arrival (`ashore`, `came of age`, `joined you`)
+   and a fight (`exchanges`). A line reworded goes silent, and nothing fails. `tests/sound.test.ts`
+   pins one of each.
+5. **Three calls will double** when phase 4's pictures arrive and call `arrive`, `coins` and `finished`
+   themselves, unless they are taken out of `turnBrought` then. The header of `src/ui/sound.ts` says so.
+6. **Memory.** About six megabytes of takes kept ready. Lower `C.feel.sound.takes` to two if a phone
+   minds.
+
 ## 2. What was rushed, and what more room would have bought
 
 - **The sheets.** Every sheet exists and is reachable, but none of them was designed. The settlement
@@ -565,7 +592,9 @@ Honestly: most of the product surface.
   contents, the glossary, the stacked-unit chooser, the hold ring, the path preview, the undo stack,
   the return screen, the end screens, the menu, import from a file, or landscape beyond "the class
   is set".
-- **Audio.** Nothing.
+- **Audio.** Nothing, for the music. The sounds of things happening (24 December 2026) have
+  `tests/sound.test.ts` for what is plain arithmetic, and `scripts/sounds.mjs`, which is not part of
+  `npm test`: it measures each sound and taps the real page in a headless Chromium. Neither can hear.
 - **The renderer** beyond "it drew frames without a page error and used nine draw calls". No
   screenshot comparison, no test of the LOD hysteresis, the deferred rebuild during a gesture, the
   overlays, or context loss in a real browser.

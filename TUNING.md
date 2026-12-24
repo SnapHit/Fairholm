@@ -378,6 +378,29 @@ has been sent. The player should feel it on the first big sale.
 
 ---
 
+## The sounds are too loud, too quiet, or wrong
+
+Everything is in `C.feel.sound`. Nobody who set these could hear them: they were set by measurement
+against the music (`scripts/sounds.mjs`, `DECISIONS.md` SOUND-3). Listen on a phone's own speaker with
+the music playing, then on headphones. Run the script after any change; it fails when a sound leaves
+its bounds and remakes the film.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| All of them are too loud or too quiet against the music | The default level | `defaultVolume` | The trims are set against it, so move this and nothing else | The slider's starting place in Settings |
+| One is too loud or too quiet | Its trim | `trim.<name>` | Decibels; 3 is a clear step | The script's bounds: 10 LU or more under the music, 8 dB or more over it in its best bands |
+| The tap is tiresome | Heard most, so it should be quietest | `trim.choose` | Lower | |
+| Turns running on sound like a clock | The wave's pace in a run | `runWaveEveryMs`, `runWaveDb` | Raise the first, lower the second | A unit under way in a run is heard at the same pace |
+| A turn's sounds tread on each other | The gap, or how long each is given to speak | `phrase.gapMs`, `saysMs.<name>` | Raise | Fewer fit in `phrase.withinMs`, so the third is left out more often |
+| A turn says too much | How many | `phrase.most` | Lower to 2 | |
+| Coins on every turn | The purse's growth that counts | `coinsFrom` | Raise | |
+| A price falling is heard too often | The fall that counts | `fallFrom` | Raise | |
+| They sound as if in a bathroom, or in a box | The room | `room.send`, `room.rt60`, `room.tail` | Lower the send first | Every sound alike, which is the point of it |
+| The same sound is too alike each time, or wanders | How far a take strays | `strayRate`, `strayDb`, `strayPartial` | | The script's twin distances |
+| Fast taps stutter or pile up | The limits | `sameAgainMs`, `mostAtOnce` | | |
+| A sound is harsh on a phone | Its voice, not a constant | `src/ui/sound-voices.ts` | Lower the partials or the noise band between 2 and 4 kHz | The script reports the share |
+| A sound is not what it claims to be | Its voice | `src/ui/sound-voices.ts` | Each is a short model of the thing; say which, and what it sounds like instead | |
+
 ## Load-bearing constants: change one at a time
 
 These sit under several systems at once. Change one, play forty turns, look at the dispatch and the

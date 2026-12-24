@@ -112,7 +112,7 @@ export class Engine {
         const name = jobs.shift()
         if (!name) return
         if ((this.takes.get(name)?.length ?? 0) < S.takes) this.make(name)
-        if (idle) idle(next, { timeout: 400 })
+        if (idle) idle(next, { timeout: 150 })
         else setTimeout(next, 40)
       } catch { /* silent */ }
     }
