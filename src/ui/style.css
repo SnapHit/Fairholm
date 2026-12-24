@@ -5,14 +5,17 @@
    Every colour, size, radius, weight, border and duration in this file comes from src/ui/theme.ts.
    Nothing here is a literal. If a value looks like dress and is written out below, it is a bug. */
 
-/* the faces: Vollkorn for everything read, Vollkorn SC for titles, names and the opening (decision 207) */
-@font-face { font-family: "Vollkorn"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/vollkorn-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Vollkorn"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/vollkorn-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "Vollkorn"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/vollkorn-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Vollkorn SC"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/vollkorn-sc-latin-700-normal.woff2") format("woff2"); }
-/* titles and names in the small capitals, at their one weight, a little spaced; the opening's
-   sentences stay in the text face, since whole lines of small capitals are hard going */
-h1, .sheet-title .h, .st-head .who .name, .card-title, #queuebar .uc-title .t, #hud .intent { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); }
+/* the faces: Sansita for titles and names, Figtree for everything read (decision 288) */
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/figtree-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/figtree-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/figtree-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Sansita"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/sansita-latin-700-normal.woff2") format("woff2"); }
+/* every title and name, in the title face; each sets its own size from the --head tokens below */
+h1, h2, .sheet-title .h, .st-head .who .name, .card-title, #queuebar .uc-title .t, #hud .intent,
+.lot .plate .n, .mt-who .name, .known .kn-name, .word-title, .fall-who .name, .road-name {
+  font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking);
+  line-height: var(--leading-tight);
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
@@ -22,7 +25,6 @@ html, body {
 }
 body {
   font-family: var(--font);
-  /* Vollkorn's figures rise and fall by default; a game's numbers read better standing level */
   font-variant-numeric: lining-nums;
   font-size: var(--text-body); line-height: var(--leading);
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
@@ -68,12 +70,14 @@ body {
   background: linear-gradient(to bottom, var(--surface-veil), transparent);
 }
 #hud .intent {
-  font-size: var(--text-body); font-weight: var(--weight-medium);
+  font-size: var(--head-goal);
   text-shadow: var(--shadow-text); pointer-events: auto;
   padding-right: calc(var(--speaker) + var(--space-4));
   /* the goal wraps onto a second line rather than ending in dots (decision 283) */
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
   overflow: hidden; text-wrap: balance;
+  /* a clamped line is cut at its foot: room for the tails of g and y */
+  padding-bottom: var(--head-tail); margin-bottom: calc(-1 * var(--head-tail));
 }
 /* the state wraps onto a second line rather than being cut off, so a reader with a large system
    font loses nothing. The speaker sits in the corner and is two lines tall: keep clear of it. */
@@ -90,7 +94,7 @@ body {
 #hud .status .term { color: var(--ink); }
 /* a figure in the top strip: its icon and its number, the number underlined as a term is */
 #hud .fig { display: inline-flex; align-items: center; gap: var(--space-2); border-bottom: none; font-variant-numeric: lining-nums tabular-nums; }
-#hud .fig .u { border-bottom: var(--line-hair) dotted var(--ink-faint); }
+#hud .fig .u { border-bottom: var(--line-hair) solid var(--term-line); }
 #hud .ic { filter: var(--ic-over-map); }
 #hud .menu {
   background: none; border: none; color: var(--ink-dim); font: inherit;
@@ -144,7 +148,8 @@ body {
   /* not the list row of the same class: no rule beneath, no row padding */
   display: block; border: none; padding: 0; min-height: 0;
   max-width: var(--opening-width); margin: 0; text-align: center;
-  font-size: var(--text-opening); line-height: var(--leading); font-weight: var(--weight-medium);
+  font-family: var(--font-display); letter-spacing: var(--display-tracking);
+  font-size: var(--text-opening); line-height: 1.24; font-weight: var(--weight-display);
   color: var(--ink); text-shadow: var(--shadow-opening);
   opacity: 0; transform: translateY(var(--space-3));
   transition: opacity var(--opening-line-fade-ms) var(--ease), transform var(--opening-line-fade-ms) var(--ease);
@@ -242,7 +247,7 @@ body {
 #queuebar .uc-text { flex: 1; min-width: 0; }
 /* the name is never cut short: where it and its tag do not fit one line, the tag goes under it */
 #queuebar .uc-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); min-width: 0; }
-#queuebar .uc-title .t { min-width: 0; font-weight: var(--weight-medium); line-height: var(--leading-tight); }
+#queuebar .uc-title .t { min-width: 0; font-size: var(--head-card); }
 #queuebar .uc-title .tag { flex: none; font-size: var(--text-small); color: var(--ink-dim); }
 #queuebar .uc-title .tag.act {
   font: inherit; font-size: var(--text-small); color: var(--ink); background: var(--surface-raised); border: 0;
@@ -335,10 +340,10 @@ body {
   display: flex; align-items: center; justify-content: center;
 }
 .sheet-title { min-width: 0; }
-.sheet-title .h { font-size: var(--text-title); font-weight: var(--weight-strong); }
+.sheet-title .h { font-size: var(--head-sheet); }
 .sheet-title .muted { font-size: var(--text-small); }
-h1 { font-size: var(--text-display); margin: 0 0 var(--space-3); font-weight: var(--weight-strong); }
-h2 { font-size: var(--text-head); margin: 0 0 var(--space-2); font-weight: var(--weight-strong); }
+h1 { font-size: var(--head-screen); margin: 0 0 var(--space-3); }
+h2 { font-size: var(--head-sheet); margin: 0 0 var(--space-2); }
 p { margin: var(--space-3) 0; }
 .muted { color: var(--ink-dim); }
 .small { font-size: var(--text-tiny); }
@@ -371,7 +376,7 @@ p { margin: var(--space-3) 0; }
 .card.idle { border-left-color: var(--idle); }
 .card.chance { border-left-color: var(--chance); }
 .card.small-card { padding: var(--space-4) var(--space-5); }
-.card-title { font-weight: var(--weight-strong); margin-bottom: var(--space-1); }
+.card-title { font-size: var(--head-card); margin-bottom: var(--space-1); }
 .card-body { color: var(--ink-dim); font-size: var(--text-body); }
 .card-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
 .explain { font-size: var(--text-small); color: var(--ink); background: var(--accent-soft); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin-top: var(--space-3); }
@@ -381,7 +386,7 @@ p { margin: var(--space-3) 0; }
 .quiet { background: var(--surface-raised); border-radius: var(--radius-md); padding: var(--space-7); margin: var(--space-4) 0; }
 
 .section { margin: var(--space-6) 0; }
-.section-title { font-size: var(--text-tiny); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--ink-dim); margin-bottom: var(--space-2); }
+.section-title { font-size: var(--text-small); font-weight: var(--weight-strong); color: var(--ink-dim); margin-bottom: var(--space-2); }
 .line {
   display: flex; justify-content: space-between; gap: var(--space-5);
   padding: var(--space-4) var(--space-3); border-bottom: var(--line-hair) solid var(--line-soft);
@@ -391,7 +396,7 @@ p { margin: var(--space-3) 0; }
 .line.tappable:active { background: var(--surface-tint); }
 .line .l { flex: 1; min-width: 0; }
 .line .r { color: var(--ink-dim); text-align: right; white-space: nowrap; }
-.term { border-bottom: var(--line-hair) dotted var(--ink-faint); cursor: pointer; }
+.term { border-bottom: var(--line-hair) solid var(--term-line); cursor: pointer; }
 .swatch { display: inline-block; width: var(--text-tiny); height: var(--text-tiny); border-radius: var(--radius-sm); vertical-align: middle; }
 
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
@@ -684,14 +689,13 @@ input[type=text] {
 /* the name takes a second line rather than being cut off when the controls leave it little room */
 .st-head .who .name {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-  width: 100%; padding: 0; border: none; background: none; color: var(--ink); font: inherit;
-  font-family: var(--font-display); letter-spacing: var(--display-tracking);
-  font-size: var(--text-head); font-weight: var(--weight-display); line-height: var(--leading-tight);
+  width: 100%; padding: 0 0 var(--head-tail); border: none; background: none; color: var(--ink); font: inherit;
+  font-family: var(--font-display); font-weight: var(--weight-display); font-size: var(--head-name); line-height: var(--leading-tight);
   overflow-wrap: break-word; cursor: pointer;
 }
 /* on a narrow screen the name gives up a little size before it gives up a letter */
 @supports (width: 1cqw) {
-  .st-head .who .name { font-size: clamp(var(--text-small), var(--name-cqw), var(--text-title)); }
+  .st-head .who .name { font-size: clamp(var(--text-small), calc(var(--name-cqw) * var(--title-scale)), var(--head-name)); }
 }
 /* the numbers: the people, the food a turn and the resolve, each its icon and its figure */
 .st-head .sub {
@@ -865,8 +869,7 @@ input[type=text] {
   border-top: calc(var(--line-hair) * 2) solid var(--plate-rule);
 }
 .lot .plate .n {
-  font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking);
-  font-size: var(--text-small); line-height: var(--leading-tight); color: var(--ink);
+  font-size: var(--head-plate); color: var(--ink);
 }
 .lot .plate .sub { font-size: var(--text-micro); line-height: var(--leading-tight); color: var(--ink-faint); }
 .lot:active .art { filter: brightness(1.12); }
@@ -1227,6 +1230,10 @@ input[type=text] {
   padding-bottom: calc(var(--bar-h) + var(--safe-bottom) + var(--space-6) + var(--tap-min) + var(--space-5));
 }
 #app.fs-offer:not(.landscape) #sheet.full .st-head { padding-left: calc(var(--space-4) + var(--safe-left) + var(--tap-min) + var(--space-2)); }
+/* on the narrowest phones the button and the controls leave the name no room, so it takes a row of its own */
+@media (max-width: 359px) {
+  #app.fs-offer:not(.landscape) #sheet.full .st-head .who { order: -1; flex: 0 0 100%; }
+}
 #app:not(.landscape) #sheet.full.open ~ #fullscreen {
   left: calc(var(--space-4) + var(--safe-left)); top: calc(var(--space-2) + var(--safe-top)); bottom: auto;
   translate: none; padding: 0;
@@ -1269,7 +1276,7 @@ input[type=text] {
 .mt-portrait { flex: none; align-self: flex-start; width: var(--portrait-w); height: 100%; display: flex; justify-content: center; }
 .mt-portrait .portrait { height: var(--portrait-figure); width: auto; max-width: none; margin-top: var(--space-4); user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45)); }
 .mt-who { flex: 1; min-width: 0; padding-bottom: var(--space-6); }
-.mt-who .name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: clamp(var(--text-head), 6.6cqw, var(--text-display)); line-height: var(--leading-tight); text-shadow: var(--shadow-text); }
+.mt-who .name { font-size: clamp(var(--head-sheet), calc(6cqw * var(--title-scale)), var(--head-screen)); text-shadow: var(--shadow-text); }
 .mt-who .role { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-body); }
 /* whose colours these are: a small banner, notched at the foot, in the party's colour with a sheen
    down it and a pale edge all round, so that a near black charter's reads as a black banner and
@@ -1341,7 +1348,7 @@ input[type=text] {
 .known:active { filter: brightness(1.1); }
 .known .kn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .known .kn-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
-.known .kn-name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: var(--text-title); line-height: var(--leading-tight); min-width: 0; }
+.known .kn-name { font-size: var(--head-sheet); min-width: 0; }
 .known .kn-sub { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .known .standing { margin: var(--space-4) 0 0; }
 .known .kn-terms { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin-top: var(--space-4); color: var(--ink-dim); font-size: var(--text-small); }
@@ -1371,7 +1378,7 @@ input[type=text] {
 .party-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: var(--space-6); }
 .party-acts .btn { padding-left: var(--space-4); padding-right: var(--space-4); min-height: var(--tap-min); }
 .btn.soon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; opacity: var(--gated); line-height: 1.15; }
-.btn.soon small { font-size: var(--text-micro); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+.btn.soon small { font-size: var(--text-micro); }
 
 /* The Crew settlement's sheet: their story so far, and what they teach. */
 .story { margin: var(--space-4) 0 var(--space-5); }
@@ -1383,7 +1390,7 @@ input[type=text] {
 .gift-row .l { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); white-space: pre-wrap; }
 .gift-row .r b { font-size: var(--text-lead); color: var(--gain); font-variant-numeric: lining-nums tabular-nums; }
 .gift-row.off { opacity: var(--gated); }
-.gift-row .wanted { color: var(--chance); font-size: var(--text-tiny); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+.gift-row .wanted { color: var(--chance); font-size: var(--text-tiny); font-weight: var(--weight-strong); }
 
 /* ---- the table: a deal built term by term (src/ui/table.ts, mockup 4) ------------------------------- */
 /* The party's face answers as terms go on: what they say sits under the title, in their own box. */
@@ -1436,7 +1443,7 @@ button.term-row.pick:active { filter: brightness(1.1); }
 
 /* Word from a party that is waiting, on its own sheet: what they said, how long is left, the answers. */
 .word-box { margin: var(--space-4) 0 var(--space-5); padding: var(--space-5) var(--space-6); background: var(--surface-raised); border-left: var(--line-accent) solid var(--company); border-radius: var(--radius-md); }
-.word-title { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: var(--text-title); line-height: var(--leading-tight); }
+.word-title { font-size: var(--head-sheet); }
 .word-said { font-size: var(--text-lead); line-height: 1.4; margin: var(--space-3) 0; }
 .word-left { color: var(--ink-dim); font-size: var(--text-small); margin: 0 0 var(--space-4); }
 .card-actions.answers > .btn { align-self: flex-start; }
@@ -1462,7 +1469,7 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .war-box.slim { padding: var(--space-4) var(--space-6); margin-bottom: var(--space-3); }
 .war-box > .who { color: var(--ink); font-size: var(--text-body); }
 .war-aim { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-4); }
-.war-aim .who { font-size: var(--text-micro); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--ink-faint); }
+.war-aim .who { font-size: var(--text-tiny); color: var(--ink-dim); }
 .war-aim.met .term-sub { color: var(--chance); }
 .war-meter { margin: var(--space-5) 0 var(--space-2); }
 .war-meter .track { background: var(--war-track); }
@@ -1500,7 +1507,7 @@ button.term-row.pick:active { filter: brightness(1.1); }
 #app.short .fall .answer { padding: var(--space-3) var(--space-5); }
 #app.short .fall .mt-answers { gap: var(--space-2); }
 .fall-who { flex: 1; min-width: 0; }
-.fall-who .name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: clamp(var(--text-head), 6.2cqw, var(--text-display)); line-height: var(--leading-tight); text-shadow: var(--shadow-text); overflow-wrap: anywhere; }
+.fall-who .name { font-size: clamp(var(--head-sheet), calc(5.6cqw * var(--title-scale)), var(--head-screen)); text-shadow: var(--shadow-text); overflow-wrap: anywhere; }
 .fall-who .role { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-body); }
 .fall-who .where { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .fall .mt-words { margin: var(--space-5) 0 var(--space-4); }
@@ -1528,7 +1535,7 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .road.take { border-color: var(--road-take); }
 .road.shut { border-color: var(--line); }
 .road-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-5); flex-wrap: wrap; }
-.road-name { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: var(--text-title); line-height: var(--leading-tight); }
+.road-name { font-size: var(--head-sheet); }
 .road-fig { color: var(--ink-dim); font-size: var(--text-small); text-align: right; }
 .road-text { margin: var(--space-3) 0 0; font-size: var(--text-body); line-height: 1.4; }
 .road.take .road-text { color: var(--ink-dim); }

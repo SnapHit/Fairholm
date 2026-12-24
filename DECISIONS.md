@@ -5923,6 +5923,34 @@ one button that gets it going. The sheet for a tile says what the chosen crop is
 The text is `goodAbout` and `GROWN_FOR` in `src/ui/glossary.ts`. The prices are the Company's now, not a
 promise. Words like "dye shop" are no longer linked to the good dye.
 
+### 288. Two new faces, and four more to try
+
+The owner still did not like how the game's type looked, for the fourth time: the phone's own face, then
+205, 206 and 207. What those three shared was a face for reading used for everything, with titles told
+apart by small capitals and spacing. So this time the two jobs are split.
+
+- **Titles, names, boards, the goal and the opening's five lines** are Sansita bold (Omnibus-Type, SIL Open
+  Font License), a sans whose strokes swell at their ends, like lettering cut for a sign. It is warm, dark
+  and unlike an app, and it sits well beside the painted buildings. Titles are a step larger than the words
+  under them and set in ordinary sentence case
+- **Everything read** is Figtree (Erik Kennedy, OFL) in 400, 500 and 700: plain, open and clear at twelve
+  points
+- **Labels are no longer in capitals.** Section titles, "wanted", "not yet" and the war's sides read as
+  sentences. The line under a word that can be tapped is thinner and plainer than the dots it had
+- Four files, 57 kB, where the last faces took 103
+
+**On trial.** Choosing by eye from pictures had failed twice, so four more pairs can be tried in the real
+game, on the owner's own phone, by address: `?type=2` Barlow with Barlow Condensed titles, `?type=3` Jost,
+`?type=4` Proza Libre, `?type=5` Rubik. The choice is kept on the device, `?type=1` goes back, and a pair's
+files are fetched only when it is asked for (`src/ui/type.ts`, `TYPE_TRIALS` in `src/ui/theme.ts`,
+`public/fonts/trial`). Once he has chosen, the winner's tokens go into the theme and the rest is removed.
+
+A face that sits large or small on its body is brought level by `--type-scale`, `--title-scale` and
+`--plate-scale`, and titles take their sizes from the `--head` tokens, so nothing else in the stylesheet
+knows which face is in use. Eleven other faces were set in the game and passed over: Bricolage Grotesque,
+Hammersmith One with Cabin, Zilla Slab, Overpass, Overlock, Amaranth, Averia, Secular One, Patua One, Bree
+Serif and Alkatra.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

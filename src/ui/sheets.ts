@@ -1189,7 +1189,7 @@ function tileSheet(app: App, s: GameState, tile: number): HTMLElement {
   if (owner) panel.append(muted(`${owner.player ? 'Your' : owner.name + "'s"} ground.`))
   if (pred) panel.append(line([T(app, 'predecessor', pred.name), muted(' ground')], 'open', () => app.open({ kind: 'predecessor', id: pred.id })))
   const st = s.settlements.find(x => x.tile === tile)
-  if (st) panel.append(line([st.owner === 0 ? st.name : `${st.name} (${s.charters[st.owner]?.name})`], st.owner === 0 ? 'open' : `${st.abstractPop} people`, st.owner === 0 ? () => app.open({ kind: 'settlement', id: st.id }) : C.flags.diplomacy && st.owner > 0 ? () => app.open({ kind: 'party', party: charterParty(st.owner) }) : undefined))
+  if (st) panel.append(line([st.owner === 0 ? st.name : `${st.name} (${s.charters[st.owner]?.name})`], st.owner === 0 ? 'open' : plural(Math.round(st.abstractPop), 'person', 'people'), st.owner === 0 ? () => app.open({ kind: 'settlement', id: st.id }) : C.flags.diplomacy && st.owner > 0 ? () => app.open({ kind: 'party', party: charterParty(st.owner) }) : undefined))
   const units = s.units.filter(u => u.tile === tile && app.scene.unitPositions.has(u.id))
   if (units.length) panel.append(section('Here', ...units.map(u => line([unitLabel(u.kind), muted(` · ${u.owner === 0 ? 'yours' : u.owner === -1 ? 'the Company' : s.charters[u.owner]?.name}`)], u.owner === 0 ? 'select' : `${unitAttack(u, 'open')}/${unitDefence(u, !!st)}`, u.owner === 0 ? () => app.select(u.id) : undefined))))
   // assign a worker from a settlement in reach

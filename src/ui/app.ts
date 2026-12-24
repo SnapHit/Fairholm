@@ -44,6 +44,7 @@ import type { CarryTarget } from './carry'
 import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
+import { installType } from './type'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
 import { goodMark, queueIcon, dispatchIcon, UNITS_SHEET, unitPiece } from './pictures'
 import { drawnSize } from '../render/units'
@@ -142,6 +143,7 @@ export class App {
 
   constructor(root: HTMLElement, state: GameState, resumed: boolean, notice: string | null = null) {
     installTheme()
+    installType()
     // laid out at the window's own size when the browser lays the page out wider (decision 281)
     refit()
     // the icons' one sprite, before anything that draws an icon renders

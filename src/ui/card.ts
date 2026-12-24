@@ -235,7 +235,7 @@ export function tileCard(app: App, s: GameState, tile: number): Card {
   }
   if (st) {
     card.title = st.name
-    card.line = cap(`${whose(st.owner)} · ${plural(st.abstractPop, 'person', 'people')}`)
+    card.line = cap(`${whose(st.owner)} · ${plural(Math.round(st.abstractPop), 'person', 'people')}`)
     return card
   }
   card.title = cap(tileWords(tileLook(s, tile)))
