@@ -95,7 +95,7 @@ function cardsPlayer(seed: string, turns: number): Row | null {
   for (let t = 0; t <= turns; t++) {
     const q = queue(s)
     for (const g of [...q.shown, ...q.folded]) kinds.add(kindOf(g))
-    if (t === 5) row.kindsBy5 = kinds.size
+    if (t === 5) { row.kindsBy5 = kinds.size; if (env?.KINDS) console.log(seed, [...kinds].join(' ')) }
     let fresh = diplomacyOf(s).meeting !== null
     if (fresh) first('meeting', t)
     for (let k = 0; k < 8; k++) {

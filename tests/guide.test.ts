@@ -13,6 +13,7 @@ import { SYSTEMS } from '../src/sim/systems'
 import { C } from '../src/sim/constants'
 import { nextStep, takeStep, goalOf, ladder, holdsBack, led, GOALS } from '../src/sim/guide'
 import { landing, siteReport, bestSites, homeShore } from '../src/sim/autopilot'
+import { overhead } from '../src/sim/ship'
 import { collectQueueItems } from '../src/sim/turn'
 import { fromSave, toSave } from '../src/io/save'
 import { diplomacyOf } from '../src/sim/ledger'
@@ -58,14 +59,20 @@ describe('the gates of phase 1, over twenty worlds', () => {
     expect(m.rows.filter(r => r.crossed).length).toBe(0)
   })
 
-  it('three kinds of card by turn five, and four at the ninetieth world', () => {
+  // three and four until phase 2 (DECISIONS.md SHIP-10): the ship adds two things to the first turns by
+  // design, who to wake and what to send up, so that turns 2 to 9 hold decisions. One new kind a turn
+  // at the most is what is held now: the building, the boat, who to wake, the first cargo, and what
+  // to build next, with a neighbour met or a workshop on top in some worlds
+  it('six kinds of card by turn five at the most, and seven at the ninetieth world', () => {
     const kinds = m.rows.map(r => r.kindsBy5)
-    expect(at(kinds, 0.5)).toBeLessThanOrEqual(3)
-    expect(at(kinds, 0.9)).toBeLessThanOrEqual(4)
+    expect(at(kinds, 0.5)).toBeLessThanOrEqual(6)
+    expect(at(kinds, 0.9)).toBeLessThanOrEqual(7)
   })
 
   it('goals are still arriving at turn forty', () => {
-    expect(m.rows.filter(r => r.goalsLeft).length).toBe(WORLDS)
+    // (in a world or two of twenty every goal the ground leaves open is met by turn forty, now that
+    // people come in the first year: 95 of 100 over the hundred worlds)
+    expect(m.rows.filter(r => r.goalsLeft).length).toBeGreaterThanOrEqual(WORLDS - 3)
     expect(at(m.rows.map(r => r.lastGoal), 0.5)).toBeGreaterThanOrEqual(20)
   })
 
@@ -182,7 +189,9 @@ describe('one new thing at a time', () => {
     }
   })
 
-  it('the first cargo is never timber, tooling or food, and comes before the workshop for its crop', () => {
+  // (timber and food only while the ship is overhead, which is provisioning and takes what can be
+  // spared of them: SHIP-2. `spare` keeps back what the build under way needs)
+  it('the first cargo is never tooling, nor timber or food but to the ship, and comes before the workshop for its crop', () => {
     let seen = 0
     for (const seed of ['cargo-a', 'cargo-b', 'cargo-c', 'cargo-d', 'cargo-e', 'cargo-f']) {
       const s = createGame(seed, { size: 'small', difficulty: 'generous' }, 7)
@@ -191,7 +200,7 @@ describe('one new thing at a time', () => {
         const step = nextStep(s, queue(s))
         if (step.card?.key === 'goal:shop' && s.telemetry.firstConsignment === null && queue(s).shown.some(g => g.items[0].key === 'goal:cargo')) shopBefore = true
         const a = step.button?.does.kind === 'act' ? step.button.does.action as Action : null
-        if (a?.t === 'consign') { seen++; expect(['timber', 'tooling', 'food', 'arms', 'instruments'], seed).not.toContain(a.good) }
+        if (a?.t === 'consign') { seen++; expect(overhead(s) ? ['tooling', 'arms', 'instruments'] : ['timber', 'tooling', 'food', 'arms', 'instruments'], seed).not.toContain(a.good) }
       })
       expect(shopBefore, seed).toBe(false)
     }

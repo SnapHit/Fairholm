@@ -185,10 +185,8 @@ export const shipSystem: System = {
       c.arrived = s.turn
       c.job = defaultJob(s, st, c)
       st.colonists.push(c)
-      // the capsule they came down in is written off like the lander, and its shell is frame (SHIP-6)
-      st.frame += C.ship.capsuleFrame
       const left = ship.asleep.length
-      ctx.log({ kind: 'growth', face: c.face, settlement: st.id, text: `${nameOf(c)} came down from the ship to ${st.name}.${tradeLine(s, st, c)} The capsule's shell is ${C.ship.capsuleFrame} frame.${left ? ` ${left} still asleep aboard.` : ' Nobody is left asleep aboard.'}`, why: 'Food to spare lets one more be woken while the ship is overhead.' })
+      ctx.log({ kind: 'growth', face: c.face, settlement: st.id, text: `${nameOf(c)} came down from the ship to ${st.name}.${tradeLine(s, st, c)}${left ? ` ${left} still asleep aboard.` : ' Nobody is left asleep aboard.'}`, why: 'Food to spare lets one more be woken while the ship is overhead.' })
     }
     if (s.turn >= ship.until) {
       ship.left = s.turn

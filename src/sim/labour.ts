@@ -102,7 +102,9 @@ export function passageCost(s: GameState): number {
 
 export function goldPassageCost(s: GameState): number {
   const ch = s.charters[0]
-  let cost = C.labour.goldPassageBase + ch.passages * C.labour.goldPassageStep
+  // (those woken in the ship are passages the Company has carried, and Word is dearer for them, but
+  // the price in gold begins where it always did: the purse buys its first passage at the base, SHIP-9)
+  let cost = C.labour.goldPassageBase + Math.max(0, ch.passages - (s.ship?.woken ?? 0)) * C.labour.goldPassageStep
   if (ch.signatories.includes(11)) cost = Math.round(cost * C.grievance.signatoryPassageDiscount)
   return cost
 }

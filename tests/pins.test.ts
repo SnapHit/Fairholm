@@ -49,6 +49,9 @@ describe('market pins', () => {
   it('150 linen lands the price on the exact number the formula gives', () => {
     const s = landed('pin-market')
     const st = s.settlements.find(x => x.owner === 0)!
+    // the Company's own market, as it is once the ship has gone: while it is overhead its hold
+    // presses harder on a price (C.ship.holdWeight), which tests/ship.test.ts holds
+    delete s.ship
     expect(sellPrice(s, 'linen')).toBe(C.market.goods.linen.open)
     st.stock.linen = 150
     const r = consign(s, st, 'linen', 150, makeContext(s))
@@ -86,6 +89,7 @@ describe('market pins', () => {
   it('a 400 unit consignment is paid lot by lot at falling prices', () => {
     const s = landed('pin-lots')
     const st = s.settlements.find(x => x.owner === 0)!
+    delete s.ship   // the Company's market, the ship gone: see the pin above
     st.stock.linen = 400
     const rate = 1 - s.company.charge   // the landing has no freight loss
     // independent re-derivation of what the lots should pay
@@ -193,17 +197,24 @@ describe('turn loop pin', () => {
     // is sold, and the timber that spoils every turn is now one line that grows, not a line a turn
     // (DECISIONS.md 297). No formula moved. A player who chooses a building on the first turn, as
     // the first card asks, is who this is for: the pace table has the whole game's numbers
+    // Re-recorded on 24 December 2026 for phase 2 of the same build (DECISIONS.md SHIP-1 to SHIP-9): the
+    // lander's decking is 12 frame (frame 100 to 112); everybody has a trade, which adds one to what
+    // they make at that work, so the one cutting timber or growing here makes more and the standing
+    // orders have a surplus to sell again (gold 40 to 299, word 0 to 6.1, passages 0 to 1, pop 3 to
+    // 4, dispatch 10 to 99, foodStore 70 to 64); and the three sleepers nobody woke were people made
+    // (nextId 9 to 13). No formula moved but the trade's one more. Nobody is woken here, since
+    // nothing is tapped: tests/ship.test.ts has the ship
     const s = landed('pin-seed')
     expect(s.turn).toBe(1)
     for (let i = 0; i < 50; i++) applyAction(s, { t: 'endTurn' })
     expect(aggregates(s)).toEqual({
-      turn: 51, pop: 3, settlements: 1, rivalSettlements: 3,
-      gold: 40, word: 0, passages: 0,
-      foodStore: 70, frame: 100,
+      turn: 51, pop: 4, settlements: 1, rivalSettlements: 3,
+      gold: 299, word: 6.1, passages: 1,
+      foodStore: 64, frame: 112,
       stock: { timber: 40, tooling: 8 },
       prices: { timber: 2, tooling: 4, arms: 6, instruments: 14, linen: 10 },
-      charge: 0.08, units: 1, dispatch: 10, grievance: 0, fleet: 4,
-      nextId: 9, demand: null, embargoed: 0,
+      charge: 0.08, units: 1, dispatch: 99, grievance: 0, fleet: 4,
+      nextId: 13, demand: null, embargoed: 0,
     })
   })
 

@@ -968,7 +968,9 @@ function crowding(s: GameState, lk: Look, out: Problem[]) {
   if (!crowded(s, st)) return
   const limit = difficultyOf(s.settings.difficulty).unresolvedThreshold
   const w = s.world.width
-  const who = settlerFrom(s, st)
+  // whoever the place can best spare, or else whoever came last and is no master
+  const spare = settlerFrom(s, st)
+  const who = spare >= 0 ? spare : st.colonists.reduce((best, c, i) => c.standing !== 'master' && (best < 0 || c.arrived >= st.colonists[best].arrived) ? i : best, -1)
   const walking = s.units.some(u => u.owner === 0 && u.kind === 'colonist' && !!u.colonist)
   const site = who >= 0 && !walking ? bestSites(s, st, 1, { walk: true, seen: true })[0] : undefined
   const other = s.settlements.filter(x => x.owner === 0 && x !== st && !x.occupied && !crowded(s, x, 1)).sort((a, b) => dist(w, st.tile, a.tile) - dist(w, st.tile, b.tile))[0]

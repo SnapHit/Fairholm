@@ -77,6 +77,9 @@ interface Rung {
   done(s: GameState): boolean
   /** Whether it can be worked toward at all now. A rung that is not is passed over. */
   open(s: GameState): boolean
+  /** Whether it is only waiting its turn: not open yet, and going to be. The opening is still led
+   *  while one of its rungs is, or the hand over would come in a quiet turn before it (SHIP-10). */
+  soon?(s: GameState): boolean
   /** What there is for the player to do about it now, or null while it is under way by itself. */
   step(s: GameState): StepSpec | null
   /** The line the dispatch gets when it is met. */
@@ -349,6 +352,8 @@ const RUNGS: Rung[] = [
     why: () => 'Everyone has one job. On the settlement\'s screen a person carried onto other ground, or into a building, takes up that work instead.',
     done: s => { const st = home(s); return !!s.charters[0].explained['settlementSeen'] || (!!st && s.turn - st.founded > C.guide.lookBy) },
     open: s => { const st = home(s); return !!st && s.turn - st.founded >= C.guide.lookAfter },
+    soon: s => { const st = home(s); return !!st && s.turn - st.founded < C.guide.lookAfter },
+    how: () => 'in a turn or two, when there is more to see',
     // (taken as seen after a while whatever was opened, and then nothing is said)
     met: s => s.charters[0].explained['settlementSeen'] ? `You have looked in on ${home(s)?.name ?? 'the settlement'}. A person carried to other ground or a building changes their work.` : '',
     step(s) {
@@ -390,10 +395,12 @@ const RUNGS: Rung[] = [
     how(s) {
       const st = home(s)
       if (!st || settler(s)) return settler(s) ? 'somebody is on the way' : null
+      if (s.turn - st.founded < C.guide.secondAfter) return 'once the first of those in the ship are down'
       return st.colonists.length < C.founding.fromPeople ? `${st.name} can spare somebody once it has ${C.founding.fromPeople} people` : null
     },
     done: s => mine(s).length > 1,
-    open: s => { const st = home(s); return !!st && (st.conditions['built'] !== undefined || s.turn - st.founded >= C.guide.secondBy) && (settler(s) !== undefined || st.colonists.length >= C.founding.fromPeople) },
+    open: s => { const st = home(s); return !!st && s.turn - st.founded >= C.guide.secondAfter && (st.conditions['built'] !== undefined || s.turn - st.founded >= C.guide.secondBy) && (settler(s) !== undefined || st.colonists.length >= C.founding.fromPeople) },
+    soon: s => { const st = home(s); return !!st && s.turn - st.founded < C.guide.secondAfter },
     met: s => `${mine(s)[1]?.name ?? 'A second settlement'} is founded: your second settlement.`,
     step(s) {
       const st = home(s)!
@@ -582,7 +589,10 @@ function current(s: GameState): { rung: Rung; step: StepSpec | null } | null {
     const rung = RUNGS[i]
     // a goal past the opening is not reached for while one of the opening's is still under way
     if (waiting && i >= C.guide.openingRungs) break
-    if (reached(s, rung.id) || rung.done(s) || !rung.open(s)) continue
+    if (reached(s, rung.id) || rung.done(s)) continue
+    // one of the opening's that is only waiting its turn is the goal where nothing else is under way,
+    // and nothing past the opening is reached for before it
+    if (!rung.open(s)) { if (i < C.guide.openingRungs && rung.soon?.(s)) waiting = waiting ?? rung; continue }
     const step = rung.step(s)
     if (step) return { rung, step }
     waiting = waiting ?? rung
@@ -624,7 +634,7 @@ export function ladder(s: GameState): { id: GoalId; words: string; state: 'met' 
  *  it, and the goals go on in the line at the top. */
 export function led(s: GameState): boolean {
   if (!ladderOn(s)) return false
-  return RUNGS.slice(0, C.guide.openingRungs).some(r => !reached(s, r.id) && !r.done(s) && r.open(s))
+  return RUNGS.slice(0, C.guide.openingRungs).some(r => !reached(s, r.id) && !r.done(s) && (r.open(s) || !!r.soon?.(s)))
 }
 
 /** The card of the goal the player is on, where there is something to do about it: its step is its

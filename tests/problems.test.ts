@@ -841,13 +841,15 @@ describe('advice that is still right a few turns later', () => {
     const lines = () => s.dispatch.filter(d => d.kind === 'loss' && /to spoilage/.test(d.text))
     const cap = storageCapacity(st)
     st.orders = { ...st.orders, surplus: { threshold: cap, destination: { kind: 'hold' } } }
-    for (let t = 0; t < 3; t++) { st.stock.hemp = cap + 5; applyAction(s, { t: 'endTurn' }) }
+    // (nothing else piles up: on this ground horses breed, and held back they would spoil too)
+    const quiet = () => { st.stock.horses = 0 }
+    for (let t = 0; t < 3; t++) { st.stock.hemp = cap + 5; quiet(); applyAction(s, { t: 'endTurn' }) }
     expect(lines().length).toBe(1)
     expect(lines()[0].text).toBe(`${st.name} lost 15 hemp to spoilage over 3 turns.`)
     expect(lines()[0].turn).toBe(s.turn)
-    st.stock.hemp = 0
+    st.stock.hemp = 0; quiet()
     applyAction(s, { t: 'endTurn' })
-    st.stock.hemp = cap + 2
+    st.stock.hemp = cap + 2; quiet()
     applyAction(s, { t: 'endTurn' })
     expect(lines().length).toBe(2)
     expect(lines()[1].text).toBe(`${st.name} lost 2 hemp to spoilage.`)

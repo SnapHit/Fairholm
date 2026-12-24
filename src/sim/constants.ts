@@ -1049,6 +1049,9 @@ export const C = {
     /** A second settlement is asked for once the first building stands, or this many turns after
      *  founding where none ever does. */
     secondBy: 20,
+    /** And never sooner than this many turns after founding: the ship's sleepers and its hold are
+     *  the news of the first turns, and a second place is the news after them (SHIP-10). */
+    secondAfter: 7,
     /** Ore worth a goal: a tile that gives this much, which marsh does not. */
     oreWorth: 3,
     /** Horses kept back from a first cargo, to breed. */
@@ -1091,8 +1094,6 @@ export const C = {
     rest: 2,
     /** The frame the lander's own decking comes to, which goes into the first building. */
     landerFrame: 12,
-    /** And whoever is woken comes down in a capsule of their own, whose shell is this much frame. */
-    capsuleFrame: 8,
     /** Where the ship's cards stand among the things that are merely possible: the leaving first,
      *  then who to wake, then the hold, then a passage. */
     rank: { leaving: 4, wake: 3, hold: 2, passage: 1 },
