@@ -29,11 +29,14 @@ export interface PlaceNames {
 export function mountPlaceNames(root: HTMLElement, scene: Scene): PlaceNames {
   const layer = h('div', { id: 'map-names' })
   root.append(layer)
+  /** Where the strip along the top ends. A board that slid under it lay behind the turn and the gold. */
+  let under = 0
   let places: { x: number; z: number; tile: number; fresh: boolean; el: HTMLElement; on: boolean; sx: number; sy: number }[] = []
 
   const rebuild = (s: GameState) => {
     clear(layer)
     places = []
+    under = document.getElementById('hud')?.getBoundingClientRect().bottom ?? 0
     const w = s.world.width
     const board = (name: string, tile: number, cls: string, colour: string, people: number | null, fresh: boolean) => {
       const el = h('div', { class: `map-name ${cls}` }, h('span', { class: 'mn-board' }, name, people !== null ? h('b', {}, String(people)) : null))
@@ -55,7 +58,7 @@ export function mountPlaceNames(root: HTMLElement, scene: Scene): PlaceNames {
     for (const p of places) {
       const [sx, sy] = scene.cam.worldToScreen(p.x, p.z)
       // the first settlement's name comes up with its buildings, not while the lander is still coming in
-      p.on = shown && !(p.fresh && scene.beaching) && sx > -120 && sy > -40 && sx < scene.cam.width + 120 && sy < scene.cam.height + 40
+      p.on = shown && !(p.fresh && scene.beaching) && sx > -120 && sy > under && sx < scene.cam.width + 120 && sy < scene.cam.height + 40
       p.sx = sx; p.sy = sy
       p.el.style.display = p.on ? '' : 'none'
       if (p.on) p.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`

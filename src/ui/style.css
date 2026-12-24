@@ -5,11 +5,10 @@
    Every colour, size, radius, weight, border and duration in this file comes from src/ui/theme.ts.
    Nothing here is a literal. If a value looks like dress and is written out below, it is a bug. */
 
-/* the faces: Sansita for titles and names, Figtree for everything read (decision 288) */
-@font-face { font-family: "Figtree"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/figtree-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Figtree"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/figtree-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "Figtree"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/figtree-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Sansita"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/sansita-latin-700-normal.woff2") format("woff2"); }
+/* the one face, in three weights: Jost (decision 288) */
+@font-face { font-family: "Jost"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/jost-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/jost-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/jost-latin-600-normal.woff2") format("woff2"); }
 /* every title and name, in the title face; each sets its own size from the --head tokens below */
 h1, h2, .sheet-title .h, .st-head .who .name, .card-title, #queuebar .uc-title .t, #hud .intent,
 .lot .plate .n, .mt-who .name, .known .kn-name, .word-title, .fall-who .name, .road-name {

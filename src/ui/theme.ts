@@ -248,14 +248,14 @@ export const TOKENS: Record<string, string> = {
 
   // Type. In rem, so the whole interface follows the reader's own font size rather than ignoring
   // it. The numbers in brackets are what each comes to at the usual 16px root.
-  // Two faces and two jobs (DECISIONS.md 288). Titles and names are cut like a painted sign: Sansita
-  // (Omnibus-Type), a sans whose strokes swell at their ends. Everything read is plain and open:
-  // Figtree (Erik Kennedy). Self hosted, OFL. A face that sits large or small on its body is brought
-  // level by the two scales, so nothing else in the interface knows which face is in use.
-  '--font': '"Figtree", system-ui, sans-serif',
-  '--font-display': '"Sansita", "Figtree", system-ui, sans-serif',
-  '--type-scale': '1',
-  '--title-scale': '1.2',
+  // One face, Jost (Owen Earl), the owner's own choice from five he tried on his phone (DECISIONS.md
+  // 288): medium and semibold for titles and names, regular for everything read. Self hosted, OFL. It
+  // sits a little small on its body, and is brought level by the scales, so nothing else in the
+  // interface knows which face is in use.
+  '--font': '"Jost", system-ui, sans-serif',
+  '--font-display': '"Jost", system-ui, sans-serif',
+  '--type-scale': '1.06',
+  '--title-scale': '1.14',
   '--plate-scale': '1.04',
   '--text-micro': 'calc(0.6875rem * var(--type-scale))',   // 11
   '--text-tiny': 'calc(0.75rem * var(--type-scale))',      // 12
@@ -280,10 +280,10 @@ export const TOKENS: Record<string, string> = {
   '--text-opening': '1.375rem',  // 22
   '--weight-normal': '400',
   /** The title face's weight, and the air between its letters. */
-  '--weight-display': '700',
+  '--weight-display': '600',
   '--display-tracking': '0',
   '--weight-medium': '500',
-  '--weight-strong': '700',
+  '--weight-strong': '600',
   '--leading': '1.35',
   '--leading-tight': '1.1',
 
@@ -612,38 +612,6 @@ export const TOKENS: Record<string, string> = {
  *  phase 2). A width a container query asks about cannot be a custom property, so this one rule is
  *  written by installTheme rather than the stylesheet. */
 export const BOARD_THREE_ACROSS_PX = 600
-
-/** One face for titles and one for reading, with what brings them level. `files` is what is fetched. */
-export interface TypeSet { name: string; tokens: Record<string, string>; files: { family: string; weight: string; file: string }[] }
-
-/** Four more pairs on trial beside the one the stylesheet carries, each reached by address (`?type=2`
- *  to `?type=5`) so the owner can play with each on his own phone and choose. Once he has, the chosen
- *  one's tokens go above, and this, src/ui/type.ts and public/fonts/trial go (DECISIONS.md 288). */
-export const TYPE_TRIALS: Record<string, TypeSet> = {
-  2: {
-    name: 'Barlow',
-    tokens: { '--font': '"Barlow", system-ui, sans-serif', '--font-display': '"Barlow Condensed", "Barlow", system-ui, sans-serif', '--type-scale': '1.03', '--title-scale': '1.36', '--plate-scale': '1.2', '--display-tracking': '0.005em' },
-    files: [
-      { family: 'Barlow', weight: '400', file: 'barlow-latin-400-normal' }, { family: 'Barlow', weight: '500', file: 'barlow-latin-500-normal' }, { family: 'Barlow', weight: '700', file: 'barlow-latin-700-normal' },
-      { family: 'Barlow Condensed', weight: '700', file: 'barlow-condensed-latin-700-normal' },
-    ],
-  },
-  3: {
-    name: 'Jost',
-    tokens: { '--font': '"Jost", system-ui, sans-serif', '--font-display': '"Jost", system-ui, sans-serif', '--type-scale': '1.06', '--title-scale': '1.14', '--plate-scale': '1.04', '--weight-display': '600', '--weight-strong': '600' },
-    files: [{ family: 'Jost', weight: '400', file: 'jost-latin-400-normal' }, { family: 'Jost', weight: '500', file: 'jost-latin-500-normal' }, { family: 'Jost', weight: '600', file: 'jost-latin-600-normal' }],
-  },
-  4: {
-    name: 'Proza',
-    tokens: { '--font': '"Proza Libre", system-ui, sans-serif', '--font-display': '"Proza Libre", system-ui, sans-serif', '--type-scale': '0.94', '--title-scale': '1.08', '--plate-scale': '0.94', '--weight-display': '800', '--weight-strong': '800', '--display-tracking': '-0.005em' },
-    files: [{ family: 'Proza Libre', weight: '400', file: 'proza-libre-latin-400-normal' }, { family: 'Proza Libre', weight: '500', file: 'proza-libre-latin-500-normal' }, { family: 'Proza Libre', weight: '800', file: 'proza-libre-latin-800-normal' }],
-  },
-  5: {
-    name: 'Rubik',
-    tokens: { '--font': '"Rubik", system-ui, sans-serif', '--font-display': '"Rubik", system-ui, sans-serif', '--type-scale': '0.97', '--title-scale': '1.06', '--plate-scale': '0.95', '--weight-display': '600', '--weight-strong': '600', '--display-tracking': '-0.005em' },
-    files: [{ family: 'Rubik', weight: '400', file: 'rubik-latin-400-normal' }, { family: 'Rubik', weight: '500', file: 'rubik-latin-500-normal' }, { family: 'Rubik', weight: '600', file: 'rubik-latin-600-normal' }],
-  },
-}
 
 /** Write the tokens onto the document root, and the one rule that needs a number of its own. Called
  *  once, before anything renders. */

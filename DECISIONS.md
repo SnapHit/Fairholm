@@ -5923,38 +5923,32 @@ one button that gets it going. The sheet for a tile says what the chosen crop is
 The text is `goodAbout` and `GROWN_FOR` in `src/ui/glossary.ts`. The prices are the Company's now, not a
 promise. Words like "dye shop" are no longer linked to the good dye.
 
-### 288. Two new faces, and four more to try
+### 288. One face, Jost, chosen by the owner from five he tried in the game
 
-The owner still did not like how the game's type looked, for the fourth time: the phone's own face, then
-205, 206 and 207. What those three shared was a face for reading used for everything, with titles told
-apart by small capitals and spacing. So this time the two jobs are split.
+The owner did not like how the game's type looked for the fourth time: the phone's own face, then 205, 206
+and 207. Choosing by eye from pictures had failed twice, so this time a new pair went live and four more
+could be tried in the real game on his own phone, by address. **He chose Jost** (Owen Earl, SIL Open Font
+License), number 3 of the five, on the evening of 24 December 2026.
 
-- **Titles, names, boards, the goal and the opening's five lines** are Sansita bold (Omnibus-Type, SIL Open
-  Font License), a sans whose strokes swell at their ends, like lettering cut for a sign. It is warm, dark
-  and unlike an app, and it sits well beside the painted buildings. Titles are a step larger than the words
-  under them and set in ordinary sentence case
-- **Everything read** is Figtree (Erik Kennedy, OFL) in 400, 500 and 700: plain, open and clear at twelve
-  points
-- **Labels are no longer in capitals.** Section titles, "wanted", "not yet" and the war's sides read as
-  sentences. The line under a word that can be tapped is thinner and plainer than the dots it had
-- Four files, 57 kB, where the last faces took 103
+- **Jost for everything.** Semibold for titles, names, boards, the goal and what is pressed; medium for
+  emphasis; regular for what is read. It is a geometric face, round and even, close to the signs and
+  timetables of the 1920s, plain beside the painted buildings and not much like an app
+- Three files, 30 kB, where the last faces took 57 and the ones before them 103
+- **Titles are a step larger** than the words under them and set in ordinary sentence case. **Labels are not
+  in capitals.** The line under a word that can be tapped is thin and plain
+- It sits a little small on its body, and `--type-scale`, `--title-scale` and `--plate-scale` bring it level.
+  Titles take their sizes from the `--head` tokens, so nothing else in the stylesheet knows which face is in
+  use, and changing it again is a change to one block of `src/ui/theme.ts`
 
-**On trial.** Choosing by eye from pictures had failed twice, so four more pairs can be tried in the real
-game, on the owner's own phone, by address: `?type=2` Barlow with Barlow Condensed titles, `?type=3` Jost,
-`?type=4` Proza Libre, `?type=5` Rubik. The choice is kept on the device, `?type=1` goes back, and a pair's
-files are fetched only when it is asked for (`src/ui/type.ts`, `TYPE_TRIALS` in `src/ui/theme.ts`,
-`public/fonts/trial`). Once he has chosen, the winner's tokens go into the theme and the rest is removed.
-
-A face that sits large or small on its body is brought level by `--type-scale`, `--title-scale` and
-`--plate-scale`, and titles take their sizes from the `--head` tokens, so nothing else in the stylesheet
-knows which face is in use. Eleven other faces were set in the game and passed over: Bricolage Grotesque,
-Hammersmith One with Cabin, Zilla Slab, Overpass, Overlock, Amaranth, Averia, Secular One, Patua One, Bree
-Serif and Alkatra.
+The four turned down were Sansita with Figtree (live for the afternoon), Barlow, Proza Libre and Rubik. Their files,
+the trial by address and `src/ui/type.ts` are gone. Eleven other faces were set in the game and passed over
+before that: Bricolage Grotesque, Hammersmith One with Cabin, Zilla Slab, Overpass, Overlock, Amaranth,
+Averia, Secular One, Patua One, Bree Serif and Alkatra.
 
 ## The first forty turns, phase 1: lead the player, 24 December 2026
 
 Built from `docs/builds/first-forty-turns.md` sections 1 to 5, and from what two blind testers found
-on the build before it (their notes are with the commissioning session). Number 288 is the new
+on the build before it (their notes are with the commissioning session). Number 288 is the
 typeface, on `main`. The gate's table, before and after, is in 299.
 
 ### 289. The ring leads to the nearest shore that would make a good first home
