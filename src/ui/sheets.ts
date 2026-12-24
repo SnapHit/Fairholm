@@ -1559,9 +1559,10 @@ function intentSheet(app: App, s: GameState): HTMLElement {
       h('p', { class: 'goal-words' }, goal.words, goal.progress ? h('span', { class: 'prog' }, ` · ${goal.progress}`) : null),
       h('p', { class: 'muted' }, goal.why),
     )
-    const card = next.card && next.card.key.startsWith('goal:') ? next.card : null
+    // the goal's own card, wherever it stands in the queue: its step is one tap from here
+    const card = [...app.queue.shown, ...app.queue.folded].flatMap(g => g.items).find(x => x.key === `goal:${goal.id}`) ?? null
     if (card) panel.append(h('p', {}, app.withTerms(card.body)))
-    if (card && card.step) panel.append(row(button(card.step.label, () => { app.closeSheet(); app.takeStep() }, 'primary')))
+    if (card && card.step) panel.append(row(button(card.step.label, () => { app.closeSheet(); if (app.next.card === card && app.next.button) app.takeStep(); else if (card.choices[0] && !card.step?.choose) app.dispatch(card.choices[0].action as Action, card.choices[0].label); else app.openItem(card) }, 'primary')))
     else if (goal.waiting) panel.append(h('p', { class: 'muted' }, goal.how ? `Nothing to tap for it this turn: ${goal.how}.` : 'It is under way. Nothing more is needed from you for it this turn.'))
     if (goal.ship) panel.append(h('p', { class: 'warn' }, `${goal.ship}.`))
   }

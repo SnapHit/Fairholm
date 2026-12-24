@@ -445,7 +445,7 @@ const RUNGS: Rung[] = [
     id: 'made',
     goal: () => 'Send a cargo of something made',
     why: () => 'See what the Company pays for it beside what it paid for the crop. Its price falls too, the more of it is sent.',
-    progress(s) { const m = madeCargo(s); return m ? `${m.good} ${Math.min(C.ship.cargo, Math.floor(m.st.stock[m.good]))} of ${C.ship.cargo}` : null },
+    progress(s) { const m = madeCargo(s); return m && m.st.stock[m.good] < C.ship.cargo ? `${m.good} ${Math.floor(m.st.stock[m.good])} of ${C.ship.cargo}` : null },
     how(s) {
       const m = madeCargo(s)
       if (!m || m.st.stock[m.good] >= C.ship.cargo) return m && !canConsign(s, m.st).ok ? `${m.st.name} is inland: its orders can ship what it makes to the coast` : null
