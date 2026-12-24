@@ -236,7 +236,7 @@ const RUNGS: Rung[] = [
       const st = home(s)
       if (!st || !(st.building ?? st.buildQueue[0])) return null
       const made = previewFlows(s, st).made.frame ?? 0
-      return made > 0 ? `the carpenters make ${made} frame a turn` : 'nobody is making frame: put somebody in the carpenter\'s shop, and somebody on timber'
+      return made > 0 ? `the carpenters make ${made} frame a turn` : 'nobody is making frame'
     },
     done: s => { const st = home(s); return !!st && (st.conditions['built'] !== undefined || Object.values(st.buildings).reduce((n, t) => n + t, 0) > C.guide.foundedWith || mine(s).length > 1) },
     open: s => !!home(s),
@@ -375,7 +375,7 @@ const RUNGS: Rung[] = [
     // And after the first cargo, where there can be one: the crop is sold as it grows once, and then the
     // player is shown what it is worth made up, which is the order the lesson is learned in
     open: s => { const st = home(s); return !!st && (s.telemetry.firstConsignment !== null || !canConsign(s, st).ok || cargoGood(s, st) === null) && (Object.keys(MADE_FROM) as GoodId[]).some(g => st.stock[g] >= C.onboarding.refiningUnlockCrop || st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)) },
-    how: () => 'it wants a workshop for the crop, somebody in it, and somebody growing the crop',
+    how: () => 'a workshop, somebody in it, and the crop',
     met: s => { const m = making(s); return m ? `${m.st.name} is making ${C.buildings.lines[m.line].output}, which pays far more than ${C.buildings.lines[m.line].input}.` : 'You are making something from what you grow.' },
     step(s) {
       const st = home(s)!
@@ -452,7 +452,7 @@ const RUNGS: Rung[] = [
       const line = MADE_FROM_OUT[m.good]!
       const raw = C.buildings.lines[line].input!
       const made = m.st.lastProduced[m.good] ?? 0
-      return made > 0 ? `${m.st.name} makes ${made} a turn` : `the workshop at ${m.st.name} has no ${raw} to work: put somebody on ${raw}`
+      return made > 0 ? `${m.st.name} makes ${made} a turn` : `the workshop wants ${raw} to work`
     },
     done: s => !!s.charters[0].unlocked.soldMade,
     open: s => madeCargo(s) !== null,
@@ -507,7 +507,7 @@ const RUNGS: Rung[] = [
     how(s) {
       if (asleep(s)) return 'wake those still asleep in the ship while it is here'
       const st = home(s)
-      return `${goldPassageCost(s)} gold buys a passage, Word brings one at ${passageCost(s)}${st ? `, food banked raises one at ${C.labour.granaryThreshold}` : ''}`
+      return `by passage (${goldPassageCost(s)} gold), Word (${passageCost(s)})${st ? ` or food banked (${C.labour.granaryThreshold})` : ''}`
     },
     done: s => mine(s).some(st => st.colonists.length >= C.guide.growTo),
     open: s => !!home(s),
@@ -519,7 +519,7 @@ const RUNGS: Rung[] = [
     goal: () => 'Make your own tooling',
     why: () => 'The better buildings need tooling, and the Company charges what it likes for it. Ore becomes metal in a smelter, and metal becomes tooling in a toolworks.',
     progress: s => mine(s).some(st => st.buildings.toolworks > 0) ? 'the toolworks stands' : mine(s).some(st => st.buildings.smelter > 0) ? 'the smelter stands' : 'ore is in sight',
-    how: s => mine(s).some(st => st.buildings.toolworks > 0) ? 'it wants metal, and somebody in the toolworks' : mine(s).some(st => st.buildings.smelter > 0) ? 'build a toolworks beside the smelter' : 'found on the ore, or put somebody on it, and build a smelter',
+    how: s => mine(s).some(st => st.buildings.toolworks > 0) ? 'it wants metal, and somebody in the toolworks' : mine(s).some(st => st.buildings.smelter > 0) ? 'build a toolworks beside the smelter' : 'work the ore, and build a smelter',
     done: s => mine(s).some(st => (st.lastProduced.tooling ?? 0) > 0),
     open: s => !!home(s) && oreSeen(s),
     met: () => 'You make your own tooling now.',
@@ -540,7 +540,7 @@ const RUNGS: Rung[] = [
     goal: () => 'Get a first name behind the cause',
     why: () => 'People of standing will put their names to a break with the Company, once enough grievance has gathered in your meeting houses.',
     progress: s => `grievance ${Math.floor(s.charters[0].grievance)} of ${signatoryCost(s.charters[0].signatories.length)}`,
-    how: s => mine(s).some(st => buildingWorkers(st, 'meeting') > 0) ? 'it gathers each turn in your meeting houses' : 'put somebody in a meeting house to gather it',
+    how: s => mine(s).some(st => buildingWorkers(st, 'meeting') > 0) ? 'it gathers each turn in your meeting houses' : 'somebody in a meeting house gathers it',
     done: s => s.charters[0].signatories.length > 0,
     // (not in the first year, when the ship's sleepers make six people of the first five: the cause is
     // a goal once the charter is a dozen strong, or as soon as somebody is gathering grievance)

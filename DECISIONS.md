@@ -6493,8 +6493,9 @@ richer sooner, it had met all three and gone home before any of them had a place
 one, where it was one world a game; and the take or trade test (`tests/crew.test.ts`) plays
 `roads4` for `roads3`, a thin world where the taker declared on turn 460 of 480 and now would a few
 turns after the end. A whole game is a long chain of chances, and every one of these fell
-differently. The windows of the pace table, which are what the brief holds, did not move: tier two
-17 per cent, twenty five people 28, the declaration open at 74, the war over at 90.
+differently. The windows of the pace table, which are what the brief holds, held, for the competent
+machine on small: tier two at 17 per cent of the game (25 before; the window is by 45), twenty five
+people at 28 (43; from 25 to 65), the declaration open at 74 (66; from 50 to 80).
 
 ### SHIP-10. The opening in step with the ship, the gate, and what did not work as the brief assumed
 

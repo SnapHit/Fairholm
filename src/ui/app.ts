@@ -45,7 +45,7 @@ import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
 import { installType } from './type'
@@ -1881,6 +1881,9 @@ export class App {
     const ch = s.charters[0]
     const ship = overhead(s)
     const shipLeft = turnsLeft(s)
+    const goal = this.next.goal
+    const room = Math.floor(GOAL_LINE_CHARS * Math.max(1, this.root.clientWidth / NARROWEST_PX))
+    const fits = (more: string) => goal.words.length + (goal.progress ? goal.progress.length + 3 : 0) + more.length + 3 <= room
     // each figure is its icon and its number, and opens its glossary entry; the word is said to a
     // screen reader and is one tap away for everyone else (art direction brief section 11a)
     const figure = (key: string, name: IconName, value: string, word: string) =>
@@ -1889,9 +1892,14 @@ export class App {
       // the goal the player is on, and how far along it is where that helps (src/sim/guide.ts)
       // where there is nothing to tap for it this turn it says what brings it about, so a goal that
       // stands still is never a line with a number and no way to it (SHIP-3)
-      h('div', { class: 'intent', role: 'button', onClick: () => this.open({ kind: 'intent' }) }, this.next.goal.words, this.next.goal.progress ? h('span', { class: 'prog' }, ` · ${this.next.goal.progress}`) : null,
-        this.next.goal.waiting && this.next.goal.how ? h('span', { class: 'how' }, ` · ${this.next.goal.how}`) : null,
-        this.next.goal.ship ? h('span', { class: 'leaving' }, ` · ${this.next.goal.ship}`) : null),
+      // (the line is three lines at the most, about `GOAL_LINE_CHARS` letters on the narrowest phone
+      // and more on a wider one: the way is said where it fits, and is on the goal's sheet where it
+      // does not; and the ship's leaving, which cannot wait, goes first where it would be cut off)
+      h('div', { class: 'intent', role: 'button', onClick: () => this.open({ kind: 'intent' }) },
+        goal.ship && !fits(goal.ship) ? h('span', { class: 'leaving' }, `${goal.ship} · `) : null,
+        goal.words, goal.progress ? h('span', { class: 'prog' }, ` · ${goal.progress}`) : null,
+        goal.waiting && goal.how && !goal.ship && fits(goal.how) ? h('span', { class: 'how' }, ` · ${goal.how}`) : null,
+        goal.ship && fits(goal.ship) ? h('span', { class: 'leaving' }, ` · ${goal.ship}`) : null),
       // the clock keeps to one line and gives up the end of its words before it wraps; the purse
       // takes the far end of that line, or the start of one of its own when there is no room
       h('div', { class: 'status' },
