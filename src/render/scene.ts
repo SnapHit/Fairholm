@@ -154,7 +154,7 @@ export class Scene {
   /** The two sheets everything drawn rather than built is drawn from: the painted buildings and
    *  the people. Their order here is the order billboards.ts is handed them in. */
   sheets: THREE.IUniform[]
-  private sheetManifests: AtlasManifest[]
+  sheetManifests: AtlasManifest[]
   /** Every picture standing on the map, in one mesh, sorted back to front with the settlements. */
   private billboards: THREE.InstancedMesh | null = null
   /** The faint silhouettes of units standing behind a building, drawn through it. */
@@ -194,6 +194,10 @@ export class Scene {
   private lastFrame = 0
   overlayMode: 'none' | 'yields' | 'territory' | 'threat' = 'none'
   onFrame: (() => void) | null = null
+  /** Things seen happening (src/ui/moments.ts, 340): asked every frame of the loop whether
+   *  anything is playing ('map' when the map must be drawn for it, 'page' when only the page moves),
+   *  for the pictures it wants standing among the others, and told when the pictures are laid again. */
+  moments: { tick(): 'map' | 'page' | null; extras(): Billboard[]; dress(mesh: THREE.InstancedMesh | null): void } | null = null
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -432,13 +436,14 @@ export class Scene {
     if (this.billboards) { this.scene.remove(this.billboards); this.billboards.geometry.dispose(); (this.billboards.material as THREE.Material).dispose() }
     // the old places the player has seen, on the buildings' sheet (src/render/finds.ts)
     const fb = buildFinds(s, h, SHEET_SETTLEMENTS)
-    this.billboards = buildBillboards([...sb.billboards, ...fb, ...ub.billboards], this.light, this.sheets, this.sheetManifests.map(m => m.size))
+    this.billboards = buildBillboards([...sb.billboards, ...fb, ...ub.billboards, ...(this.moments?.extras() ?? [])], this.light, this.sheets, this.sheetManifests.map(m => m.size))
     if (this.billboards) this.scene.add(this.billboards)
     // no unit is ever fully hidden: a unit a building covers shows through it as a silhouette
     if (this.silhouettes) { this.scene.remove(this.silhouettes); this.silhouettes.geometry.dispose(); (this.silhouettes.material as THREE.Material).dispose() }
     this.silhouettes = buildSilhouettes(ub.billboards, [...sb.billboards, ...fb], this.light, this.sheets, this.sheetManifests.map(m => m.size))
     if (this.silhouettes) this.scene.add(this.silhouettes)
     this.applyFades()
+    this.moments?.dress(this.billboards)
     this.applyTierVisibility()
     // what is on the water that is not a unit: steam, and the Company's landers while a wave is at sea
     this.showArrival(s)
@@ -970,6 +975,9 @@ export class Scene {
     requestAnimationFrame(() => { this.drawQueued = false; if (!this.loopRunning) this.draw(false) })
   }
 
+  /** Run the loop until nothing is moving: for a moment that has just begun (src/ui/moments.ts). */
+  runLoop() { this.startLoop() }
+
   private startLoop() {
     if (this.loopRunning) return
     this.loopRunning = true
@@ -983,9 +991,11 @@ export class Scene {
       // the opening image is a lander down and steaming, and steam that does not move is not
       // steaming: while a plume rises the loop runs, and it ends when the steam does. Nothing else
       // idle draws anything; the haze drifts only when a frame is drawn for some other reason
-      const ambient = this.steaming()
-      this.draw(moving)
-      if (moving || ambient) requestAnimationFrame(frame)
+      // a moment is drawn as the steam is, sharp, and one that is only on the page draws no map
+      const playing = this.moments ? this.moments.tick() : null
+      const ambient = this.steaming() || playing === 'map'
+      if (moving || ambient || playing === null) this.draw(moving)
+      if (moving || ambient || playing) requestAnimationFrame(frame)
       else {
         this.loopRunning = false
         // settle: refine at full DPR after a short pause

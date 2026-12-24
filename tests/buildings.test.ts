@@ -82,4 +82,60 @@ describe('the paintings of buildings', () => {
     expect([again.x, again.z]).toEqual([dwelling.x, dwelling.z])
     expect(c.some(p => p.piece === BUILDINGS_ATLAS.pieces.palisade)).toBe(true)
   })
+
+  // 341: what is going up has its place before it stands, so the finished one goes up in it
+  it('stands the frame where the finished building will stand, and moves nothing when it is finished', () => {
+    const { st } = home()
+    const flat = () => 0.2, land = () => true
+    Object.assign(st.buildings, { works: 0, wharf: 0, storage: 1, smelter: 0 })
+    st.building = { id: { line: 'smelter', tier: 1 }, frame: 0, tooling: 0 } as Settlement['building']
+    const during = layOut(st, 8, 10.5, 10.5, flat, land, 0)
+    const frame = during.find(p => p.piece === BUILDINGS_ATLAS.pieces[FRAME_PIECE])!
+    expect(frame).toBeTruthy()
+    st.buildings.smelter = 1
+    st.building = null
+    const after = layOut(st, 8, 10.5, 10.5, flat, land, 0)
+    const smelter = after.find(p => p.piece === BUILDINGS_ATLAS.pieces.smelter)!
+    expect([smelter.x, smelter.z]).toEqual([frame.x, frame.z])
+    // and everything else is where it was
+    for (const b of after) if (b !== smelter) expect(during.some(d => d.piece === b.piece && d.x === b.x && d.z === b.z)).toBe(true)
+    expect(after.length).toBe(during.length)
+  })
+
+  it('keeps the old painting, in the new one\'s place, while a building is raised a tier', () => {
+    const { st } = home()
+    const flat = () => 0.2, land = () => true
+    Object.assign(st.buildings, { works: 0, wharf: 0, storage: 1, smelter: 0, carpenter: 1 })
+    st.building = { id: { line: 'carpenter', tier: 2 }, frame: 0, tooling: 0 } as Settlement['building']
+    const during = layOut(st, 8, 10.5, 10.5, flat, land, 0)
+    const shop = during.find(p => p.piece === BUILDINGS_ATLAS.pieces.carpenter)!
+    expect(shop).toBeTruthy()
+    expect(during.some(p => p.piece === BUILDINGS_ATLAS.pieces[FRAME_PIECE])).toBe(false)
+    st.buildings.carpenter = 2
+    st.building = null
+    const mill = layOut(st, 8, 10.5, 10.5, flat, land, 0).find(p => p.piece === BUILDINGS_ATLAS.pieces.sawmill)!
+    expect([mill.x, mill.z]).toEqual([shop.x, shop.z])
+  })
+
+  it('draws a first settlement as its lander and its first frame, each where it stays', () => {
+    const { st, s } = home()
+    const flat = () => 0.2, land = () => true
+    delete st.conditions['built']
+    for (const line of BUILDING_LINES) st.buildings[line] = line === 'carpenter' || line === 'meeting' ? 1 : 0
+    st.orders.purpose = 'ask'
+    st.building = { id: { line: 'storage', tier: 1 }, frame: 0, tooling: 0 } as Settlement['building']
+    const landing = s.charters[0].landing === st.tile
+    expect(landing).toBe(true)
+    expect(piecesFor(st, 5, true)).toEqual([LANDER_PIECE, FRAME_PIECE])
+    const during = layOut(st, 5, 10.5, 10.5, flat, land, 0, true)
+    expect(during.length).toBe(2)
+    st.buildings.storage = 1
+    st.building = null
+    st.conditions['built'] = 3
+    const after = layOut(st, 5, 10.5, 10.5, flat, land, 0, true)
+    for (const [was, now] of [[LANDER_PIECE, LANDER_PIECE], [FRAME_PIECE, 'granary']]) {
+      const a = during.find(p => p.piece === BUILDINGS_ATLAS.pieces[was])!, b = after.find(p => p.piece === BUILDINGS_ATLAS.pieces[now])!
+      expect([b.x, b.z]).toEqual([a.x, a.z])
+    }
+  })
 })

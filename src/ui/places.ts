@@ -24,6 +24,9 @@ export interface PlaceNames {
   place(): void
   /** The tile of the place whose board is at a point of the screen, or null. */
   at(px: number, py: number): number | null
+  /** Show so many fewer people on a place's board for now, or none fewer: somebody seen walking up
+   *  from the shore is counted as they get there (src/ui/moments.ts, 345). */
+  hold(tile: number, fewer: number): void
 }
 
 export function mountPlaceNames(root: HTMLElement, scene: Scene): PlaceNames {
@@ -31,7 +34,8 @@ export function mountPlaceNames(root: HTMLElement, scene: Scene): PlaceNames {
   root.append(layer)
   /** Where the strip along the top ends. A board that slid under it lay behind the turn and the gold. */
   let under = 0
-  let places: { x: number; z: number; tile: number; fresh: boolean; el: HTMLElement; on: boolean; sx: number; sy: number }[] = []
+  let places: { x: number; z: number; tile: number; fresh: boolean; el: HTMLElement; on: boolean; sx: number; sy: number; people: number | null }[] = []
+  const held = new Map<number, number>()
 
   const rebuild = (s: GameState) => {
     clear(layer)
@@ -39,10 +43,10 @@ export function mountPlaceNames(root: HTMLElement, scene: Scene): PlaceNames {
     under = document.getElementById('hud')?.getBoundingClientRect().bottom ?? 0
     const w = s.world.width
     const board = (name: string, tile: number, cls: string, colour: string, people: number | null, fresh: boolean) => {
-      const el = h('div', { class: `map-name ${cls}` }, h('span', { class: 'mn-board' }, name, people !== null ? h('b', {}, String(people)) : null))
+      const el = h('div', { class: `map-name ${cls}` }, h('span', { class: 'mn-board' }, name, people !== null ? h('b', {}, String(people - (held.get(tile) ?? 0))) : null))
       el.style.setProperty('--owner', colour)
       layer.append(el)
-      places.push({ x: (tile % w) + 0.5, z: Math.floor(tile / w) + PLACE_BOARD_Z, tile, fresh, el, on: false, sx: 0, sy: 0 })
+      places.push({ x: (tile % w) + 0.5, z: Math.floor(tile / w) + PLACE_BOARD_Z, tile, fresh, el, on: false, sx: 0, sy: 0, people })
     }
     for (const st of s.settlements) {
       if (C.flags.fogOfWar && !settlementKnown(st)) continue
@@ -75,5 +79,13 @@ export function mountPlaceNames(root: HTMLElement, scene: Scene): PlaceNames {
     return null
   }
 
-  return { rebuild, place, at }
+  const hold = (tile: number, fewer: number) => {
+    if (fewer > 0) held.set(tile, fewer)
+    else held.delete(tile)
+    const p = places.find(x => x.tile === tile)
+    const b = p?.el.querySelector('b')
+    if (p && b && p.people !== null) b.textContent = String(p.people - Math.max(0, fewer))
+  }
+
+  return { rebuild, place, at, hold }
 }

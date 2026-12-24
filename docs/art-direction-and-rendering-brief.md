@@ -171,6 +171,11 @@ surface.
 - A hauler reads as a rectangle with two dots
 - An outrider is elongated, a militia block is square, a battery is a squat wedge
 - **No rigs and no animation data.** Any motion is a bob or a sway in the vertex shader
+  - **Added 25 December 2026, for the first forty turns** (`docs/builds/first-forty-turns.md`, phase 4,
+    340 to 348 in `DECISIONS.md`). A few things are now seen to happen: a building goes up in
+    its frame's place, a lander lifts or comes down in its steam, somebody walks up from the shore. Still
+    no rigs and no animation data: each is a painting moved, uncovered or hidden, for a second and a half
+    at the most, and then the map is still
 - **Owner colour is carried on the unit and on a settlement's banner**, never on terrain
 
 ---

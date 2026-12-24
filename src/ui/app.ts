@@ -42,6 +42,7 @@ import { MusicPlayer } from './audio'
 import { Sound } from './sound'
 import { mountStackCounts, type StackCounts } from './stacks'
 import { mountPlaceNames, type PlaceNames } from './places'
+import type { Moments } from './moments'
 import { mountSiegeMarks, type SiegeMarks } from './war'
 import { mountRouteLayer, type RouteLayer } from './route'
 import { called, unitCard, passengerCard, tileCard, type Card } from './card'
@@ -56,7 +57,7 @@ import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons
 import { goodMark, queueIcon, dispatchIcon, UNITS_SHEET, unitPiece } from './pictures'
 import { drawnSize } from '../render/units'
 import { mountOpening, type Opening } from './opening'
-import { TurnRunner, queueKeys } from './turns'
+import { TurnRunner, queueKeys, stopsRun } from './turns'
 import * as Save from '../io/save'
 import * as Telemetry from '../io/telemetry'
 import { term } from './glossary'
@@ -86,6 +87,9 @@ export class App {
   input: Input
   music: MusicPlayer
   sound: Sound
+  /** What an action or a turn brought, seen when it happens (src/ui/moments.ts). Sent for after
+   *  the first frame, as the sheets of pictures are: null until it has come. */
+  moments: Moments | null = null
   queue: DerivedQueue = { shown: [], folded: [], crisis: false }
   /** The one next step, worked out with the queue (src/sim/guide.ts): the goal line at the top, the
    *  card the bar leads with and the orange button all read this, so they cannot disagree. */
@@ -224,6 +228,17 @@ export class App {
     // the sounds of things happening wake at the same tap, and wait for nothing (src/ui/sound.ts)
     this.sound = new Sound(() => this.state.settings.sound)
     document.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true, passive: true })
+    // what is seen happening: not in the first payload. It is sent for once a frame has been drawn,
+    // and compiles its one program then, at rest, so nothing is compiled in play
+    const self = this
+    const mount = () => import('./moments').then((m) => {
+      this.moments = new m.Moments({
+        get state() { return self.state }, scene: this.scene, sound: this.sound, root, hud: this.hud,
+        places: () => this.places, freeArea: () => this.freeArea(),
+        mapCovered: () => (this.sheetShowing() && this.sheet.kind !== 'queue') || this.overlayEl.classList.contains('show') || !!this.opening?.showing,
+      })
+    }).catch(() => { /* without it every change of picture is plain, as it was */ })
+    requestAnimationFrame(() => requestAnimationFrame(mount))
     // turns running on by themselves stop at any touch, key or wheel, before anything else hears it
     const app = this
     this.turns = new TurnRunner({
@@ -462,8 +477,10 @@ export class App {
 
   /** Apply an action. Throws are swallowed into a toast; nothing happened. Returns success. */
   dispatch(a: Action, undoLabel?: string): boolean {
-    // a move still being drawn is drawn to its end before anything else happens
+    // a move still being drawn is drawn to its end before anything else happens, and so is a moment
     this.scene.endRunningMove()
+    this.moments?.finish()
+    const was = a.t === 'endTurn' ? null : this.moments?.mark() ?? null
     const undoable = undoLabel !== undefined && a.t !== 'endTurn'
     let snapshot: GameState | null = null
     if (undoable) snapshot = structuredClone(this.state)
@@ -513,6 +530,7 @@ export class App {
       }
     }
     if (a.t !== 'endTurn') this.turns.acted()
+    this.moments?.acted(was, a)
     return true
   }
 
@@ -520,6 +538,7 @@ export class App {
     const u = this.undoStack.pop()
     if (!u) return
     this.scene.finishMove()
+    this.moments?.finish()
     this.releaseUi()
     // keep the play RNG moving so an undo never replays the same dice
     const play = this.state.rng.play
@@ -562,9 +581,13 @@ export class App {
       .map(u => ({ id: u.id, tile: u.tile, path: [...u.path], lander: u.kind === 'lander' }))
     if (going.length) { this.scene.prepareMove(this.state, going.map(g => g.id)); this.holdUi(this.scene.cam.view.activeUnit) }
     const heard = this.sound.mark(this.state)
+    const was = this.moments?.mark() ?? null
     this.dispatch({ t: 'endTurn' })
     if (this.state.turn === before) { this.scene.cancelMove(); this.releaseUi(); this.turns.stop(); return }
-    this.sound.turned(heard, this.state, seen, this.queue, by)
+    // what the turn brought is seen, and the sounds its pictures carry are theirs (src/ui/moments.ts);
+    // in a run that is going on only the purse counts
+    const shown = this.moments?.turned(was, by === 'runner' && !stopsRun(this.queue, seen) && this.mayRunOn()) ?? new Set<never>()
+    this.sound.turned(heard, this.state, seen, this.queue, by, shown)
     // an Undo offered before the turn ended has nothing left to undo
     if (this.undoStack.length) this.toastEl.classList.remove('show')
     if (going.length) {
@@ -598,7 +621,7 @@ export class App {
   /** What a turn brought that is worth a moment of its own, where the toast stands (decision 316): what
    *  the Company's cut is all for, the first time it is taken; the ship's leaving; or somebody who
    *  arrived, with their face and what they did before. One at most, the first of those. */
-  private tellTurn() {
+  private tellTurn(late = false) {
     const fresh = this.state.dispatch.filter(d => d.turn === this.state.turn)
     const owed = fresh.find(d => d.kind === 'company' && d.text.includes('you owe it for your passage'))
     const left = fresh.find(d => d.kind === 'event' && d.text.startsWith('The ship has left'))
@@ -608,6 +631,12 @@ export class App {
     const up = fresh.find(d => d.kind === 'build' && d.text.includes(' finished its '))
     const d = owed ?? left ?? came ?? up
     if (!d) { this.tellWord(); return }
+    // the ship's light crosses the map first, with nothing over it, and then the words come (decision 346)
+    if (d === left && !late && this.moments && !this.moments.rest) {
+      const s = this.state, turn = s.turn
+      window.setTimeout(() => { if (this.state === s && s.turn === turn && !this.sheetShowing()) this.tellTurn(true) }, C.feel.moments.light.ms)
+      return
+    }
     // a toast is two sentences at the most: the rest is in the dispatch
     const first = (text: string, n: number) => text.split(/(?<=\.) /).slice(0, n).join(' ')
     const words = d === came && up ? `${first(up.text, 1)} ${first(came.text, 1)}` : first(d.text, 2)
@@ -771,6 +800,7 @@ export class App {
 
   newGame(partial: Partial<Settings>) {
     this.scene.finishMove()
+    this.moments?.finish()
     this.releaseUi()
     const seed = randomSeed(playRng(Date.now()))
     const settings: Partial<Settings> = { ...partial, audio: this.state.settings.audio, sound: this.state.settings.sound, firstGame: false }
@@ -792,6 +822,7 @@ export class App {
       const save = await Save.importFromFile(file)
       const s = Save.fromSave(save, Date.now())
       this.scene.finishMove()
+      this.moments?.finish()
       this.releaseUi()
       this.state = s
       this.undoStack = []
@@ -2033,6 +2064,7 @@ export class App {
         ),
       ),
     )
+    this.moments?.dressHud()
   }
 
   /** The bar along the bottom. At rest it is the queue: one line carrying its top item and a count,

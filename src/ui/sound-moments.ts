@@ -85,8 +85,11 @@ const WORD_GROUPS = new Set(['firstMeeting', 'meeting', 'demand', 'warning', 'ul
 export interface Asked { key: string; group: string }
 
 /** Everything the turn brought that has a sound, unordered. `fresh` is what the queue holds now that
- *  it did not when the turn was let go. */
-export function turnBrought(mark: TurnMark, s: GameState, fresh: Asked[]): Set<SoundName> {
+ *  it did not when the turn was let go. `shown` is what a picture is carrying this turn
+ *  (src/ui/moments.ts, 347): the hammer with a building seen going up, boots with somebody
+ *  seen walking up, the purse with the count. Those are left out here, since the picture plays them
+ *  in its own time, and are here as ever on a turn whose picture is not played. */
+export function turnBrought(mark: TurnMark, s: GameState, fresh: Asked[], shown: ReadonlySet<SoundName> = new Set()): Set<SoundName> {
   const got = new Set<SoundName>()
   for (const d of s.dispatch) {
     if (mark.told.has(d)) continue
@@ -105,6 +108,7 @@ export function turnBrought(mark: TurnMark, s: GameState, fresh: Asked[]): Set<S
     const was = mark.stood.get(u.id)
     if (was !== undefined && was !== u.tile) { got.add(travel(u.kind)); break }
   }
+  for (const name of shown) got.delete(name)
   return got
 }
 
@@ -120,8 +124,10 @@ export interface Note { name: SoundName; atMs: number; db: number }
 /** A turn's sounds as one phrase. `by` is who ended the turn. A turn the player ended begins with
  *  the wave, which answers their tap. A turn that ended itself has no wave unless it brought nothing
  *  and none has been heard for `runWaveEveryMs` (`sinceWaveMs` is how long ago the last was), and
- *  then a quieter one; and a unit still under way is heard at that pace too, not every turn. */
-export function turnPhrase(brought: Set<SoundName>, by: 'player' | 'runner', sinceWaveMs: number): Note[] {
+ *  then a quieter one; and a unit still under way is heard at that pace too, not every turn.
+ *  `carried` is how many sounds the turn's pictures are playing themselves: the phrase has that
+ *  many fewer, so the two together are never a pile. */
+export function turnPhrase(brought: Set<SoundName>, by: 'player' | 'runner', sinceWaveMs: number, carried = 0): Note[] {
   const P = S.phrase
   const going = (n: SoundName) => n === 'lander' || n === 'oars' || n === 'walk'
   let picked = MATTERS.filter(n => brought.has(n))
@@ -129,7 +135,7 @@ export function turnPhrase(brought: Set<SoundName>, by: 'player' | 'runner', sin
   const paced = sinceWaveMs >= S.runWaveEveryMs
   if (run) picked = picked.filter(n => !going(n) || paced)
   const lead: SoundName[] = run ? (picked.length === 0 && paced ? ['turn'] : []) : ['turn']
-  picked = picked.slice(0, P.most - lead.length)
+  picked = picked.slice(0, Math.max(0, P.most - lead.length - carried))
   for (;;) {
     const names = [...lead, ...picked].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))
     const notes: Note[] = []
