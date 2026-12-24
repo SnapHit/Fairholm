@@ -143,6 +143,38 @@ These are finished and might be wrong. Unfinished things are in the README and a
 - **The bar is three rows with a unit's card up and a step waiting elsewhere.** It fits at 320 by
   640 with a 20 pixel root font (`scripts/first-forty-layout.mjs`), with little to spare
 
+### The first forty turns, phase 3: the old places (24 December 2026)
+
+Added with the finds (`DECISIONS.md` FIND-1 to FIND-11). In the order I would worry:
+
+- **The gate is met with nothing to spare:** ninety worlds of a hundred. It rests on the boat doing,
+  in the game, what a copy of it did at the founding (`boatCourse`). Anything that changes how a
+  ship explores (`nearbyFrontier`, the hull's sight, a lighter's speed), or what is known at the
+  founding, moves where the first find should have been laid, and nothing but the hundred worlds
+  says so. `tests/finds.test.ts` holds nine of twelve
+- **The copy is `structuredClone` of the whole state,** once, at the founding. It needs the state
+  to stay plain data, which the project's first rule already asks
+- **Nobody has read the seven texts on a phone but in pictures,** and nobody has played to a third
+  find by hand. The choices' worth is a guess: no machine player takes one
+- **The near finds wait to be noticed.** Nothing in the opening sends anybody inland, and a find seen
+  from the boat on ground it cannot reach is one line in the dispatch
+- **A unit kept at a find has no moves, by `findsSystem` running first** in the turn. Moved later in
+  the list it would be zeroed after the orders had already walked it away. Its wait is an order of
+  `reserve` put on it and taken off; an order given by hand meanwhile is the player's and stays
+- **A find's choice named `leave` is the one that leaves it for now.** The core works' own second
+  choice was called that for an hour and could not be taken. A new choice must not be
+- **`cargoGood` changed for every game** (FIND-8): a first cargo is grown here or fills a hold. A
+  settlement that holds a few of several things and grows none has no first cargo goal now, where it
+  had one that could not be met
+- **The buildings' sheet is 928 pixels tall where it was 788.** The seven are on it because the
+  billboard shader takes two sheets. A third kind of picture on the map wants the third sampler
+- **The props are laid again when a find comes into sight,** so its tile is bare: one rebuild of the
+  map's props each time, never in a gesture, but a cost the map did not have
+- **Rivals are kept off the finds by a prediction** of where their landers are bound. Where it is
+  wrong the find is simply gone when they found, seen or not
+- **A game loaded from before this phase gets what unexplored ground is left.** Late in a game that
+  is a few finds in corners, and the first landing may be a long way from where anybody landed
+
 ### The sounds, which nobody who built them has heard
 
 Added 24 December 2026 with the sounds (`DECISIONS.md` 300 to 308). In the order I would worry:

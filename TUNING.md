@@ -48,6 +48,31 @@ over twenty worlds.
 | A step's words are cut on the button | Too long for one tap | `buttonChars` | Lower | The button opens the card instead of doing it |
 | The second settlement is asked for before the first can spare anyone | It opens when the first building stands | `secondBy`, `C.founding.fromPeople` | Raise | The hand over comes later |
 
+## The old places are not worth the walk, or too good to pass
+
+The finds (`DECISIONS.md` FIND-1 to FIND-11). All in `C.finds`. Nothing here has been played at a
+table, and the machine players pass every find by, so the pace table says nothing about them. Run
+`npx vite-node scripts/first-forty.ts` before and after anything under `shore` or `near`: its rows
+"something found within 6 turns of the boat going exploring" and "first old place reached" are the
+gate.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| The boat takes too long to come on the first one | The turn of its course it is laid for | `shore.firstTurns` | Put earlier turns first | Earlier than the fourth it is a card in the first five turns, beside the first building |
+| The first find comes before the settlement has had its turns | The same | `shore.firstTurns` | Put later turns first | Past the fifth the gate of six turns is missed |
+| Nothing is found after the first for a long while | The others are kept out of the boat's sight too long | `shore.laterFrom` | Lower | Two finds in the boat's first turns |
+| The country feels empty, or littered | How many are laid | `count` | Move it | Past ten, more kinds are met a second time, with the shorter text |
+| Nobody ever walks to the near ones | Too far for a look | `near.max` | Lower, not below `clear` | They may be seen from the settlement at once below three |
+| Explorers wander off after things | How far they turn aside | `lookRange` | Lower | At nought they only stop at what they pass |
+| Everybody takes the landing's timbers | Twelve frame is four turns of the shop on turn 5 | `landing.frame` | Lower | The first building's turn, which phase 2 tunes |
+| Nobody takes the timbers | The Crew's memory of it outweighs them | `landing.taken`, `remembered` | Toward nought, or shorter | Two points with a marker and a plain answer is trusting from the first meeting |
+| Nobody strips the wreck | Three turns without the boat is dear | `wreck.strip.turns`, `.metal`, `.tooling` | Fewer turns or more goods | Tooling this early buys a second tier sooner |
+| Everybody reports the wreck | Fifty gold is most of a passage | `wreck.report.gold` | Lower | The first newcomer comes sooner with it |
+| Everybody takes the walker in | A free settler outweighs Harrow | `camp.taken` | Further below nought | At minus three Harrow is tense by itself; lower risks war with crowding |
+| Everybody goes into the adit | The odds are too kind, or the fall too light | `adit.fallInTen`, `adit.laidUp` | Raise | A boat laid up explores nothing |
+| The field is always gathered | Twelve Bloom now beats ground nobody works | `bloomfield.bloom` | Lower | The price of Bloom, a little |
+| A find's card will not go away, or goes too soon | It is an opportunity like any other | `C.queue.opportunityReturns` | Shared with every opportunity | Every other card of that type |
+
 ## A rival turns on you too soon, or never; a gift buys too much
 
 Diplomacy, phase 1 (`DECISIONS.md` 208 to 215). All in `C.diplomacy`. A party's sheet shows every
@@ -460,6 +485,7 @@ Cosmetic, local, or bounded by a hard rule elsewhere.
 - `C.feel.*` zoom levels (keep `working` at or above `tileTapFloor`), hold and tap timings, LOD
   thresholds (keep `lodRestore` above `lodCull`), DPR values, audio volumes and fade times.
 - `C.session.dispatchCap`, `intentDefault`.
+- `C.finds.cairn.*` (how much map a journal shows), `C.finds.cardRank` (keep it above `C.guide.cardRank`).
 - `C.market.priceJitter`, `C.predecessors.giftChance`, `giftAmount`, `preferenceRotateEvery`.
 - `C.onboarding.unlockBackstop.*`, `marketUnlockValue`, `refiningUnlockCrop`, `grievanceUnlockPop`:
   they change when cards appear, never what the game does.

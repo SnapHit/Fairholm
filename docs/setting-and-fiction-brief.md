@@ -368,6 +368,11 @@ the player's subjects.
 
 ## 10. The place is old
 
+**Built 24 December 2026.** The old workings and ruins this section asks for are on the map as old
+places a scout can find, seven kinds of them, each with a piece of the first ship's story as it
+looked from inside. See `docs/builds/first-forty-turns.md` section 7 and `DECISIONS.md` FIND-1 to
+FIND-11.
+
 The world should feel lived in before anyone arrived, without that depth being carried by a people who
 exist as a mechanic. Old workings, ruins, country that was clearly inhabited once. This gives the
 predecessors something to have learned from, and the map a history the player can read.

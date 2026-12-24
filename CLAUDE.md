@@ -102,6 +102,18 @@ shows where to hold. A card that belongs to a later goal is held back (`holdsBac
 or stuck ever is. A new early card says which goal it belongs to there, and `tests/guide.test.ts` and
 `npx vite-node scripts/first-forty.ts` must hold.
 
+## Old places
+
+People lived here before anyone in the game arrived (`src/sim/finds.ts`, `DECISIONS.md` FIND-1 to
+FIND-11). Finds are laid once, at the first founding, by a stream of their own, on ground nobody has
+seen: no world changes for them. **A find is a place, seen before it is reached:** its picture stands
+on the map once its tile is out of the fog, and it opens when somebody stands beside it. Every choice
+says what it does first, with its figures and any odds, and nobody is lost. One card at most, never
+answered from the bar, and nothing nags: left or let lapse, it is quiet until the player comes back.
+A machine player passes them all by, so the pace table is the game without them. A new kind of find
+is a painting in `art/finds`, a line in `scripts/pack-buildings.py`, and its words and choices in
+`findScript`; never name a choice `leave`.
+
 ## Turns run on
 
 Turns end by themselves while nothing new needs the player (`src/ui/turns.ts`, `DECISIONS.md` 190):
@@ -125,10 +137,12 @@ their own turns; the runner stays off under automation unless a check sets `turn
             hoards, wardens, raids, taking, tribute, guides, protection and joining; the price a
             break is made good at before it is war), company (the assessor's counter-offers to a
             demand, and what the declaration pays out), guide (the ladder of goals and the one
-            next step the goal line, the top card and the orange button read)
+            next step the goal line, the top card and the orange button read), finds (the old places: where
+            they lie, what each says and offers, and how explorers come on them)
   /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette,
             sprites and buildings-atlas (every settlement drawn from paintings, the settlers' and the
-            Crew's, from one sheet loaded after the first frame)
+            Crew's, from one sheet loaded after the first frame), finds (the old places' paintings, on
+            that sheet)
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
             sound with sound-engine, sound-voices and sound-moments (the sounds of things happening,
             made in the browser and loaded on the first tap),
@@ -136,14 +150,17 @@ their own turns; the runner stays off under automation unless a check sets `turn
             diplomacy (a first meeting, who you know, a party's sheet), table (a deal built
             term by term, word that is waiting, an agent's report), war (declaring with an aim,
             a war at the head of a party's sheet, a fall's three choices, the marks over a place),
-            crew (take or trade on a Crew settlement's sheet, and what can be offered them)
+            crew (take or trade on a Crew settlement's sheet, and what can be offered them),
+            find (an old place's sheet, and the list of what they have told)
   /io       save (with export and import), telemetry
   main.ts   wiring only
 /public/audio   the four tracks, streamed, never in the initial payload
 /public/buildings  one painting per building for the street and the sheets, fetched as shown
+/public/finds   one painting per kind of old place, for its sheet, fetched as shown
 /tests          vitest, sim only, but for sound.test.ts (the voices and a turn's phrase, which need no page)
 /scripts        smoke.mjs, a headless-browser run of the acceptance checks; the shot rigs;
-                pack-buildings.py, the paintings in /art/settlement and /art/diplomacy cut to one scale;
+                pack-buildings.py, the paintings in /art/settlement, /art/diplomacy and /art/finds cut to
+                one scale; shots-finds.mjs, every old place on the map and on its sheet;
                 payload.mjs, what the first frame loads;
                 sounds.mjs, every sound measured, drawn and put in a film for the owner to hear;
                 playthrough.ts, a whole game by a machine player written to /reports;

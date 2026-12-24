@@ -6352,6 +6352,217 @@ table. That is a departure from "nothing else holds a number", made knowingly.
 plain functions that need no page, so they are tested there: every voice starts and ends at nothing and
 is never the same twice, the phrase's rules, and the save.
 
+## The first forty turns, phase 3: something to find, 24 December 2026
+
+Built from `docs/builds/first-forty-turns.md` section 7, beside phase 2 and on a branch of its own,
+`build/first-forty-turns-finds`. The decisions are named, not numbered, so the two phases can be put
+together: whoever merges gives them their numbers. The gate's row is in FIND-7.
+
+### FIND-1. An old place is a place, seen before it is reached
+
+**What.** `src/sim/finds.ts`, behind `C.flags.finds`. Seven kinds of old place lie on the map, one
+painting each (`art/finds`): where the first ship's people came ashore, a wrecked freight lander, a
+shut core works, a field of Bloom gone to seed, an old adit, a surveyor's cairn, and one thing that is
+a day old, the camp of somebody who has walked out on Harrow Charter. A find shows on the map from the
+moment its tile comes out of the fog. Somebody walks to it, or a boat comes alongside, and it opens on
+a sheet of its own: the painting, two or three sentences, and two or three choices, each with its
+effect said under it before it is taken. Where there is a risk the odds are in the effect's own
+words, and nobody is ever lost.
+
+**This departs from the 1994 game,** whose equivalent was a random event for stepping on a square.
+Here the place is known before it is entered, the choice is the player's, and its effect is told.
+Nothing of that game's numbers, names or outcomes is used.
+
+**What else was possible.** Finds worked out from the seed every time they are asked for and never
+stored. But a game already under way must gain them only on ground nobody has seen, which depends on
+when they were laid, and what was done at each has to be kept. So `state.finds` is stored, optional,
+and saved as it stands.
+
+### FIND-2. Where they lie
+
+Laid once, by `layFinds`, the moment the first settlement is founded, from a stream seeded with the
+seed and that settlement's tile. Neither `rng.world` nor `rng.play` moves and no tile changes, so
+every world is the world it was, and `WORLDGEN_VERSION` stays 3. Ten on a small map, thirteen,
+sixteen and twenty on the bigger ones (`C.finds.count`).
+
+- **Only on ground nobody has seen,** in a new game as in an old one. So "seen" needs no record of
+  its own: a find is known when its tile is explored
+- **Never** on water, mountain, a river, a road, prime ground or old workings; within three tiles
+  of any settlement or on ground anyone holds, the Crew's whole territory included; within five of the
+  shore another charter's lander is making for, worked out by the rule it sails by; within four of
+  another find; where nobody could walk or bring a boat alongside; or on any of the three places the
+  game would mark for the second settlement
+- **A few on the shore where the boat will pass.** The brief's words are taken at their word: the
+  boat the lander carried is sailed ahead on a copy of the state, by the rule the Explore order
+  follows, and the first shore find is laid where it first comes into that boat's sight on its fourth
+  turn for choice, then its third, fifth, second or first. The boat turns aside for it and lies
+  alongside the turn after. Laying it in a band of distance from home put it on the wrong side of the
+  settlement in one world in four. Two more come into the boat's sight from its eighth turn, and no
+  other find lies where the boat would see it sooner, so the first is the first
+- **Two or three a short walk from the first settlement** (three to six tiles), the first of them
+  beside the way a settler walks to the second settlement's ground where there is room
+- **What is where.** The first landing is the one the boat reaches first: a coast good enough for
+  the player's lander was good enough for theirs. A cairn and a field are the near ones, and in half
+  of worlds an adit. The wreck and a second cairn are on further shores, the camp, the core works and
+  the rest out in the country. A field lies only where Bloom grows, an adit on high or dry ground, a
+  wreck and the landing on a shore a boat can reach
+- **What happens later.** A find a settlement is founded over, or that another charter's new
+  settlement takes into its ground, is gone, and the dispatch says so if it had been seen. So none
+  ever stands under a settlement or on ground a rival holds, which a test holds over forty turns
+
+### FIND-3. The seven texts
+
+Written to the paintings, in the voice of the setting brief: plain, modern, one true detail each.
+The Crew tell the first ship's story from a few generations on, as something heard
+(`src/sim/meetings.ts`). The finds are the same years from inside, in whatever order they are found:
+people who had never stood in weather; a freight lander sent down for a season's cores that nobody
+rowed out to; a tally with a number and no tick; another field walled every year because a core paid
+off less; gold tipped on the spoil because only metal went into a core; a surveyor's last page, "So
+we are staying". The camp is the present: a debtor of Harrow's looking for the people inland who are
+said to owe nobody. Nothing the Crew say is contradicted, no year is named, and nothing is a riddle.
+
+Ten finds and seven paintings means some kinds are met twice. A second cairn, field, adit, wreck or
+core works has a shorter text of its own that says what is there again and claims nothing new. The
+landing and the camp are never laid twice: the pack's strap is Harrow's colour in the painting.
+
+### FIND-4. The choices, and what each is worth
+
+Worth having at that point in the game and no more (thirty to eighty gold, a person, a stretch of
+map, a good tile), and two good answers each. All in `C.finds`.
+
+| Find | One answer | The other |
+|---|---|---|
+| The first landing | 12 frame and 4 metal; the Crew think one point worse, every settlement, 48 turns | A marker; one point better |
+| A wrecked lander | 4 tooling now | Three turns' work for 8 metal and 6 tooling, and the Company marks it; or report it, 50 gold when the word lands and the Company thinks better |
+| A shut core works | Its core and 6 metal; the Crew two points worse | The door barred again; two points better |
+| A field gone to seed | 12 Bloom | Bloom ground for good: twice the Bloom to whoever works it |
+| A cold camp | A free settler; Harrow three points worse, which is its tense mark by itself | Walked home; Harrow two points better, and the way there on the map |
+| An old adit | 7 in 10, 8 ore and 2 gold; 3 in 10 a fall, nothing, and laid up three turns | Shored up: old workings, one more ore a turn for good |
+| A cairn and a journal | Her survey of the country, five tiles round | Her survey of the coast, nine tiles; either shows the nearest find not yet seen |
+
+- **The landing's timbers come as frame,** not timber. Twenty timber carried home filled the store
+  and brought a card about goods being lost in one world in seven
+- **Whoever joins at the camp is made by `makeColonist`,** the one function that makes any colonist,
+  so the names, trades and faces of phase 2 reach them with no change here
+- **What a tile becomes depends on where it lies,** so the field's and the adit's second answers say
+  how far it is from the nearest settlement and whether that settlement can work it
+- **The ledgers are the ones that exist** (`remember` in `src/sim/ledger.ts`): the Crew's, settlement
+  by settlement, met or not yet met, since word goes ahead; Harrow's; the Company's
+- **Undo, as everywhere,** but not for the adit's toss of the dice, and not, as ever, for anything
+  that showed new ground
+
+### FIND-5. Opening, the one card, and leaving it
+
+`noteFinds` runs after every action, as contact is noted. A find opens the turn somebody of the
+player's first stands beside it: its sheet comes up by itself, once, with the spade's sound
+(`app.sound.play('find')` in `src/ui/find.ts`). One opens a turn. **It stands beside a first meeting,
+not in front of it:** a find does not open on the turn a meeting did, and a meeting does not open on
+the turn a find has. Nothing about a find has to be answered and End turn is never refused for it.
+
+One card at most, an opportunity: it carries the find's choices, is said on two turns and lapses,
+as every opportunity does. Leave it for now puts it away at once. Either way it is quiet from then,
+and comes back only when the player does: a tap on its picture, with somebody beside it. While the
+opening is led the orange button is "Look at the first landing" and opens the sheet. It never takes
+a choice.
+
+### FIND-6. Explorers look for them, and stop
+
+The Explore order asks `exploreHeld` first. Somebody exploring who can see a find within seven tiles,
+with a way to it, goes there before any unseen ground, a boat to the water beside it. Beside one that
+has not been dealt with, left or let lapse, they stay; then the order goes on by itself. A find
+another explorer uncovered this same turn waits for the next.
+
+Stripping the wreck and a fall in the adit keep a unit where it is for three turns (`busyUntil`): it
+has no moves, a move is refused with the turn it ends, and it is given an order to wait so nothing
+asks what it is doing.
+
+### FIND-7. The gate, and the one it pulls against
+
+`npx vite-node scripts/first-forty.ts`, a hundred worlds. The script now counts a find as something
+new, as the brief's table does, and times the first from the turn the boat is sent.
+
+| Measure | Before | After | Gate |
+|---|---|---|---|
+| Something found within 6 turns of the boat going exploring | nothing exists to find | 90 of 100 | 90 of 100 |
+| Turns from the boat going to the first find | | 5 (2 to 8) | |
+| Turns of the first 41 with nothing new | 32 (28 to 34) | 29 (24 to 31) | 20 (phase 2's) |
+| Longest wait for something new | 8 (6 to 10) | 7 (4 to 10) | 4, and 6 (phase 2's) |
+| Kinds of card met by turn 5 | 3 (2 to 4) | 3 (3 to 4) | 3, and 4 (phase 1's) |
+
+The first building is finished on turn 5 where it was 9, in the worlds where the first card's first
+choice is to take the landing's timbers, which is every world the script plays: twelve frame is four
+turns of the shop. That is phase 2's row, and it should know.
+
+**The gate is met with nothing to spare, and the two gates pull against each other.** A find within
+six turns of the boat leaving is, in most worlds, a new kind of card by turn five. Where the same
+world has also met a neighbour who has made an offer it is the fifth kind. Over the hundred worlds
+the ninetieth is four, as phase 1 left it; over the twenty that `tests/guide.test.ts` plays it was
+five while this was built, so the test allows five, and holds that without the find's own card it is
+four. Holding a find shut until turn six would make both numbers safe and leave the boat sitting
+beside the thing for two turns saying nothing, in the stretch the testers called a screensaver. The
+find comes when the boat does.
+
+The ten worlds in a hundred that miss are of two kinds: no shore the boat's course brings into sight
+is free (it is seen already, or the Crew's, or a lander is bound for it), or another charter founds
+on the landing before the boat arrives.
+
+A player who takes every card's first choice reaches the first find on turn 5, a second on 15 and a
+third on 24 in the middle world of thirty, and three by turn 40 in twenty six of them.
+
+### FIND-8. A handful that only came in is not a cargo
+
+`cargoGood` took whatever a settlement held most of that it did not need. Four metal carried home
+from a find made the goal "Send your first cargo: metal 4 of 25" for good, and the opening never
+handed over. A first cargo is now something grown here, or enough of anything to fill a hold. One
+line in `src/sim/market.ts`; the gates of phase 1 did not move.
+
+### FIND-9. The machine players pass them by
+
+A machine player leaves every find for now the moment it is seen (`findsToPass`, two lines in
+`policyTurn`), so its explorers never turn aside and nothing is carried home. Every pin and every
+window of the pace table is as it was, to the unit. The other side of that: nothing here has been
+tuned against a whole game, and the pace table says nothing about a player who takes ten finds.
+
+### FIND-10. On the map, on its sheet, and in a list
+
+- **One sheet, not three.** The billboard shader takes two sheets, the buildings' and the units'. A
+  third is a third sampler and a wider attribute, in a file both phases touch. So the seven are packed
+  onto the buildings' own sheet by `scripts/pack-buildings.py` (2048 by 928 where it was 788, loaded
+  after the first frame as before) and their large pictures go to `public/finds`, fetched when a sheet
+  first shows one. Nothing is added to the first payload
+- **A cabin and a half across,** on its own tile, the trees cleared from under it. At the scale the
+  buildings are cut to it was lost among them; at this it reads as a place from the zoom people play
+  at. Dealt with, it stays, greyed: the map keeps its history
+- **No ring, banner, board or mark.** A settlement has its ring and its name on a board. A find has
+  none of them, because it is nobody's, and that is how it is told from one
+- **A tap on its picture opens it.** Seen and not reached, the sheet has the painting, where it lies
+  and how to send somebody, and none of what is written there. Where somebody of the player's stands
+  on it the first tap chooses them and the second opens it
+- **What the old places have told** is a list under the menu and from any find's sheet: those found,
+  in the order they were, with their words, and those seen and still to go to
+
+### FIND-11. Saves
+
+`SCHEMA_VERSION` stays 2. `finds` is optional in the state and in the save. A game saved before this
+phase loads with none and is given its own at the first action, on ground nobody has seen: on a map
+mostly explored that is few, and far off. A field marked as Bloom ground changes a tile's prime, which
+is not among the deltas a save keeps, so `restoreFinds` puts it back on load from what was chosen.
+
+**What did not work the way the brief assumed.**
+
+- **"On the shore where the boat will pass" had to be worked out, not guessed.** A boat exploring
+  sails a tile or two off a shore it has not seen and never along it, so nothing lies beside its
+  course. What can be known is what comes into its sight, and when
+- **Other charters come ashore after the finds are laid,** on the same good shores. Their landing
+  places are predicted and kept clear of, and a find they take in all the same is gone
+- **Ten finds, seven paintings.** The brief asks for both. Five kinds have a second, shorter text
+- **The near finds are not found early by themselves.** Nobody walks inland in the opening but the
+  settler bound for the second settlement. One near find is laid beside that way where there is room,
+  which there is in a minority of worlds. In the rest the two a short walk off wait for the player
+  to send somebody, and nothing yet tells them to
+- **A find's second answer is below the fold** on a phone held upright: the painting is large, as
+  asked, and the sheet scrolls
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):
