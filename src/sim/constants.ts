@@ -523,7 +523,7 @@ export const C = {
      *  kept by the strong machine and let go by the competent one. In any war it garrisons what the
      *  other side makes for, takes peace on its own terms the moment they are conceded, and pays
      *  theirs where that is no more than `goldShare` of the purse. */
-    conquest: { from: 0.12, until: 0.36, settlements: 2, crowds: 6, reach: 8, base: 5, units: 2, gold: 100, storm: 0.6, goldShare: 0.5 },
+    conquest: { from: 0.12, until: 0.36, scoutUntil: 0.3, settlements: 2, crowds: 6, reach: 8, base: 5, units: 2, gold: 100, storm: 0.6, goldShare: 0.5 },
     /** The two machine players of the Crew's test (src/sim/policy.ts, build brief "diplomacy and
      *  conquest", section 9), each the competent policy and one stance. The taker raises one
      *  mounted unit `after` turns from the founding, buying what it lacks while gold stays above

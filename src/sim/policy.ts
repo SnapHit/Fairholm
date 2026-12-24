@@ -14,7 +14,7 @@ import type { GameState, Settlement, Colonist, Job, BuildingLine, TileGood, Good
 import type { Action } from './actions'
 import { applyAction } from './actions'
 import { openingAction, playerLander, bestSites, nearbyFrontier } from './autopilot'
-import { overhead, wakeProblem, offered, holdOffer } from './ship'
+import { overhead, wakeProblem, offered, holdOffer, wakeCard } from './ship'
 import { tileOffers, tileYield, workableTiles, buildingWorkers, workerOutput, clerksRequired, goldPassageCost } from './labour'
 import { foundingProblem, buildable, storageCapacity, isCoastalSettlement } from './settlement'
 import { sellPrice, buyPrice } from './market'
@@ -879,7 +879,10 @@ function scout(s: GameState, k: Knobs, policy: Policy) {
   const founded = s.telemetry.founded ?? s.turn
   const target = k.settlements[s.settings.size as MapSize]
   // with a stance toward the Crew there is always someone still to find
-  const unmet = stance !== null || s.charters.some(c => !c.player && !c.fell && !hasMet(s, charterParty(c.id)))
+  // (and until well into the turns in which it might go to war, there is their second settlement
+  // still to find: with the ship's sleepers the machine met all three before any of them had one,
+  // walked home, and never saw a place it could take)
+  const unmet = stance !== null || s.charters.some(c => !c.player && !c.fell && !hasMet(s, charterParty(c.id))) || (warOn() && s.turn < gameTurns(s) * C.autopilot.conquest.scoutUntil)
   const looking = unmet && s.turn - founded >= D.scoutAfter && s.turn - founded < gameTurns(s) * D.scoutFor && !s.declaration?.declared
   // one standing somewhere with nothing to do, away from home, where it cannot found: it goes on looking
   if (looking) for (const u of s.units.filter(x => x.owner === 0 && x.kind === 'colonist' && !x.order && !x.path.length)) {
@@ -1160,6 +1163,8 @@ function turnOf(s: GameState, policy: Policy, k: Knobs, opts: { mute?: boolean; 
   answerMeetings(s, policy)
   // whoever is asleep in the ship is woken as soon as they can be, the first offered: the lazy one
   // too, since its cards would ask (src/sim/ship.ts)
+  // (and where food is what stands in the way, somebody is put on food first, as the card offers)
+  if (overhead(s) && wakeProblem(s)?.kind === 'food') { const fix = wakeCard(s)?.choices[0]; if (fix) tryAction(s, fix.action as Action) }
   if (overhead(s) && wakeProblem(s) === null) { const who = offered(s)[0]; if (who) tryAction(s, { t: 'wake', sleeper: who.id }) }
   // and the ship's hold is sent what the Landing can spare, as its card would offer
   if (overhead(s) && policy !== 'lazy') { const st = mine(s)[0]; const o = st ? holdOffer(s, st) : null; if (st && o && (s.ship!.sent === null || s.turn - s.ship!.sent >= C.ship.rest)) tryAction(s, { t: 'consign', settlement: st.id, good: o.good, amount: o.amount }) }
@@ -1178,7 +1183,10 @@ function turnOf(s: GameState, policy: Policy, k: Knobs, opts: { mute?: boolean; 
     sellLots(s, st, policy)
   }
   scout(s, k, policy)
-  if (policy !== 'lazy' || mine(s).length < k.settlements[s.settings.size as MapSize]) sendSettlers(s, k)
+  // nobody is sent out to found while there are still people to wake: the Landing has to be fed to
+  // bring them down, and a machine that sent its third hand away in the ship's first turns lost the rest
+  const waking = !!overhead(s) && overhead(s)!.asleep.length > 0
+  if (!waking && (policy !== 'lazy' || mine(s).length < k.settlements[s.settings.size as MapSize])) sendSettlers(s, k)
   steer(s, k, policy)
   spend(s, k, policy)
   muster(s, k, policy)
