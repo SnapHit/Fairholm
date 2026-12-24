@@ -1,5 +1,5 @@
-// The old places (src/sim/finds.ts, docs/builds/first-forty-turns.md section 7, decisions FIND-1 to
-// FIND-9). Where they may lie and where they may not, over many worlds; that laying them changes
+// The old places (src/sim/finds.ts, docs/builds/first-forty-turns.md section 7, decisions 323 to
+// 331). Where they may lie and where they may not, over many worlds; that laying them changes
 // nothing else; that each opens when somebody stands beside it, one card at most; that every choice
 // does what it says; that explorers stop for them and go on; and that a game saved before them loads.
 

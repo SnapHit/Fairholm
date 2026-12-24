@@ -63,7 +63,7 @@ describe('the gates of phase 1, over twenty worlds', () => {
     expect(at(kinds, 0.5)).toBeLessThanOrEqual(3)
     // five since phase 3: an old place the boat comes on in its first few turns is a kind of card
     // too, and in a world that has also met a neighbour who has made an offer it is the fifth
-    // (decision FIND-7). Without the find's own card it is four, as phase 1 left it
+    // (decision 329). Without the find's own card it is four, as phase 1 left it
     expect(at(kinds, 0.9)).toBeLessThanOrEqual(5)
     expect(at(m.rows.map(r => r.kindsBy5 - (r.first.find < 5 ? 1 : 0)), 0.9)).toBeLessThanOrEqual(4)
   })

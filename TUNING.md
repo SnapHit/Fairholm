@@ -50,7 +50,7 @@ over twenty worlds.
 
 ## The old places are not worth the walk, or too good to pass
 
-The finds (`DECISIONS.md` FIND-1 to FIND-11). All in `C.finds`. Nothing here has been played at a
+The finds (`DECISIONS.md` 323 to 333). All in `C.finds`. Nothing here has been played at a
 table, and the machine players pass every find by, so the pace table says nothing about them. Run
 `npx vite-node scripts/first-forty.ts` before and after anything under `shore` or `near`: its rows
 "something found within 6 turns of the boat going exploring" and "first old place reached" are the

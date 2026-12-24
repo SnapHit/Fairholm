@@ -104,8 +104,8 @@ or stuck ever is. A new early card says which goal it belongs to there, and `tes
 
 ## Old places
 
-People lived here before anyone in the game arrived (`src/sim/finds.ts`, `DECISIONS.md` FIND-1 to
-FIND-11). Finds are laid once, at the first founding, by a stream of their own, on ground nobody has
+People lived here before anyone in the game arrived (`src/sim/finds.ts`, `DECISIONS.md` 323 to
+333). Finds are laid once, at the first founding, by a stream of their own, on ground nobody has
 seen: no world changes for them. **A find is a place, seen before it is reached:** its picture stands
 on the map once its tile is out of the fog, and it opens when somebody stands beside it. Every choice
 says what it does first, with its figures and any odds, and nobody is lost. One card at most, never

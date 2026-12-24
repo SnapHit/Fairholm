@@ -1152,7 +1152,7 @@ export function policyTurn(s: GameState, policy: Policy, opts: { mute?: boolean;
   const k: Knobs = C.autopilot.policies[policy] as Knobs
   stance = opts.stance ?? null
   // a machine player passes every old place by, before it acts and after, so its explorers never
-  // turn aside and its games are the games they were (decision FIND-9)
+  // turn aside and its games are the games they were (decision 331)
   const pass = () => { for (const a of findsToPass(s)) tryAction(s, a) }
   try { pass(); turnOf(s, policy, k, opts); pass() } finally { stance = null }
 }

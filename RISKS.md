@@ -145,7 +145,7 @@ These are finished and might be wrong. Unfinished things are in the README and a
 
 ### The first forty turns, phase 3: the old places (24 December 2026)
 
-Added with the finds (`DECISIONS.md` FIND-1 to FIND-11). In the order I would worry:
+Added with the finds (`DECISIONS.md` 323 to 333). In the order I would worry:
 
 - **The gate is met with nothing to spare:** ninety worlds of a hundred. It rests on the boat doing,
   in the game, what a copy of it did at the founding (`boatCourse`). Anything that changes how a
@@ -163,7 +163,7 @@ Added with the finds (`DECISIONS.md` FIND-1 to FIND-11). In the order I would wo
   `reserve` put on it and taken off; an order given by hand meanwhile is the player's and stays
 - **A find's choice named `leave` is the one that leaves it for now.** The core works' own second
   choice was called that for an hour and could not be taken. A new choice must not be
-- **`cargoGood` changed for every game** (FIND-8): a first cargo is grown here or fills a hold. A
+- **`cargoGood` changed for every game** (decision 330): a first cargo is grown here or fills a hold. A
   settlement that holds a few of several things and grows none has no first cargo goal now, where it
   had one that could not be met
 - **The buildings' sheet is 928 pixels tall where it was 788.** The seven are on it because the

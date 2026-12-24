@@ -173,7 +173,7 @@ export function cargoGood(s: GameState, st: Settlement): { good: GoodId; held: n
     const made = st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)
     const held = g === 'horses' ? st.stock[g] - C.guide.cargoStud : st.stock[g]
     // grown here, or enough of it held to fill a hold: a handful that only came in, a little metal
-    // carried home from an old place, was "metal 4 of 25" for good (decision FIND-8)
+    // carried home from an old place, was "metal 4 of 25" for good (decision 330)
     if (!made && held < C.guide.cargo) continue
     if (!best || held > best.held) best = { good: g, held: Math.max(0, held) }
   }

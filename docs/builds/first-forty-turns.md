@@ -253,8 +253,8 @@ the settlements' sheet, and pack the large ones like the portraits.
 Gate: the find row of the table; no find under a settlement or on ground a rival or the Crew hold; a
 saved game from before this phase loads and plays on; shots of every find on the map and on its sheet.
 
-*Phase 3 was built on 24 December 2026: `DECISIONS.md` FIND-1 to FIND-11 say what was chosen, FIND-7
-has the gate's row, and the end of FIND-11 says what did not work the way this section assumed.*
+*Phase 3 was built on 24 December 2026: `DECISIONS.md` 323 to 333 say what was chosen, 329
+has the gate's row, and the end of 333 says what did not work the way this section assumed.*
 
 ## 8. Phase 4: make it answer back
 

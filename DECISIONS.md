@@ -6356,9 +6356,9 @@ is never the same twice, the phrase's rules, and the save.
 
 Built from `docs/builds/first-forty-turns.md` section 7, beside phase 2 and on a branch of its own,
 `build/first-forty-turns-finds`. The decisions are named, not numbered, so the two phases can be put
-together: whoever merges gives them their numbers. The gate's row is in FIND-7.
+together: whoever merges gives them their numbers. The gate's row is in 329.
 
-### FIND-1. An old place is a place, seen before it is reached
+### 323. An old place is a place, seen before it is reached
 
 **What.** `src/sim/finds.ts`, behind `C.flags.finds`. Seven kinds of old place lie on the map, one
 painting each (`art/finds`): where the first ship's people came ashore, a wrecked freight lander, a
@@ -6378,7 +6378,7 @@ stored. But a game already under way must gain them only on ground nobody has se
 when they were laid, and what was done at each has to be kept. So `state.finds` is stored, optional,
 and saved as it stands.
 
-### FIND-2. Where they lie
+### 324. Where they lie
 
 Laid once, by `layFinds`, the moment the first settlement is founded, from a stream seeded with the
 seed and that settlement's tile. Neither `rng.world` nor `rng.play` moves and no tile changes, so
@@ -6410,7 +6410,7 @@ sixteen and twenty on the bigger ones (`C.finds.count`).
   settlement takes into its ground, is gone, and the dispatch says so if it had been seen. So none
   ever stands under a settlement or on ground a rival holds, which a test holds over forty turns
 
-### FIND-3. The seven texts
+### 325. The seven texts
 
 Written to the paintings, in the voice of the setting brief: plain, modern, one true detail each.
 The Crew tell the first ship's story from a few generations on, as something heard
@@ -6425,7 +6425,7 @@ Ten finds and seven paintings means some kinds are met twice. A second cairn, fi
 core works has a shorter text of its own that says what is there again and claims nothing new. The
 landing and the camp are never laid twice: the pack's strap is Harrow's colour in the painting.
 
-### FIND-4. The choices, and what each is worth
+### 326. The choices, and what each is worth
 
 Worth having at that point in the game and no more (thirty to eighty gold, a person, a stretch of
 map, a good tile), and two good answers each. All in `C.finds`.
@@ -6451,7 +6451,7 @@ map, a good tile), and two good answers each. All in `C.finds`.
 - **Undo, as everywhere,** but not for the adit's toss of the dice, and not, as ever, for anything
   that showed new ground
 
-### FIND-5. Opening, the one card, and leaving it
+### 327. Opening, the one card, and leaving it
 
 `noteFinds` runs after every action, as contact is noted. A find opens the turn somebody of the
 player's first stands beside it: its sheet comes up by itself, once, with the spade's sound
@@ -6465,7 +6465,7 @@ and comes back only when the player does: a tap on its picture, with somebody be
 opening is led the orange button is "Look at the first landing" and opens the sheet. It never takes
 a choice.
 
-### FIND-6. Explorers look for them, and stop
+### 328. Explorers look for them, and stop
 
 The Explore order asks `exploreHeld` first. Somebody exploring who can see a find within seven tiles,
 with a way to it, goes there before any unseen ground, a boat to the water beside it. Beside one that
@@ -6476,7 +6476,7 @@ Stripping the wreck and a fall in the adit keep a unit where it is for three tur
 has no moves, a move is refused with the turn it ends, and it is given an order to wait so nothing
 asks what it is doing.
 
-### FIND-7. The gate, and the one it pulls against
+### 329. The gate, and the one it pulls against
 
 `npx vite-node scripts/first-forty.ts`, a hundred worlds. The script now counts a find as something
 new, as the brief's table does, and times the first from the turn the boat is sent.
@@ -6509,21 +6509,21 @@ on the landing before the boat arrives.
 A player who takes every card's first choice reaches the first find on turn 5, a second on 15 and a
 third on 24 in the middle world of thirty, and three by turn 40 in twenty six of them.
 
-### FIND-8. A handful that only came in is not a cargo
+### 330. A handful that only came in is not a cargo
 
 `cargoGood` took whatever a settlement held most of that it did not need. Four metal carried home
 from a find made the goal "Send your first cargo: metal 4 of 25" for good, and the opening never
 handed over. A first cargo is now something grown here, or enough of anything to fill a hold. One
 line in `src/sim/market.ts`; the gates of phase 1 did not move.
 
-### FIND-9. The machine players pass them by
+### 331. The machine players pass them by
 
 A machine player leaves every find for now the moment it is seen (`findsToPass`, two lines in
 `policyTurn`), so its explorers never turn aside and nothing is carried home. Every pin and every
 window of the pace table is as it was, to the unit. The other side of that: nothing here has been
 tuned against a whole game, and the pace table says nothing about a player who takes ten finds.
 
-### FIND-10. On the map, on its sheet, and in a list
+### 332. On the map, on its sheet, and in a list
 
 - **One sheet, not three.** The billboard shader takes two sheets, the buildings' and the units'. A
   third is a third sampler and a wider attribute, in a file both phases touch. So the seven are packed
@@ -6541,7 +6541,7 @@ tuned against a whole game, and the pace table says nothing about a player who t
 - **What the old places have told** is a list under the menu and from any find's sheet: those found,
   in the order they were, with their words, and those seen and still to go to
 
-### FIND-11. Saves
+### 333. Saves
 
 `SCHEMA_VERSION` stays 2. `finds` is optional in the state and in the save. A game saved before this
 phase loads with none and is given its own at the first action, on ground nobody has seen: on a map

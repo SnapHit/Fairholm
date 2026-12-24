@@ -266,7 +266,7 @@ export function noteContact(s: GameState, mask: Uint8Array) {
 function openMeeting(s: GameState) {
   const d = diplomacyOf(s)
   if (d.meeting !== null || d.meetingTurn === s.turn) return
-  // nor on the turn an old place has opened: never two such moments on one turn (decision FIND-5)
+  // nor on the turn an old place has opened: never two such moments on one turn (decision 327)
   if (findOpenedThisTurn(s)) return
   const mine = s.settlements.filter(x => x.owner === 0)
   if (!mine.length) return

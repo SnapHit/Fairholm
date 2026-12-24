@@ -1,5 +1,5 @@
 // The old places. docs/builds/first-forty-turns.md section 7, setting brief section 10 ("The place is
-// old"), decisions FIND-1 to FIND-11.
+// old"), decisions 323 to 333.
 //
 // People lived here before anyone in this game arrived, and left things: where they first came
 // ashore, a freight lander nobody unloaded, a core works barred from outside, a field of Bloom gone

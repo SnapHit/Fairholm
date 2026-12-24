@@ -1,5 +1,5 @@
 // An old place's own sheet, and how it comes up. docs/builds/first-forty-turns.md section 7,
-// src/sim/finds.ts, decisions FIND-1 to FIND-11.
+// src/sim/finds.ts, decisions 323 to 333.
 //
 // Like a first meeting's: the painting large at the head, a few sentences, and two or three choices,
 // each with what it does said under it before it is taken. It comes up by itself once, with the

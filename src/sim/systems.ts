@@ -20,7 +20,7 @@ import { guideSystem } from './guide'
 import { findsSystem } from './finds'
 
 export const SYSTEMS: System[] = [
-  findsSystem,          // before anything moves: whoever is busy at an old place stays there; and its one card (decision FIND-1)
+  findsSystem,          // before anything moves: whoever is busy at an old place stays there; and its one card (decision 323)
   settlementSystem,     // 2 production, 3 consumption, 4 growth, 5 construction
   ordersSystem,         // 6 orders
   contractsSystem,      // 6a standing purchases and payments agreed at the table, before the market sells what is left
