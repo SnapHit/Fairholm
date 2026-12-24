@@ -53,8 +53,11 @@ function landingOf(s: GameState): Settlement | null {
 function sleeperTrades(s: GameState, st: Settlement): TradeId[] {
   const grows = (g: TileGood) => workableTiles(s, st).some(t => tileYield(s, t, g, null) > 0)
   const crop = (['flax', 'hemp', 'madder'] as TileGood[]).find(grows)
-  const shop: TradeId = crop === 'flax' ? 'weaver' : crop === 'hemp' ? 'ropemaker' : crop === 'madder' ? 'dyer' : grows('ore') ? 'miner' : grows('horses') ? 'stockman' : 'weaver'
-  const list: TradeId[] = [crop ? 'grower' : grows('timber') ? 'forester' : 'stockman', 'farmhand', 'joiner', shop]
+  const list: TradeId[] = [crop ? 'grower' : grows('timber') ? 'forester' : 'stockman', 'farmhand', 'joiner']
+  // and a fourth whose trade is not one of those: the workshop for the crop, or what else the ground
+  // gives, or a weaver for the second settlement
+  const more: TradeId[] = [...(crop === 'flax' ? ['weaver' as const] : crop === 'hemp' ? ['ropemaker' as const] : crop === 'madder' ? ['dyer' as const] : []), ...(grows('ore') ? ['miner' as const] : []), ...(grows('horses') ? ['stockman' as const] : []), 'weaver', 'toolmaker']
+  list.push(more.find(t => !list.includes(t))!)
   return shuffle(seedRng(`${s.seed}:sleepers`), list)
 }
 

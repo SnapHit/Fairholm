@@ -47,8 +47,9 @@ describe('the ship overhead', () => {
     expect(wakeProblem(s)).toBeNull()
     const choices = wakeChoices(s)
     expect(choices.length).toBe(C.ship.shown)
-    // three different trades, so who to wake is a choice between kinds of help
+    // three different trades, so who to wake is a choice between kinds of help, on any ground
     expect(new Set(offered(s).map(c => c.trade)).size).toBe(C.ship.shown)
+    for (let i = 0; i < 30; i++) { const w = arrived(`ship-trades-${i}`, { size: 'small', difficulty: 'generous' }, 3); expect(new Set(overhead(w)!.asleep.map(c => c.trade)).size, `world ${i}`).toBe(4) }
     for (const c of choices) { expect(c.face).toBeDefined(); expect(c.hint).toMatch(/was an? .+: (one more \w+ a turn here|nothing here yet)/) }
     const who = offered(s)[1]
     const before = st.colonists.length, passages = s.charters[0].passages, gold = goldPassageCost(s)
