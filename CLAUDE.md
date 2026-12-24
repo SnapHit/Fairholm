@@ -102,6 +102,16 @@ shows where to hold. A card that belongs to a later goal is held back (`holdsBac
 or stuck ever is. A new early card says which goal it belongs to there, and `tests/guide.test.ts` and
 `npx vite-node scripts/first-forty.ts` must hold.
 
+## The ship overhead, and people
+
+The ship that brought the player stays twelve turns after the first founding (`src/sim/ship.ts`,
+`DECISIONS.md` SHIP-1 to SHIP-10). Until it leaves, what is consigned is paid at the end of the turn,
+food and timber as well, and its sleepers can be woken one at a time while the Landing grows food to
+spare: **the player chooses who**. Everybody is made by `makeColonist` in `src/sim/labour.ts`, and
+nowhere else, so everybody has a name, a face and a trade (`src/sim/people.ts`); a trade adds one at
+that work. A face is drawn by `facePicture` in `src/ui/faces.ts` and nowhere else, and never on the
+map. Every new field is optional and filled when an older save loads: `SCHEMA_VERSION` stays 2.
+
 ## Turns run on
 
 Turns end by themselves while nothing new needs the player (`src/ui/turns.ts`, `DECISIONS.md` 190):
@@ -125,7 +135,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
             hoards, wardens, raids, taking, tribute, guides, protection and joining; the price a
             break is made good at before it is war), company (the assessor's counter-offers to a
             demand, and what the declaration pays out), guide (the ladder of goals and the one
-            next step the goal line, the top card and the orange button read)
+            next step the goal line, the top card and the orange button read), ship (the ship
+            overhead: its hold, its sleepers and its leaving), people (names, faces and trades)
   /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette,
             sprites and buildings-atlas (every settlement drawn from paintings, the settlers' and the
             Crew's, from one sheet loaded after the first frame)
@@ -136,11 +147,13 @@ their own turns; the runner stays off under automation unless a check sets `turn
             diplomacy (a first meeting, who you know, a party's sheet), table (a deal built
             term by term, word that is waiting, an agent's report), war (declaring with an aim,
             a war at the head of a party's sheet, a fall's three choices, the marks over a place),
-            crew (take or trade on a Crew settlement's sheet, and what can be offered them)
+            crew (take or trade on a Crew settlement's sheet, and what can be offered them),
+            faces (the one place a settler's face is drawn, fetched when first shown)
   /io       save (with export and import), telemetry
   main.ts   wiring only
 /public/audio   the four tracks, streamed, never in the initial payload
 /public/buildings  one painting per building for the street and the sheets, fetched as shown
+/public/settlers   the twelve faces, packed by scripts/pack-settlers.py, fetched as shown
 /tests          vitest, sim only, but for sound.test.ts (the voices and a turn's phrase, which need no page)
 /scripts        smoke.mjs, a headless-browser run of the acceptance checks; the shot rigs;
                 pack-buildings.py, the paintings in /art/settlement and /art/diplomacy cut to one scale;
@@ -148,7 +161,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
                 sounds.mjs, every sound measured, drawn and put in a film for the owner to hear;
                 playthrough.ts, a whole game by a machine player written to /reports;
                 first-forty.ts, what the first forty turns are like for somebody new, over 100 worlds,
-                with first-forty-film.mjs and first-forty-layout.mjs, which picture them on a phone
+                with first-forty-film.mjs and first-forty-layout.mjs, which picture them on a phone,
+                and ship-shots.mjs, the ship, the sleepers and the faces at five sizes
 /reports        playthrough-small.txt, the dispatch of a whole small game, for reading, and the same
                 game played by the taker and by the trader (playthrough-small-taker.txt, -trader.txt)
 /docs           the seventeen design briefs (see docs/README.md); /docs/builds holds briefs for a
