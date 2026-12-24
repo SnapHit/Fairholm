@@ -15,7 +15,8 @@ import { C } from '../sim/constants'
 import { findPath, maxMoves } from '../sim/units'
 import { neighbours8, isLand } from '../sim/worldgen'
 import { foundingProblem } from '../sim/settlement'
-import { openingAction, siteScore, bestSites, sailHint, siteReport } from '../sim/autopilot'
+import { openingAction, homeScore, bestSites, siteReport } from '../sim/autopilot'
+import { nextStep, type NextStep } from '../sim/guide'
 import { planRoute, type RoutePlan, type Route } from '../sim/route'
 import type { HaulStop, UnitOrder } from '../sim/state'
 import { authoringCard } from './card'
@@ -41,7 +42,7 @@ import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
@@ -75,6 +76,14 @@ export class App {
   input: Input
   music: MusicPlayer
   queue: DerivedQueue = { shown: [], folded: [], crisis: false }
+  /** The one next step, worked out with the queue (src/sim/guide.ts): the goal line at the top, the
+   *  card the bar leads with and the orange button all read this, so they cannot disagree. */
+  next: NextStep = { goal: { id: 'charter', words: '', why: '', progress: null, waiting: false }, led: false, card: null, button: null }
+  /** Where the map stood before a sheet lifted a place into the strip above itself: when the sheet
+   *  goes the map goes back there, unless the player has moved it since. A first meeting took the
+   *  map to the stranger's shore and left it there, and a sheet over the new settlement left it under
+   *  the top strip with the rest of the screen empty sea (DECISIONS.md 295). */
+  private lifted: { cx: number; cz: number; zoom: number } | null = null
   sheet: SheetSpec = { kind: 'queue' }
   sheetHistory: SheetSpec[] = []
   undoStack: { snapshot: GameState; label: string }[] = []
@@ -192,7 +201,7 @@ export class App {
       onRelease: (x, y) => this.release(x, y),
       onAimCancel: () => this.cancelAim(),
       onHoldProgress: (x, y, k) => this.holdRing(x, y, k),
-      onGesture: (a) => this.scene.setGesture(a),
+      onGesture: (a) => { if (a) this.lifted = null; this.scene.setGesture(a) },
       onFirstInteraction: () => this.music.unlock(),
     })
     // the first tap anywhere starts the music; every tap after it quietly rescues a refused start
@@ -202,6 +211,8 @@ export class App {
     this.turns = new TurnRunner({
       get queue() { return app.queue },
       allowed: () => this.turnsMayRun(),
+      led: () => this.next.led,
+      mayRunOn: () => this.mayRunOn(),
       atRest: () => this.atRest(),
       endTurnForRunner: () => this.endTurn('runner'),
       renderBar: () => this.renderQueueBar(),
@@ -324,6 +335,7 @@ export class App {
   showAboveSheet(tile: number) {
     const hold = this.holdPoint()
     if (hold === null) return
+    if (this.sheetShowing() && !isFullScreenSheet(this.sheet)) { if (this.lifted === null) { const v = this.scene.cam.view; this.lifted = { cx: v.cx, cz: v.cz, zoom: v.zoom } } } else this.lifted = null
     const w = this.state.world.width
     const cam = this.scene.cam
     const zoom = Math.max(cam.view.zoom, C.feel.zoom.working)
@@ -363,7 +375,11 @@ export class App {
     if (!lander || !st) { if (st) this.open({ kind: 'settlement', id: st.id }); this.afterSelect(); return Promise.resolve(true) }
     return new Promise(resolve => {
       this.scene.animateBeaching(this.state, from, shore, () => {
-        this.open({ kind: 'settlement', id: st.id })
+        // the first settlement stays on the map, in the middle of it, with one thing asked: its first
+        // building. Its screen, every number of it at once, opened here until 24 December 2026, and
+        // somebody new took it for a wall (DECISIONS.md 295). A tap on the settlement still opens it
+        if (first && this.next.led) { this.lifted = null; this.focus(shore); this.scene.cam.view.selectedTile = shore }
+        else this.open({ kind: 'settlement', id: st.id })
         this.afterSelect()
         resolve(true)
       })
@@ -386,7 +402,9 @@ export class App {
         h('h1', {}, 'No timber here'),
         h('p', { class: 'lead' }, why + fog),
         h('div', { class: 'choices' },
-          button('Look for better ground', () => { this.hideScreen(); resolve(false) }, 'primary'),
+          // not only closing the question: where there is better ground to sail for, the ring goes
+          // there (docs/builds/first-forty-turns.md section 5)
+          button('Look for better ground', () => { this.hideScreen(); resolve(false); if (this.holdStep()) this.showSailing() }, 'primary'),
           button('Found here anyway', () => { this.hideScreen(); void this.found(unitId, tile, true).then(resolve) }, 'ghost'),
         ),
       )
@@ -404,6 +422,7 @@ export class App {
     if (undoable) snapshot = structuredClone(this.state)
     const known = undoable ? this.state.world.tiles.reduce((n, t) => n + (t.explored ? 1 : 0), 0) : 0
     const unitsBefore = a.t === 'equip' ? new Set(this.state.units.map(u => u.id)) : null
+    const said = this.state.dispatch.length
     try {
       applyAction(this.state, a)
     } catch (e) {
@@ -422,6 +441,10 @@ export class App {
       this.undoStack = []
       this.toast(undoLabel!)
     }
+    // a goal of the ladder met by this is seen to be done: its line, with a tick, in the toast's place
+    // (one met as a turn ends is a line in what the turn brought)
+    const met = a.t === 'endTurn' ? undefined : this.state.dispatch.slice(said).filter(d => d.kind === 'goal').pop()
+    if (met) this.toastGoal(met.text, undoable && !revealed ? () => this.undo() : undefined)
     this.noteTelemetry(a)
     this.route = null
     this.scene.rebuild(this.state, 'dynamic')
@@ -611,6 +634,15 @@ export class App {
     if (s.declaration?.won || s.declaration?.lost || s.turn >= s.settings.turns || s.turn === 0) return false
     if (navigator.webdriver && !this.turns.allowInRigs) return false
     return true
+  }
+
+  /** Whether turns may go by without the player now. While the opening is being led, only while
+   *  somebody of theirs is on the way somewhere and there is no next step to take: a quiet turn does
+   *  not end itself, and a run stops when they get there (DECISIONS.md 296). After it, as before. */
+  private mayRunOn(): boolean {
+    if (!this.next.led) return true
+    if (this.next.button) return false
+    return this.state.units.some(u => u.owner === 0 && (u.path.length > 0 || u.order?.kind === 'goto'))
   }
 
   /** Whether the screen is at rest, so a turn may end by itself: no sheet open past the queue bar,
@@ -840,27 +872,31 @@ export class App {
 
   /** Choose a unit of the player's: its card takes the queue bar's place, its ring and outline go
    *  on the map, and the camera moves only if the unit would be covered. Any sheet slides away. */
-  /** The water to hold, while the game cannot go on until the lander sails (DECISIONS.md 203): no
-   *  settlement yet, the lander's moves all unused, no course set and no shore beside it to found on.
-   *  Null otherwise, and then End turn is End turn. */
+  /** The water to hold, while the next step is to sail the lander there (DECISIONS.md 203 and 289):
+   *  a turn's sailing toward the nearest shore that would make a good first home. Null otherwise. */
   mustSail(): number | null {
-    const s = this.state
-    if (s.settlements.some(x => x.owner === 0) || this.opening?.showing) return null
-    const lander = s.units.find(u => u.owner === 0 && u.kind === 'lander')
-    if (!lander || lander.path.length || lander.moves < maxMoves(lander)) return null
-    const w = s.world.width, hh = s.world.height
-    if (neighbours8(w, hh, lander.tile).some(n => isLand(s.world.tiles[n]) && s.world.tiles[n].explored && foundingProblem(s, n) === null)) return null
-    return sailHint(s)
+    const does = this.opening?.showing ? null : this.next.button?.does
+    if (!does || does.kind !== 'show') return null
+    const u = this.state.units.find(x => x.id === does.unit)
+    return u && u.kind === 'lander' ? does.tile : null
   }
 
-  /** The ring on the water where a hold would sail the lander, kept over its tile as the map moves.
-   *  Only while the lander is the one chosen: a hold there moves whatever is chosen, so with nothing
-   *  or something else chosen the ring would point at a gesture that does not sail (decision 206).
-   *  Show me chooses the lander again and brings the ring back. */
+  /** Where the next step asks for a hold, and by whom: the ring's place. Null when the step is not
+   *  one of the three gestures. */
+  private holdStep(): { unit: number; tile: number; say: string } | null {
+    const does = this.opening?.showing ? null : this.next.button?.does
+    return does && does.kind === 'show' ? does : null
+  }
+
+  /** The ring where a hold would send the chosen unit, kept over its tile as the map moves: on the
+   *  water for the lander, on the marked ground for somebody walking out to found. Only while the unit
+   *  the step is about is the one chosen: a hold moves whatever is chosen, so with nothing or
+   *  something else chosen the ring would point at a gesture that does not do it (decision 206). The
+   *  orange button chooses the unit again and brings the ring back. */
   placeCoach() {
-    const lander = this.state.units.find(u => u.owner === 0 && u.kind === 'lander')
-    const chosen = !!lander && this.scene.cam.view.activeUnit === lander.id
-    const tile = this.heldFor === null && chosen ? this.mustSail() : null
+    const hold = this.holdStep()
+    const chosen = !!hold && this.scene.cam.view.activeUnit === hold.unit
+    const tile = this.heldFor === null && chosen && !this.aim && !this.scene.moving ? hold!.tile : null
     this.coachEl.classList.toggle('show', tile !== null)
     if (tile === null) return
     const w = this.state.world.width
@@ -921,23 +957,68 @@ export class App {
     })
   }
 
-  /** The orange button while the lander must sail: the lander chosen, the map brought round to it and
-   *  the ring, the ring pulsing again and the phone buzzing, and the card saying what to do. */
+  /** The orange button while the next step is a hold: the unit chosen, the map brought round to it and
+   *  the ring, the ring pulsing again and the phone buzzing, and the card saying what to do. No move is
+   *  ever made for the player: the one gesture stays the only way to move (feel brief section 4). */
   showSailing() {
-    const tile = this.mustSail()
-    const lander = this.state.units.find(u => u.owner === 0 && u.kind === 'lander')
-    if (tile === null || !lander) { this.endTurn(); return }
-    this.select(lander.id)
+    const hold = this.holdStep()
+    const u = hold ? this.state.units.find(x => x.id === hold.unit) : undefined
+    if (!hold || !u) return
+    if (this.sheetShowing()) this.closeSheet()
+    this.select(u.id)
     const w = this.state.world.width
-    const mid = Math.round((Math.floor(lander.tile / w) + Math.floor(tile / w)) / 2) * w + Math.round(((lander.tile % w) + (tile % w)) / 2)
+    const mid = Math.round((Math.floor(u.tile / w) + Math.floor(hold.tile / w)) / 2) * w + Math.round(((u.tile % w) + (hold.tile % w)) / 2)
     this.scene.glideTo(mid, Math.max(this.scene.cam.view.zoom, C.feel.zoom.working))
-    this.aimNotice = 'Press and hold the ring on the water, then let go to sail there.'
+    this.aimNotice = hold.say
     this.coachEl.classList.remove('nudge')
     void this.coachEl.offsetWidth
     this.coachEl.classList.add('nudge')
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') { try { navigator.vibrate(C.feel.holdVibrateMs) } catch { /* not everywhere */ } }
     this.renderQueueBar()
     this.placeCoach()
+  }
+
+  /** Take the next step: what the orange button does (src/sim/guide.ts). One tap with its Undo where
+   *  the step is an action; the choices put up where it is a choice; the ring where it is a hold; the
+   *  meeting; or the card it is about. */
+  takeStep() {
+    const step = this.next
+    if (!step.button) { this.endTurn(); return }
+    const does = step.button.does
+    switch (does.kind) {
+      case 'show': this.showSailing(); return
+      case 'meet': this.showMeeting(true); return
+      case 'choose': {
+        this.open({ kind: 'step', key: does.key })
+        const st = step.card?.settlement !== undefined ? this.state.settlements[step.card.settlement] : undefined
+        if (st) this.showAboveSheet(st.tile)
+        return
+      }
+      case 'card': {
+        // a card that opens something of its own (a neighbour's sheet) opens it; anything else is
+        // read where the cards are, with what each can do about it
+        if (step.card && step.card.key.startsWith('goal:') && step.card.opens) this.openItem(step.card)
+        else this.open({ kind: 'queue' })
+        return
+      }
+      case 'act': {
+        const a = does.action as Action
+        // founding is drawn, and asks first where there is no forest
+        if (a.t === 'found') { if (this.sheetShowing()) this.closeSheet(); void this.found(a.unit, a.tile); return }
+        const paid = this.state.company.payments.length
+        if (!this.dispatch(a, does.said)) return
+        // a cargo says what it will fetch and when: there was nothing to watch otherwise
+        const p = this.state.company.payments[paid]
+        if (a.t === 'consign' && p && this.undoStack.length) {
+          const words = `${Math.round(p.gold)} gold when it lands, in ${plural(p.due - this.state.turn, 'turn')}.`
+          if (this.toastEl.classList.contains('goal')) this.toastGoal(`Your first cargo is on its way: ${words}`, () => this.undo())
+          else this.toast(`Sent. ${words}`, () => this.undo())
+        }
+        // what the step was about is brought into view, where it is on the map
+        if (a.t === 'setUnitOrder') { const u = this.state.units.find(x => x.id === a.unit); if (u && !this.sheetShowing()) this.keepInView(u.tile) }
+        return
+      }
+    }
   }
 
   /** Where a unit stands on the screen and how wide it is drawn there, in CSS pixels: the middle of
@@ -983,7 +1064,7 @@ export class App {
     this.focusTile = null
     v.activeUnit = id
     v.selectedTile = u.tile
-    if (this.sheetShowing() && !isFullScreenSheet(this.sheet)) this.closeSheet()
+    if (this.sheetShowing() && !isFullScreenSheet(this.sheet)) { this.lifted = null; this.closeSheet() }
     this.aimFounding()
     this.renderQueueBar()
     this.afterSelect()
@@ -1069,7 +1150,8 @@ export class App {
     if (!u || u.kind !== 'lander') { if (this.foundTarget !== null && this.foundTarget !== u?.tile) { this.foundTarget = null; this.scene.foundPreview = null; this.scene.updateOverlay(s) } return }
     const shore = neighbours8(w, h, u.tile).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].explored)
     if (this.foundTarget !== null && shore.includes(this.foundTarget)) return
-    const legal = shore.filter(n => foundingProblem(s, n) === null).sort((a, b) => siteScore(s, b) - siteScore(s, a))
+    // the best of those there as a first home: forest to build with counts for a good deal (289)
+    const legal = shore.filter(n => foundingProblem(s, n) === null).sort((a, b) => homeScore(s, b) - homeScore(s, a))
     // with nowhere to found, somewhere a scout could still step off
     const t = legal[0] ?? this.shoreMarks()[0] ?? null
     if (t === this.foundTarget) return
@@ -1545,6 +1627,9 @@ export class App {
     this.showMeeting()
     this.showFall()
     this.showDemand()
+    // the map goes back to where it stood before a sheet moved it (see `lifted`); a unit chosen from
+    // the sheet, or a settler just sent out, has its own place to be shown and keeps it
+    if (this.lifted !== null && !this.sheetShowing()) { const b = this.lifted; this.lifted = null; this.scene.glideToPoint(b.cx, b.cz, b.zoom) }
   }
 
   /** Whether the sheet is showing at all. At rest it is not, and the map is the whole screen. */
@@ -1734,6 +1819,7 @@ export class App {
     if (this.heldFor === null) this.aimFounding()
     this.paintRoute()
     this.queue = deriveQueue(this.state, SYSTEMS)
+    this.next = nextStep(this.state, this.queue)
     this.stacks.rebuild(this.state)
     this.sieges.rebuild(this.state)
     this.renderHud()
@@ -1756,7 +1842,8 @@ export class App {
     const figure = (key: string, name: IconName, value: string, word: string) =>
       h('span', { class: 'term fig', role: 'button', 'aria-label': word, onClick: () => this.open({ kind: 'glossary', key }) }, icon(name, 'hud'), h('span', { class: 'u' }, value))
     this.hud.append(
-      h('div', { class: 'intent', onClick: () => this.open({ kind: 'intent' }) }, s.intent),
+      // the goal the player is on, and how far along it is where that helps (src/sim/guide.ts)
+      h('div', { class: 'intent', role: 'button', onClick: () => this.open({ kind: 'intent' }) }, this.next.goal.words, this.next.goal.progress ? h('span', { class: 'prog' }, ` · ${this.next.goal.progress}`) : null),
       // the clock keeps to one line and gives up the end of its words before it wraps; the purse
       // takes the far end of that line, or the start of one of its own when there is no room
       h('div', { class: 'status' },
@@ -1781,31 +1868,41 @@ export class App {
     const s = this.state
     clear(this.queuebar)
     const q = this.queue
-    // End turn, and nothing more: the count beside the queue's title already says how many cards
-    // wait, and "N will idle" read as idle people and cut the title short on a phone (decision 196)
-    const label = 'End turn'
     const ended = s.declaration?.won || s.declaration?.lost || s.turn >= s.settings.turns
     const run = this.turns.state
+    // a run that a sheet or a screen is holding up is not running: the bar says so only while the
+    // turns really are going by (until 24 December 2026 it read "Turns running on" behind an open
+    // market for as long as the market stayed open)
+    const running = run.armed && !this.sheetShowing() && !this.overlayEl.classList.contains('show')
+    // the next step, while the opening is led and there is one: the orange button, in words that say
+    // what will happen. End turn stands beside it, plain, always there (DECISIONS.md 291)
+    const offered = !ended && !running && !this.opening?.showing ? this.next.button : null
+    // with the step's own sheet up, the choices or the meeting, the bar does not say it a second time
+    const own = offered !== null && this.sheetShowing() && ((offered.does.kind === 'choose' && this.sheet.kind === 'step') || (offered.does.kind === 'meet' && this.sheet.kind === 'meeting'))
+    const step = own ? null : offered
     let turn: HTMLElement
     if (ended) turn = button('Over', () => this.showEnd(s.declaration?.won ? true : s.declaration?.lost ? false : null), 'primary end')
-    else if (run.armed) {
+    else if (running) {
       // turns running on by themselves: the button stops them, its foot filling toward the next turn
       turn = button('Stop', () => this.turns.stop(), 'primary end running' + (run.leftMs !== null ? ' counting' : ''))
       turn.setAttribute('aria-label', 'Turns are running on by themselves. Stop them.')
       // drawn again part way through, the bar carries on from where it had got to
       if (run.leftMs !== null) { turn.style.setProperty('--run-ms', `${run.waitMs}ms`); turn.style.setProperty('--run-from', `${Math.round(run.leftMs - run.waitMs)}ms`) }
-    } else if (this.meetingOpen() !== null) {
+    } else if (!offered && this.meetingOpen() !== null) {
       // a first meeting must be answered first: the orange button brings it back up (decision 210)
       turn = button('Answer', () => this.showMeeting(true), 'primary end')
       turn.setAttribute('aria-label', 'A first meeting is answered before the turn ends. Show it.')
-    } else if (this.mustSail() !== null) {
-      // nothing can happen until the lander sails, so the orange button shows how rather than
-      // letting turns go by at sea (decision 203)
-      turn = button('Show me', () => this.showSailing(), 'primary end')
-      turn.setAttribute('aria-label', 'The lander has not sailed. Show where to hold.')
-    } else turn = button(label, () => this.endTurn(), 'primary end')
+    } else turn = button('End turn', () => this.endTurn(), offered ? 'end plain' : 'primary end')
     const card = this.sheetShowing() ? null : this.currentCard()
+    // where the card of what is chosen already has the step as one of its own actions (Found here),
+    // that action is the orange one and no second button says the same thing
+    const mine = step && card ? card.actions.find(b => b.textContent === step.label) : undefined
+    if (mine) { mine.classList.remove('go'); mine.classList.add('primary', 'step') }
+    const stepRow = step && !mine
+      ? h('div', { class: 'step-row' }, button(step.label, () => this.takeStep(), 'primary step'), turn)
+      : null
     this.queuebar.classList.toggle('carded', card !== null)
+    this.queuebar.classList.toggle('led', stepRow !== null)
     if (card) {
       // one row when there is nothing to do but look, a second for the actions when there is; End
       // turn is at the bottom right either way, where it is in the queue bar
@@ -1817,24 +1914,29 @@ export class App {
             h('div', { class: 'uc-line' + (card.warn ? ' warn' : '') }, card.line),
           ),
           card.more ? button('More', card.more, 'small ghost more') : null,
-          one ? turn : null,
+          one && !stepRow ? turn : null,
         ),
-        one ? null : h('div', { class: 'uc-actions' + (card.actions.length >= 3 ? ' tight' : '') }, ...card.actions, h('span', { class: 'spacer' }), turn),
+        one ? null : h('div', { class: 'uc-actions' + (card.actions.length >= 3 ? ' tight' : '') }, ...card.actions, stepRow ? null : h('span', { class: 'spacer' }), stepRow ? null : turn),
+        stepRow,
       ])
     } else {
       const total = q.shown.reduce((a, g) => a + g.items.length, 0) + q.folded.reduce((a, g) => a + g.items.length, 0)
-      const top = q.shown[0]
-      const typeClass = top ? ['', 'loss', 'company', 'stuck', 'idle', 'chance'][top.type] : ''
-      const lead = top ? queueIcon(s, top.group, top.items[0]?.key ?? '', 'pill') : null
-      this.queuebar.append(
+      // the card the bar leads with is the one the step is about, which is the top of the queue but
+      // for a card with nothing to tap on it
+      const lead = this.next.card
+      const top = (lead ? q.shown.find(g => g.items.includes(lead)) : undefined) ?? q.shown[0]
+      const typeClass = top ? (top.group === 'goal' || top.group === 'aim' ? 'goal' : ['', 'loss', 'company', 'stuck', 'idle', 'chance'][top.type]) : ''
+      const icn = top ? queueIcon(s, top.group, top.items[0]?.key ?? '', 'pill') : null
+      const waiting = !top && this.next.goal.waiting && this.next.goal.progress
+      append(this.queuebar, [
         h('button', { class: 'top', type: 'button', onClick: () => { if (this.queueExpanded && this.sheet.kind === 'queue') this.closeSheet(); else this.open({ kind: 'queue' }) } },
           h('span', { class: 'mark ' + typeClass }),
-          lead,
-          h('span', { class: 'what' + (top ? '' : ' quiet') }, top ? barTitle(this, top) : run.armed ? 'Turns running on' : 'A quiet turn'),
+          icn,
+          h('span', { class: 'what' + (top ? '' : ' quiet') }, top ? barTitle(this, top) : running ? 'Turns running on' : waiting ? 'Nothing needs you this turn' : 'A quiet turn'),
           total > 1 ? h('span', { class: 'count' }, String(total)) : null,
         ),
-        turn,
-      )
+        stepRow ?? turn,
+      ])
     }
     this.updateInset()
   }
@@ -2003,6 +2105,14 @@ export class App {
       actions.classList.add('answers')
       for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.dispatch(c.action as Action, c.label)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
       actions.append(button(g.group === 'ultimatum' ? 'Offer something else at the table' : single.opens === 'table' ? 'Change it at the table' : 'Open their sheet', () => this.openItem({ ...single, tile: undefined }), 'small ghost'))
+    } else if (single && single.step?.choose) {
+      // the goal's choice, each answer with what it brings, the same as on its own sheet
+      actions.classList.add('answers')
+      for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.dispatch(c.action as Action, c.label)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
+      if (single.opens === 'build') actions.append(button('See everything it could build', () => this.openItem(single), 'small ghost'))
+    } else if (single && single.step && (single.step.show || !single.choices.length || (single.choices[0].action as Action).t === 'found')) {
+      // a step that is a hold, a founding or a sheet of its own is taken as the orange button takes it
+      actions.append(button(single.step.label, () => { this.closeSheet(); this.takeStep() }, 'small primary'))
     } else if (single) {
       for (const c of single.choices) actions.append(button(c.label, () => { this.resolved(() => this.dispatch(c.action as Action, c.label)) }, 'small'))
       actions.append(button(single.opens || single.settlement !== undefined || single.unit !== undefined || single.tile !== undefined ? 'Open' : 'Dismiss', () => {
@@ -2108,12 +2218,22 @@ export class App {
 
   toast(text: string, undo?: () => void) {
     clear(this.toastEl)
+    this.toastEl.classList.remove('goal')
     this.toastEl.append(h('span', {}, text))
     if (undo) this.toastEl.append(button('Undo', () => { undo(); }, 'small'))
     this.toastEl.classList.add('show')
     this.placeToast()
     if (this.toastTimer !== null) clearTimeout(this.toastTimer)
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), undo ? 5000 : 3000)
+  }
+
+  /** A goal met: its line with a tick, where the toast stands, a little longer than a toast stays. */
+  toastGoal(text: string, undo?: () => void) {
+    this.toast(text, undo)
+    this.toastEl.classList.add('goal')
+    this.toastEl.prepend(icon('tick', 'pill'))
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer)
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), GOAL_TOAST_MS)
   }
 
   /** Where the toast sits, so that it never lies over something to press (DECISIONS.md 273). With
@@ -2123,8 +2243,18 @@ export class App {
    *  beside it. */
   private placeToast() {
     const t = this.toastEl.style
-    t.removeProperty('bottom'); t.removeProperty('left'); t.removeProperty('max-width')
-    if (!this.sheetShowing() || isFullScreenSheet(this.sheet)) return
+    t.removeProperty('bottom'); t.removeProperty('left'); t.removeProperty('max-width'); t.removeProperty('top')
+    if (!this.sheetShowing()) return
+    // on the settlement screen it stands under the header, over the top of the ring's picture: above
+    // the bar it lay over the stock numbers, which are what a player is reading there
+    if (isFullScreenSheet(this.sheet)) {
+      if (this.root.classList.contains('landscape')) return
+      const head = this.sheetEl.querySelector('.st-head') as HTMLElement | null
+      const figs = this.sheetEl.querySelector('.st-figs, .st-note') as HTMLElement | null
+      const under = Math.max(head ? head.offsetTop + head.offsetHeight : 0, figs ? figs.offsetTop + figs.offsetHeight : 0)
+      if (under > 0) { t.top = `${Math.round(under + TOAST_GAP_PX)}px`; t.bottom = 'auto' }
+      return
+    }
     if (this.root.classList.contains('landscape')) {
       const free = this.root.clientWidth - this.sheetEl.offsetWidth
       t.left = `${Math.round(free / 2)}px`
@@ -2146,7 +2276,7 @@ export class App {
     this.runFrom = null
     const passed = s.turn - from
     if (passed < 1) return
-    const order: DispatchKind[] = ['build', 'growth', 'event', 'war', 'rival', 'predecessor', 'company', 'loss', 'resolved']
+    const order: DispatchKind[] = ['goal', 'build', 'growth', 'event', 'war', 'rival', 'predecessor', 'company', 'loss', 'resolved']
     // the same line on several turns is one line, saying on how many
     const seen = new Map<string, { d: (typeof s.dispatch)[number]; n: number }>()
     for (const d of s.dispatch) {
@@ -2164,7 +2294,9 @@ export class App {
     const line = (lead: SVGSVGElement | null, text: string, cls = '') => h('div', { class: 'line led ' + cls }, lead, h('span', {}, text))
     clear(this.runEl)
     const main = h('div', { class: 'card-main' },
-      h('div', { class: 'card-title' }, passed === 1 ? 'What the turn brought' : `${passed} turns ran on by themselves`),
+      // by the turn it has come to, which the counter at the top shows: "2 turns ran on" did not
+      // match it, because the turn the player ended was one of them
+      h('div', { class: 'card-title' }, passed === 1 ? 'What the turn brought' : `What ${passed} turns brought, to turn ${s.turn}`),
       ...(shown.length ? shown.map(({ d, n }) => line(dispatchIcon(s, d.kind, d.text, 'pill'), n > 1 ? `${d.text.replace(/\.$/, '')}, on ${n} turns.` : d.text)) : [h('div', { class: 'line quiet' }, 'Nothing came of note.')]),
       more > 0 ? h('div', { class: 'line more' }, `And ${plural(more, 'more thing')} in the dispatch.`) : null,
       why === 'touch' ? line(null, 'Stopped at your touch.', 'stop')

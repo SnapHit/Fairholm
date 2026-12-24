@@ -237,6 +237,12 @@ const QUEUE_ICONS: Record<string, IconName> = {
   ultimatum: 'ultimatum',
 }
 
+/** The goals of the ladder (src/sim/guide.ts), by the icon that leads each one's card. */
+const GOAL_ICONS: Record<string, IconName> = {
+  ashore: 'sail', fed: 'food', building: 'frame', coast: 'sail', cargo: 'crate', shop: 'linen', newcomer: 'colonist', second: 'banner',
+  made: 'crate', met: 'map', agreement: 'treaty', grow: 'colonist', tooling: 'tooling', demand: 'coin', signatory: 'seal',
+}
+
 /** The first good a sentence names, gold aside: in a sentence gold is as often money as the good. */
 function goodNamed(text: string): GoodId | null {
   for (const m of text.toLowerCase().matchAll(/[a-z]+/g)) if (m[0] !== 'gold' && isGood(m[0])) return m[0]
@@ -256,6 +262,9 @@ function bannerFor(s: GameState, charter: number | null, size: IconSize): SVGSVG
 export function queueIcon(s: GameState, group: string, key: string, size: IconSize = 'tile'): SVGSVGElement | null {
   if (group === 'dumping') { const g = key.split(':')[1]; if (g && isGood(g)) return icon(g, size) }
   if (group === 'tense' || group === 'warning') return bannerFor(s, Number(key.split(':')[1]), size)
+  // the goal the player is on, by what it is about; a boat's own card wears a sail, not a person
+  if (key.startsWith('goal:')) return icon(GOAL_ICONS[key.slice(5)] ?? 'sprout', size)
+  if (group === 'unitIdle') { const u = s.units.find(x => `unitIdle:${x.id}` === key); if (u && (u.kind === 'lighter' || u.kind === 'trader' || u.kind === 'cutter' || u.kind === 'raider' || u.kind === 'lander')) return icon('sail', size) }
   const name = QUEUE_ICONS[group]
   return name ? icon(name, size) : null
 }
@@ -263,6 +272,7 @@ export function queueIcon(s: GameState, group: string, key: string, size: IconSi
 /** What leads a line of the dispatch: the good it names where it is about goods, the letter for
  *  passage and Word, the seal for a signature, the flame for the declaration, else its kind's. */
 export function dispatchIcon(s: GameState, kind: DispatchKind, text: string, size: IconSize = 'tile'): SVGSVGElement | null {
+  if (kind === 'goal') return icon('tick', size)
   if (/passage|\bWord\b/.test(text)) return icon('word', size)
   if (/\bsignator|\bsigned\b|\bsigns\b/i.test(text)) return icon('seal', size)
   if (/declar/i.test(text) && kind !== 'war') return icon('resolve', size)

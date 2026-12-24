@@ -33,6 +33,8 @@ const OTHER_ICONS = [
   // the art session's: the standing mark, a pledge of ships, a guide, joining, a gift, and word with a
   // deadline (build brief "diplomacy and conquest", section 5)
   'standing', 'pledge', 'guide', 'joining', 'gift', 'ultimatum',
+  // a goal met (src/sim/guide.ts)
+  'tick',
 ] as const
 
 export type IconName = GoodId | typeof OTHER_ICONS[number]

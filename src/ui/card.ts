@@ -171,7 +171,9 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
       const site = siteReport(s, u.tile)
       // inside a line agreed with a charter, founding breaks it: said before, not after (DECISIONS.md 215)
       const crossed = lineCrossedAt(s, u.tile)
-      bits.push(crossed ? `here is inside the line agreed with ${crossed.name}: founding breaks it` : `here: ${site.words}`)
+      // good ground under their feet is the news: it leads the line, and the hold is not asked for
+      if (!crossed && !site.poor && !u.order) { const k = bits.findIndex(b => b.startsWith('hold ')); if (k >= 0) bits.splice(k, 1); bits.unshift(`good ground here: ${site.words}`) }
+      else bits.push(crossed ? `here is inside the line agreed with ${crossed.name}: founding breaks it` : `here: ${site.words}`)
       if (site.poor || crossed) card.warn = true
       actions.push(button('Found here', () => { void app.found(u.id, u.tile) }, 'go'))
     }

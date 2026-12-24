@@ -17,6 +17,7 @@ import { signatoryList, signatoryCost } from '../sim/grievance'
 import { predecessorStore, offerTerms } from '../sim/predecessors'
 import { term, TERMS, goodAbout } from './glossary'
 import { settlementProblems } from '../sim/problems'
+import { ladder } from '../sim/guide'
 import { h, button, row, muted, fmt, signed, plural } from './dom'
 import { TERRAIN_WORDS, FOREST_WORDS, PRIME_WORDS, tileLook, tileWords } from '../render/tiles'
 import {
@@ -72,6 +73,8 @@ export type SheetSpec =
   | { kind: 'crewOffer'; crew: number }
   | { kind: 'authoring' }
   | { kind: 'menu' } | { kind: 'newgame' } | { kind: 'intent' } | { kind: 'settings' }
+  /** The choices of the card the next step is about, put up to pick from (src/sim/guide.ts). */
+  | { kind: 'step'; key: string }
 
 // One place each of these becomes a word: the goods in src/ui/selectors.ts, the ground in
 // src/render/tiles.ts. A new good or terrain with no entry is then obvious rather than undefined.
@@ -176,6 +179,7 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'menu': return menuSheet(app, s)
     case 'newgame': return newGameSheet(app, s)
     case 'intent': return intentSheet(app, s)
+    case 'step': return stepSheet(app, spec.key)
     case 'settings': return settingsSheet(app, s)
     case 'group': return groupSheet(app, spec.group)
     case 'problems': return problemsSheet(app, s, spec.settlement)
@@ -1508,10 +1512,49 @@ function newGameSheet(app: App, s: GameState): HTMLElement {
     row(button('Begin', () => app.newGame({ size, shape, difficulty }), 'primary')))
 }
 
+/** The goal the player is on, in full: what it is, why it is worth doing, how far along, the step
+ *  where there is one, and the rungs of the ladder met and to come (src/sim/guide.ts). Once the
+ *  ladder is climbed the goal is the player's own to write, as it always was. */
 function intentSheet(app: App, s: GameState): HTMLElement {
-  const input = h('input', { type: 'text', value: s.intent, maxlength: 80 }) as HTMLInputElement
-  return h('div', { class: 'panel' }, header(app, [T(app, 'intent', 'Objective')]), input,
-    row(button('Keep', () => { if (app.dispatch({ t: 'setIntent', text: input.value.trim() || s.intent })) app.back() }, 'primary')))
+  const next = app.next
+  const goal = next.goal
+  const panel = h('div', { class: 'panel goal-sheet' }, header(app, 'What you are doing'))
+  if (goal.id === 'charter') {
+    const input = h('textarea', { rows: '3', maxlength: '120' }, s.intent) as HTMLTextAreaElement
+    panel.append(
+      h('p', { class: 'goal-words' }, s.intent),
+      h('p', { class: 'muted' }, goal.why),
+      section('In your own words', input, row(button('Keep', () => { if (app.dispatch({ t: 'setIntent', text: input.value.trim() || s.intent })) app.back() }, 'primary'))),
+    )
+  } else {
+    panel.append(
+      h('p', { class: 'goal-words' }, goal.words, goal.progress ? h('span', { class: 'prog' }, ` · ${goal.progress}`) : null),
+      h('p', { class: 'muted' }, goal.why),
+    )
+    const card = next.card && next.card.key.startsWith('goal:') ? next.card : null
+    if (card) panel.append(h('p', {}, app.withTerms(card.body)))
+    if (card && card.step) panel.append(row(button(card.step.label, () => { app.closeSheet(); app.takeStep() }, 'primary')))
+    else if (goal.waiting) panel.append(h('p', { class: 'muted' }, 'It is under way. Nothing more is needed from you for it this turn.'))
+  }
+  const rungs = ladder(s).filter(r => r.state !== 'later')
+  if (rungs.length) panel.append(section('So far', ...rungs.map(r => h('div', { class: 'line led goal-rung ' + r.state },
+    r.state === 'met' ? icon('tick', 'pill') : h('span', { class: 'dot' }),
+    h('span', {}, r.words, r.state !== 'met' && r.progress ? h('span', { class: 'muted' }, ` · ${r.progress}`) : null),
+  ))))
+  return panel
+}
+
+/** The choices of the card the next step is about: each with what it brings, one tap each, and the
+ *  whole catalogue behind them for whoever wants it. */
+function stepSheet(app: App, key: string): HTMLElement {
+  const it = [...app.queue.shown, ...app.queue.folded].flatMap(g => g.items).find(x => x.key === key)
+  if (!it) return app.renderQueue()
+  const panel = h('div', { class: 'panel step-sheet' }, header(app, it.title), h('p', { class: 'lead' }, app.withTerms(it.body)))
+  const answers = h('div', { class: 'card-actions answers' })
+  for (const c of it.choices) answers.append(h('button', { class: 'answer', type: 'button', onClick: () => { if (app.dispatch(c.action as Action, c.label)) app.closeSheet() } }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
+  panel.append(answers)
+  if (it.opens === 'build' && it.settlement !== undefined) panel.append(row(button('See everything it could build', () => app.open({ kind: 'build', settlement: it.settlement! }), 'small ghost')))
+  return panel
 }
 
 function groupSheet(app: App, group: string): HTMLElement {

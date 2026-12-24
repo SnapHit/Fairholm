@@ -34,6 +34,12 @@ export interface RunnerHost {
   queue: DerivedQueue
   /** Whether turns may run on at all: the setting, the game not over, not a rig driving the game. */
   allowed(): boolean
+  /** Whether the opening is still being led by the next step (src/sim/guide.ts). While it is, a quiet
+   *  turn never ends itself: every turn of the opening is the player's (DECISIONS.md 296). */
+  led(): boolean
+  /** Whether turns may go by without the player now: while the opening is led, only while somebody
+   *  of theirs is on the way somewhere and no next step waits. */
+  mayRunOn(): boolean
   /** Whether the screen is at rest: no sheet or screen up, no move being drawn, nothing being aimed. */
   atRest(): boolean
   /** End the turn as the button does, on the runner's behalf. */
@@ -95,6 +101,9 @@ export class TurnRunner {
   acted() {
     if (!this.host.allowed()) return
     if (this.seen !== null) return
+    // while the opening is led a quiet turn waits for the player: two testers saw twenty turns go by
+    // on four touches, and neither had made a decision about their own town
+    if (this.host.led()) return
     this.quiet = true
     this.dueAt = null
     this.ensureTicking()
@@ -102,7 +111,7 @@ export class TurnRunner {
 
   /** The player ended a turn, with the queue as it stood when they did: the run carries on. */
   ended(seen: Set<string>) {
-    if (!this.host.allowed()) { this.stop(); return }
+    if (!this.host.allowed() || !this.host.mayRunOn()) { this.stop(); return }
     this.quiet = false
     this.seen = seen
     this.dueAt = null
@@ -146,6 +155,9 @@ export class TurnRunner {
       return
     }
     const q = this.host.queue
+    // during the opening a run lasts only while somebody is on the way somewhere: it stops when they
+    // get there, or when there is a next step to take
+    if (this.seen !== null && !this.host.mayRunOn()) { this.stopped(null); return }
     if (this.seen !== null) {
       const why = stopper(q, this.seen)
       if (why) { this.stopped(why); return }

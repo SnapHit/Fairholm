@@ -84,7 +84,9 @@ body {
   padding-right: calc(var(--speaker) + var(--space-4));
 }
 #hud .status > * { white-space: nowrap; }
-#hud .status .clock { display: flex; align-items: center; gap: var(--space-5); flex: 0 1 auto; min-width: 0; }
+/* the clock gives up the end of its words before the purse is pushed onto a line of its own: with
+   "the turn of the leaf" the purse wrapped onto the map on a phone held upright */
+#hud .status .clock { display: flex; align-items: center; gap: var(--space-5); flex: 1 1 7rem; min-width: 0; }
 #hud .status .when { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #hud .status .purse { display: flex; gap: var(--space-6); }
 #hud .status .term { color: var(--ink); }
@@ -231,7 +233,7 @@ body {
   border: var(--line-hair) solid var(--line); border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-3);
 }
-#queuebar .quiet { color: var(--ink-dim); }
+#queuebar .quiet { color: var(--ink-dim); background: none; padding: 0; margin: 0; border-radius: 0; }
 
 /* ---- the slim card: a chosen unit or tile, in the queue bar's place --------------------------- */
 #queuebar.carded {
@@ -274,6 +276,27 @@ body {
 /* while a move is drawn the card's controls wait for it; End turn never does */
 #queuebar.held .uc-head .btn, #queuebar.held .uc-actions .btn:not(.end) { pointer-events: none; }
 .btn.go { background: var(--accent-soft); border-color: var(--accent); font-weight: var(--weight-strong); }
+/* ---- the next step (DECISIONS.md 291): while the opening is led, the orange button is the step, on
+   a row of its own under the card, with End turn beside it, plain and always there. Its words may
+   take a second line on a narrow phone rather than be cut. Laid out to survive a face a tenth wider */
+#queuebar.led { flex-direction: column; align-items: stretch; gap: var(--space-3); padding-top: var(--space-3); }
+#queuebar.led .top { min-height: var(--control-h); }
+#queuebar .step-row { display: flex; align-items: stretch; gap: var(--space-4); min-width: 0; }
+#queuebar .step-row .btn { padding: var(--space-3) var(--space-5); min-height: var(--tap-min); line-height: var(--leading-tight); }
+#queuebar .step-row .btn.step { flex: 1; min-width: 0; text-wrap: balance; }
+#queuebar .btn.end.plain { background: transparent; color: var(--ink); }
+#queuebar .uc-actions .btn.step { flex: none; }
+#queuebar .top .mark.goal { background: var(--accent); }
+#hud .intent .prog { color: var(--ink-dim); white-space: nowrap; }
+/* a goal met, in the toast's place: its line and a tick */
+#toast.goal { border-color: var(--chance); border-radius: var(--radius-lg); align-items: center; }
+#toast.goal .ic { flex: none; }
+/* the goal's own sheet: the ladder so far, met with a tick, the one in hand with a dot */
+.goal-sheet textarea { width: 100%; font: inherit; color: var(--ink); background: var(--surface-raised); border: var(--line-hair) solid var(--line); border-radius: var(--radius-md); padding: var(--space-4); resize: none; }
+.goal-rung { justify-content: flex-start; gap: var(--space-4); }
+.goal-rung .dot { flex: none; width: var(--ic-pill); height: var(--ic-pill); border-radius: var(--radius-pill); border: var(--line-hair) solid var(--line); box-sizing: border-box; }
+.goal-rung.now .dot { background: var(--accent); border-color: transparent; }
+.goal-rung.met { color: var(--ink-dim); }
 
 /* ---- sheets slide over the map and go away ----------------------------------------------------- */
 #scrim { position: absolute; inset: 0; z-index: 5; background: var(--surface-scrim); display: none; }
@@ -302,7 +325,8 @@ body {
 #sheet .body {
   overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   /* the queue bar stays over every sheet, so the turn is always one tap away */
-  padding-bottom: calc(var(--bar-h) + var(--safe-bottom) + var(--space-6));
+  /* (as tall as the bar stands now: with the next step on a row of its own it is taller) */
+  padding-bottom: calc(var(--bar-cover, calc(var(--bar-h) + var(--safe-bottom))) + var(--space-6));
 }
 /* a first meeting stands taller, so its answers are all in view over the bar (DECISIONS.md 216) */
 #sheet.tall, #sheet.fallen { max-height: var(--sheet-tall-h); }
@@ -1223,9 +1247,9 @@ input[type=text] {
   #fullscreen, #fullscreen::after { animation: none; }
   #fullscreen::after { box-shadow: 0 0 0 var(--fs-ring) var(--fs-glow), 0 0 var(--fs-glow-blur) var(--fs-glow); }
 }
-#app.fs-offer:not(.landscape) #sheet:not(.full) .body {
-  padding-bottom: calc(var(--bar-h) + var(--safe-bottom) + var(--space-6) + var(--tap-min) + var(--space-5));
-}
+/* over a half sheet it stood on the last row of buttons until the sheet was scrolled to its end, and
+   was hit by mistake: while a sheet is up it waits, and comes back with the map (DECISIONS.md 297) */
+#app:not(.landscape) #sheet.open:not(.full) ~ #fullscreen { visibility: hidden; }
 #app.fs-offer:not(.landscape) #sheet.full .st-head { padding-left: calc(var(--space-4) + var(--safe-left) + var(--tap-min) + var(--space-2)); }
 #app:not(.landscape) #sheet.full.open ~ #fullscreen {
   left: calc(var(--space-4) + var(--safe-left)); top: calc(var(--space-2) + var(--safe-top)); bottom: auto;

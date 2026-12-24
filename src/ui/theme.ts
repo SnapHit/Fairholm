@@ -126,6 +126,8 @@ export const AUTO_TURN_PAUSE_MS = 800
 export const RUN_SUMMARY_LINES = 4
 /** How long it stays before it goes by itself (decision 205). */
 export const RUN_SUMMARY_MS = 7000
+/** How long a goal met stays in the toast's place, with its tick. */
+export const GOAL_TOAST_MS = 6000
 /** The longest title the queue bar shows whole on a phone; a problem past it shows its short form
  *  and its settlement, or the short form alone (decision 196). */
 export const BAR_TITLE_CHARS = 30

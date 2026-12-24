@@ -191,11 +191,35 @@ const assign = await page.evaluate(() => {
  *  turn: with one open the orange button reads Answer and ends nothing (DECISIONS.md 210), so a turn
  *  with a meeting open is not a quiet turn. Returns how many were answered. */
 const answerMeetings = () => page.evaluate(() => { const a = window.fairholm; let n = 0; while (a.meetingOpen() !== null && n < 6) { a.answerMeeting(0); n++ } a.closeSheet(); return n })
-/** End the turn with a tap on the orange button, and wait until the turn has moved on. */
+/** Take the next step for as long as the orange button offers one, as a player who presses it would
+ *  (DECISIONS.md 291): one tap where it is an action, the first of the choices where it puts some up,
+ *  and where it only shows where to hold, the move it shows, made through the game's own move. Ends
+ *  when the orange button is End turn, or after a few steps. Returns the words of the steps taken. */
+const takeSteps = () => page.evaluate(async () => {
+  const a = window.fairholm
+  const taken = []
+  for (let k = 0; k < 8; k++) {
+    while (a.meetingOpen() !== null) a.answerMeeting(0)
+    const b = a.next.button
+    if (!b) break
+    taken.push(b.label)
+    const before = JSON.stringify([a.state.settlements.map(x => [x.buildQueue, x.colonists.map(c => c.job)]), a.state.units.map(u => [u.tile, u.order, u.path.length]), a.state.charters[0].gold, a.sheet.kind])
+    if (b.does.kind === 'show') { if (!(await a.moveTo(b.does.unit, b.does.tile))) break }
+    else if (b.does.kind === 'choose' || b.does.kind === 'card') { const c = a.next.card?.choices[0]; if (!c || !a.dispatch(c.action, c.label)) break }
+    else if (b.does.kind === 'act' && b.does.action.t === 'found') { if (!(await a.found(b.does.action.unit, b.does.action.tile, true))) break }
+    else a.takeStep()
+    a.closeSheet()
+    if (JSON.stringify([a.state.settlements.map(x => [x.buildQueue, x.colonists.map(c => c.job)]), a.state.units.map(u => [u.tile, u.order, u.path.length]), a.state.charters[0].gold, a.sheet.kind]) === before) break
+  }
+  a.deselect()
+  return taken
+})
+/** End the turn with a tap on End turn, and wait until the turn has moved on. While the opening is
+ *  led the orange button may be the next step, with End turn beside it, plain and always there. */
 const tapEndTurn = async () => {
   await answerMeetings()
   const before = await page.evaluate(() => window.fairholm.state.turn)
-  await page.locator('#queuebar .btn.primary').tap()
+  await page.locator('#queuebar .btn.end').tap()
   await page.waitForFunction((t) => window.fairholm.state.turn > t, before, { timeout: 5000 }).catch(() => {})
   await page.waitForFunction(() => !window.fairholm.scene.moving, null, { timeout: 10000 }).catch(() => {})
 }
@@ -206,14 +230,17 @@ await page.evaluate(() => window.fairholm.closeSheet())
 await tapEndTurn()
 const after = await page.evaluate(() => { const st = window.fairholm.state.settlements.find(x => x.owner === 0); return { turn: window.fairholm.state.turn, produced: st.lastProduced, stock: st.stock } })
 check('4 worker assigned, output next turn', after.turn === foundedOn + 1 && Object.values(after.produced).some(v => v > 0), JSON.stringify({ assigned, produced: after.produced }))
-// 5: a quiet turn is one tap. Any first meeting is answered first, the button is read to be End
-// turn, and one tap on it moves the turn on by one
+// 5: a quiet turn is one tap. Any first meeting is answered first and the next steps are taken, as
+// the orange button offers them (the first building, the boat); then nothing needs the player, the
+// orange button is read to be End turn, and one tap on it moves the turn on by one
 const met = await answerMeetings()
+const steps = await takeSteps()
+await page.waitForTimeout(300)
 const quiet = await page.evaluate(() => ({ turn: window.fairholm.state.turn, label: document.querySelector('#queuebar .btn.primary')?.textContent, meeting: window.fairholm.meetingOpen() }))
 await page.locator('#queuebar .btn.primary').tap()
 await page.waitForFunction((t) => window.fairholm.state.turn > t, quiet.turn, { timeout: 5000 }).catch(() => {})
 const t3 = await page.evaluate(() => window.fairholm.state.turn)
-check('5 a turn is one tap', quiet.label === 'End turn' && quiet.meeting === null && t3 === quiet.turn + 1, JSON.stringify({ ...quiet, after: t3, meetingsAnswered: met }))
+check('5 a turn is one tap', quiet.label === 'End turn' && quiet.meeting === null && t3 === quiet.turn + 1 && steps.length > 0, JSON.stringify({ ...quiet, after: t3, meetingsAnswered: met, steps }))
 // 6: consign and watch the price fall
 const consignRes = await page.evaluate(() => {
   const a = window.fairholm
@@ -339,6 +366,10 @@ let runOn = {}
 const runs = []
 for (let attempt = 0; attempt < 4; attempt++) {
   await answerMeetings()
+  // while the opening is led a run lasts only while somebody is on the way and no next step waits
+  // (DECISIONS.md 296), so the steps on offer are taken first, as a player would take them
+  await takeSteps()
+  await page.waitForFunction(() => !window.fairholm.scene.moving && !window.fairholm.scene.beaching, null, { timeout: 15000 }).catch(() => {})
   runSetup = await sendBoat()
   if (!runSetup.ok) break
   await page.waitForFunction(() => !window.fairholm.scene.moving, null, { timeout: 10000 }).catch(() => {})
