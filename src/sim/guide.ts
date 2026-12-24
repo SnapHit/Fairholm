@@ -634,6 +634,9 @@ export function ladder(s: GameState): { id: GoalId; words: string; state: 'met' 
  *  it, and the goals go on in the line at the top. */
 export function led(s: GameState): boolean {
   if (!ladderOn(s)) return false
+  // and while anybody is still asleep in the ship: who to wake is the orange button's to offer until
+  // the last of them is down or gone, or somebody who presses only that would leave them aboard (SHIP-10)
+  if (asleep(s) > 0) return true
   return RUNGS.slice(0, C.guide.openingRungs).some(r => !reached(s, r.id) && !r.done(s) && (r.open(s) || !!r.soon?.(s)))
 }
 
@@ -725,6 +728,9 @@ export function nextStep(s: GameState, q: DerivedQueue): NextStep {
   for (const g of q.shown) {
     const it = g.items[0]
     if (!it) continue
+    // a goal past the opening is never the orange button's: it is read in the line at the top and
+    // taken from its card, as it is once the opening is over
+    if (g.group === 'aim') continue
     if (g.group === 'firstMeeting' && it.party !== undefined) {
       return { goal, led: true, card: it, button: { label: `Meet ${it.title.replace(/ wants a word$/, '')}`, does: { kind: 'meet', party: it.party } } }
     }

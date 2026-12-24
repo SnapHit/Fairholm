@@ -143,7 +143,7 @@ export function wakeCard(s: GameState): Omit<QueueItem, 'key' | 'group' | 'type'
   if (problem.kind !== 'food') return null
   const fix = foodFix(s, st)
   return fix ? {
-    title: `No food to spare at ${st.name}`, settlement: st.id, tile: st.tile, opens: 'settlement',
+    title: 'Nobody can be woken: no food to spare', settlement: st.id, tile: st.tile, opens: 'settlement',
     body: `${asleep} Nobody can be woken while ${st.name} grows no more food than it eats. One more on food, and one more can come down.`,
     choices: [fix], step: { label: fix.label },
   } : null

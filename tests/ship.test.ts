@@ -76,7 +76,7 @@ describe('the ship overhead', () => {
       expect(wakeProblem(s)?.kind).toBe('food')
       expect(() => applyAction(s, { t: 'wake', sleeper: offered(s)[0].id })).toThrow(/food/)
       const card = wakeCard(s)
-      expect(card?.title).toMatch(/No food to spare/)
+      expect(card?.title).toMatch(/no food to spare/)
       expect(card?.choices[0]?.label).toBe('Put someone on food')
     }
   })

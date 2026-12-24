@@ -106,7 +106,7 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
     // a mounted warden's name with its article is a word too long for the card beside its moves
     // (and the one boat the lander carried is "your boat" until there is another: nobody new knows
     // what a lighter is)
-    title: u.kind === 'mountedWarden' ? 'Mounted warden' : u.kind === 'lighter' && s.units.filter(x => x.owner === 0 && isHull(x.kind) && x.kind !== 'lander').length === 1 ? 'Your boat' : unitLabel(u.kind),
+    title: u.kind === 'colonist' && u.colonist?.name ? u.colonist.name : u.kind === 'mountedWarden' ? 'Mounted warden' : u.kind === 'lighter' && s.units.filter(x => x.owner === 0 && isHull(x.kind) && x.kind !== 'lander').length === 1 ? 'Your boat' : unitLabel(u.kind),
     // the lander's tag is its aboard count, and a tap on it chooses the next one off; everything
     // else wears its moves
     tag: lander ? `${u.aboard.length} aboard, ${plural(u.moves, 'move')}` : `${u.moves}/${maxMoves(u)} moves`,
@@ -206,7 +206,7 @@ export function passengerCard(app: App, s: GameState, lander: Unit): Card {
   const r = app.route && app.route.unit === lander.id && ('ashore' in app.route || !app.route.ok) ? app.route : null
   const actions: HTMLElement[] = []
   const card: Card = {
-    title: next ? `${personTitle(next)}, aboard` : 'No one aboard',
+    title: next ? `${next.name ?? personTitle(next)}, aboard` : 'No one aboard',
     tag: null,
     line: app.shoreMarks().length > 1 ? 'Tap a ring to choose where they step off.' : 'They step off onto the marked shore.',
     warn: false,
