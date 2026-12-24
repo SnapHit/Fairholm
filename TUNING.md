@@ -442,6 +442,32 @@ has been sent. The player should feel it on the first big sale.
 
 ---
 
+## The moments are too slow, too quick, or look cheap
+
+Everything is in `C.feel.moments`. Nobody who set these has watched them on a phone: they were set from
+strips of frames (`scripts/moments.mjs`, MOMENT-1 to MOMENT-9 in `DECISIONS.md`). Watch on a phone, at the
+zoom you play at, with the sound on. Run the script after any change; it fails when the map does not
+come to rest.
+
+| What you see | The lever | Where | Which way | What else moves |
+|---|---|---|---|---|
+| A turn's pictures hold your eye too long | The whole | `withinMs` | Lower | Each is pressed closer to the last, down to `pressTo` |
+| A building goes up too slowly, or snaps | Its length, or when the walls reach the ridge | `built.ms`, `built.riseTo` | | The hammer's place in it, `built.soundMs` |
+| The first settlement's other buildings crowd the first | When they begin | `built.othersFrom`, `built.othersLong` | Raise the first | |
+| The lander's steam is too much, or a blob | The cloud | `craft.steam.thick`, `.puff`, `.reach`, `.puffs` | Lower `thick` first | A thinner cloud no longer hides the lander arriving: raise `cargoUp.thereFrom` with it |
+| The lander is too big on the water | Its size | `craft.scale` | Lower | The cloud's reach should follow |
+| It leaves too suddenly, or hangs | When it lifts and when it is out | `cargoUp.liftFrom`, `cargoUp.outBy` | | |
+| Somebody walking is hard to see | The figure | `walk.figure` | Raise | Past 1.5 it is larger than the cabin |
+| They walk too short a way | The way wanted | `walk.from`, `walk.far` | Raise | More places will have no open way that long, and count them at once: `walk.least` |
+| The purse counts too long | The count | `purse.upMs`, `purse.coinMs` | Lower | The coins' sound is at the count's start |
+| Coins for every small sum | The least that sends coins | `purse.coinsFrom` | Raise | |
+| The ship's light is over too soon | Its length | `light.ms` | Raise, to 2500 at most | A test holds it there |
+| The map goes too dark under it | The veil | `light.dark` | Lower | |
+| A run of turns flickers at the top | The count in a run | `purse.runMs` | Lower | |
+
+Safe to change without a test: every time and share in the block. Keep `withinMs` at 1500, which the
+brief sets and a test holds, and each moment's own `ms` at or under it, but for the light.
+
 ## The sounds are too loud, too quiet, or wrong
 
 Everything is in `C.feel.sound`. Nobody who set these could hear them: they were set by measurement

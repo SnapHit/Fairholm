@@ -197,6 +197,30 @@ Added with the finds (`DECISIONS.md` 323 to 333). In the order I would worry:
 - **A game loaded from before this phase gets what unexplored ground is left.** Late in a game that
   is a few finds in corners, and the first landing may be a long way from where anybody landed
 
+### The moments, which nobody has watched on a phone
+
+Added 25 December 2026 with the moments (MOMENT-1 to MOMENT-9 in `DECISIONS.md`). In the order I would
+worry:
+
+1. **Whether they look made.** Every one was judged from strips of still frames drawn by a software
+   renderer, never in motion at sixty frames a second. The lander's cloud is the likeliest to look like a
+   cartoon; the walls climbing a frame are the likeliest to look like a wipe. The owner's film
+   (`shots/moments/Fairholm moments.mp4`) is the only test
+2. **What they cost on a cheap phone.** A moment on the map draws the whole map sharp for a second and a
+   half, as the first lander's steam does for fourteen. The rig counts draw calls and its own time, which
+   are small; it cannot say what a full frame costs on a phone's graphics chip. If a moment stutters,
+   draw it at the moving resolution: in `Scene.startLoop`, count `playing === 'map'` as moving
+3. **Which paintings a settlement shows changed** (MOMENT-2), for every place and every rival, so that a
+   frame and its building share a place. A place that looked one way on 24 December may show a different
+   two of its buildings now
+4. **A settlement's pictures laid again in the middle of a building going up** (any action does it) are
+   found again by where they stand. A place whose layout changes in that second and a half would lose the
+   picture, not the building
+5. **The ship's stand in mark** is put into the top strip by the moments, not by the strip's own code. If
+   the strip's clock is rearranged, look at `standIn` in `src/ui/moments.ts`
+6. **The film's sounds are laid where the game asked for them on this machine**, where a turn takes a
+   tenth of a second to work out. On a phone they are nearer the pictures, not further
+
 ### The sounds, which nobody who built them has heard
 
 Added 24 December 2026 with the sounds (`DECISIONS.md` 300 to 308). In the order I would worry:

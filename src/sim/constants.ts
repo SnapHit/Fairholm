@@ -1311,20 +1311,26 @@ export const C = {
       /** The lander that takes cargo: how large it is drawn against the one that carried the
        *  settlement's people, and how much larger as it nears the eye; how many tiles off the place
        *  it lies, at the least and the most; how far its shadow slides from under it, in tiles, and
-       *  how dark that is. And its steam, which is the picture: how many plumes are laid out round
-       *  it, how large and how strong against the first lander's, and how far along their way the
-       *  puffs stand as the cloud begins and as it ends, as shares of a puff's life. */
-      craft: { scale: 0.72, grow: 0.35, off: [2, 3] as [number, number], shadowSlide: 1.5, shadow: 0.36, plumes: 6, cloud: 1.15, steam: 1.39, spreadFrom: 0.02, spreadTo: 0.3 },
-      /** Cargo going up to the ship overhead. How long; when the steam is a cloud; when the lander
-       *  is there in it; when it begins to lift and when it is out past the top of the picture;
-       *  when the cloud left on the water begins to thin; when the steam is heard, in
-       *  milliseconds; and how soon the next moment may begin. */
-      cargoUp: { ms: 1500, cloudBy: 0.3, thereFrom: 0.1, liftFrom: 0.34, outBy: 0.74, thinFrom: 0.6, soundMs: 100, nextMs: 500 },
+       *  how dark that is. And its steam, which is the picture: how many puffs make the cloud; how
+       *  far it billows either way and up and down the screen, in tiles; how large a puff grows; how
+       *  far the wind carries it; how long the last puff waits behind the first, as a share; how
+       *  thick it is; and the colours of its lit side and its shaded one. */
+      craft: {
+        scale: 0.72, grow: 0.35, off: [2, 3] as [number, number], shadowSlide: 1.5, shadow: 0.36,
+        steam: { puffs: 34, reach: [1.0, 0.44] as [number, number], puff: 0.78, wind: [0.2, -0.06] as [number, number], stagger: 0.5, thick: 0.92, lit: '#f7f3ea', shade: '#aebbc0' },
+      },
+      /** Cargo going up to the ship overhead. How long; when the first steam is thick enough to
+       *  hide where the lander came from, and the lander is there in it; how far toward the eye the
+       *  cloud then settles, to its waterline, in tiles; when it begins to lift
+       *  and when it is out past the top of the picture; when the cloud has billowed all the way
+       *  out, and when it begins to thin; when the steam is heard, in milliseconds; and how soon
+       *  the next moment may begin. */
+      cargoUp: { ms: 1500, cloudBy: 0.1, thereFrom: 0.13, steamLow: 0.34, liftFrom: 0.4, outBy: 0.72, grownBy: 0.8, thinFrom: 0.66, soundMs: 100, nextMs: 500 },
       /** A freight lander coming down, once the ship has gone. How long; when its shadow has come
-       *  and the lander enters at the top; when it is on the water, where the steam bursts; when
-       *  the steam begins to thin; when the lander has gone behind it; when it is heard; and how
-       *  soon the next may begin. */
-      freight: { ms: 1500, downFrom: 0.12, downTo: 0.5, thinFrom: 0.72, goneAt: 0.8, soundMs: 560, nextMs: 500 },
+       *  and the lander enters at the top; when it is on the water, where the steam bursts, and how
+       *  far toward the eye of the hull's middle that is, in tiles; when the cloud has billowed all the way out, and when it begins to thin; when the lander has
+       *  gone behind it; when it is heard; and how soon the next may begin. */
+      freight: { ms: 1500, downFrom: 0.12, downTo: 0.5, steamLow: 0.3, grownBy: 0.95, thinFrom: 0.82, goneAt: 0.78, soundMs: 560, nextMs: 500 },
       /** Somebody walking up from the shore. How long; how long a walk is wanted, the furthest
        *  off the place a shore is looked for, the least walk worth showing and where they stop, in
        *  tiles from the middle of the place; how high over the water ground is dry, and how far
@@ -1346,7 +1352,7 @@ export const C = {
        *  when it reaches the ship's mark and both go out, as shares; how long its tail is, as a
        *  share of its way; how small it is by the end; how much darker the map goes under it; and
        *  how far under the light its pool lies on the map, as a share of the screen's height. */
-      light: { ms: 2400, outside: 0.06, fromY: 0.7, bend: 0.3, lift: 0.1, slowing: 1.7, inTo: 0.08, passAt: 0.9, tail: 0.3, far: 0.4, dark: 0.24, poolUnder: 0.05 },
+      light: { ms: 2400, outside: 0.06, fromY: 0.7, bend: 0.3, lift: 0.1, slowing: 1.6, inTo: 0.08, passAt: 0.9, tail: 0.42, far: 0.35, dark: 0.3, poolUnder: 0.05 },
     },
   },
 

@@ -9,15 +9,16 @@
 //
 // What it costs, since this is for a phone:
 //
-// - **No shader program is compiled for a moment.** The pictures are the billboards' own program
-//   (billboards.ts), and the steam is the lander's plume (units.ts) with a clock and a strength of
-//   its own. The plume's program is otherwise let go whenever no lander is steaming, so a handful of
-//   plumes are made here once, before the scene is warmed, and kept for good
+// - **No shader program is compiled while one plays.** The pictures are the billboards' own program
+//   (billboards.ts). The lander's cloud of steam is the one program this file adds: the first
+//   lander's plume is a thin line of puffs off a stack, and a hull meeting the water wants a cloud
+//   with a lit side and a shaded one. Its mesh is made here once, before the scene is warmed, and
+//   kept for good, so it is compiled with everything else at the start and never in play
 // - **Nothing is rebuilt while one plays.** A building going up asks for the pictures to be laid once
 //   as it begins, so that its old painting can stand among the others in their order, and from then
 //   on a frame writes a handful of numbers into attributes that already exist
-// - **A frame of a moment is the map's own draw and at most eight small draw calls more**: the
-//   lander, its shadow and the plumes of its cloud
+// - **A frame of a moment is the map's own draw and at most three small draw calls more**: the
+//   lander, its shadow and its cloud, which is some thirty soft quads in one call
 //
 // Every number comes from C.feel.moments.
 
@@ -26,9 +27,9 @@ import { C } from '../sim/constants'
 import type { GameState } from '../sim/state'
 import type { Scene } from './scene'
 import type { Billboard } from './billboards'
-import { buildPlume, waterBillboard, drawnSize } from './units'
-import { buildBillboards } from './billboards'
-import { ARRIVAL, UNIT_SPRITE, LIGHT } from './look'
+import { waterBillboard, drawnSize } from './units'
+import { buildBillboards, quadGeometry } from './billboards'
+import { UNIT_SPRITE, LIGHT, hexRgb } from './look'
 
 const M = C.feel.moments
 
@@ -36,6 +37,45 @@ const M = C.feel.moments
  *  `end`, which leaves the map as the state has it. */
 export interface MapAct { draw(k: number): void; end(): void }
 
+// The cloud: soft round puffs that billow out from the hull every way, quick at first and then
+// slowly, growing as they go and drifting a little on the wind, each lit on the sun's side and
+// shaded on the other so that the whole has a body. One draw call.
+const CLOUD_VS = /* glsl */ `
+attribute vec4 aSeed;
+uniform float uGrow;
+uniform vec2 uReach;
+uniform vec2 uWind;
+uniform float uSize;
+varying vec2 vLocal;
+varying float vThere;
+void main() {
+  // each puff sets out a little after the last, so the cloud builds and is never all there at once
+  float g = clamp((uGrow - aSeed.z) / (1.0 - aSeed.z), 0.0, 1.0);
+  float out1 = 1.0 - pow(1.0 - g, 3.0);
+  vec2 c = vec2(cos(aSeed.x), sin(aSeed.x)) * uReach * aSeed.y * out1 + uWind * g;
+  float size = uSize * aSeed.w * mix(0.3, 1.0, sqrt(g));
+  vLocal = uv - 0.5;
+  vThere = smoothstep(0.0, 0.1, g) * (1.0 - 0.3 * g);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(c.x + vLocal.x * size, 0.0, c.y - vLocal.y * size, 1.0);
+}
+`
+const CLOUD_FS = /* glsl */ `
+precision highp float;
+uniform float uThick;
+uniform vec3 uLit;
+uniform vec3 uShade;
+uniform vec2 uSun;
+varying vec2 vLocal;
+varying float vThere;
+void main() {
+  float d = length(vLocal) * 2.0;
+  float a = smoothstep(1.0, 0.3, d) * vThere * uThick;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(mix(uShade, uLit, smoothstep(-0.75, 0.45, dot(vLocal * 2.0, uSun))), a);
+}
+`
+
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t))
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const band = (t: number, a: number, b: number) => smooth(Math.max(0, Math.min(1, (t - a) / Math.max(1e-6, b - a))))
 /** Fast away and slow to rest: a thing with weight being set down. */
@@ -64,20 +104,37 @@ export class MapMoments {
   private ghosts: Billboard[] = []
   private ghostValue = 1
   private mesh: THREE.InstancedMesh | null = null
-  /** The lander's steam: a handful of plumes laid out every way from it, kept for good. */
-  private steam: THREE.InstancedMesh[] = []
+  /** The lander's cloud of steam, kept for good. */
+  private cloud: THREE.Mesh
 
   constructor(private scene: Scene) {
-    for (let i = 0; i < M.craft.plumes; i++) {
-      const mesh = buildPlume([[0, 0]], scene.light)
-      const mat = mesh.material as THREE.ShaderMaterial
-      // a clock and a strength of its own, so it rises when its moment says and not with the turn's steam
-      mat.uniforms.uTime = { value: 0 }
-      mat.uniforms.uSteam = { value: 0 }
-      mesh.visible = false
-      scene.scene.add(mesh)
-      this.steam.push(mesh)
+    const S = M.craft.steam
+    const geo = new THREE.InstancedBufferGeometry().copy(quadGeometry() as THREE.InstancedBufferGeometry)
+    geo.instanceCount = S.puffs
+    const seed = new Float32Array(S.puffs * 4)
+    const frac = (v: number) => v - Math.floor(v)
+    for (let i = 0; i < S.puffs; i++) {
+      // laid out evenly over a disc by the golden angle, the near ones first so the far lie over them
+      seed[i * 4] = i * 2.39996
+      seed[i * 4 + 1] = Math.sqrt((i + 0.5) / S.puffs)
+      seed[i * 4 + 2] = frac(i * 0.381966) * S.stagger
+      seed[i * 4 + 3] = 0.62 + 0.38 * frac(i * 0.618034)
     }
+    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4))
+    const material = new THREE.ShaderMaterial({
+      vertexShader: CLOUD_VS, fragmentShader: CLOUD_FS,
+      uniforms: {
+        uGrow: { value: 0 }, uThick: { value: 0 }, uSize: { value: S.puff },
+        uReach: { value: new THREE.Vector2(S.reach[0], S.reach[1]) }, uWind: { value: new THREE.Vector2(S.wind[0], S.wind[1]) },
+        uLit: { value: new THREE.Color(...hexRgb(S.lit)) }, uShade: { value: new THREE.Color(...hexRgb(S.shade)) }, uSun: { value: new THREE.Vector2(-0.6, 0.6) },
+      },
+      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    })
+    this.cloud = new THREE.Mesh(geo, material)
+    this.cloud.frustumCulled = false
+    this.cloud.renderOrder = 1
+    this.cloud.visible = false
+    scene.scene.add(this.cloud)
   }
 
   // ---- what the scene asks ---------------------------------------------------------------------------
@@ -181,16 +238,12 @@ export class MapMoments {
     if (shadow) { shadow.setColorAt(0, new THREE.Color(0, 0, 0)); shadow.instanceColor!.needsUpdate = true; shadow.renderOrder = -0.5; sc.scene.add(shadow) }
     if (hull) { hull.renderOrder = 0; sc.scene.add(hull) }
     const size = piece ? drawnSize(piece, M.craft.scale) : { width: 1, height: 0.5 }
-    // The steam is the lander's own plume, a line of puffs that grow as they go, laid out from the
-    // middle of the hull every way at once: a cloud on the water round it
-    const mx = x + size.width * 0.06, mz = z - size.height * 0.12
-    this.steam.forEach((m, i) => {
-      const turn = (i / this.steam.length) * Math.PI * 2 + 0.4
-      m.rotation.set(0, turn, 0)
-      m.scale.set(M.craft.cloud, 1, M.craft.cloud)
-      // set out from round the hull, not from one point under it
-      m.position.set(mx + Math.cos(turn) * size.width * 0.16, 0, mz - Math.sin(turn) * size.height * 0.2)
-    })
+    // the cloud billows from the middle of the hull, where it meets the water
+    const cz = z - size.height * 0.1
+    this.cloud.position.set(x + size.width * 0.06, 0.06, cz)
+    const cu = (this.cloud.material as THREE.ShaderMaterial).uniforms
+    const sunAt = sc.light.uSunHoriz.value as THREE.Vector3
+    ;(cu.uSun.value as THREE.Vector2).set(sunAt.x, -sunAt.z)
     const fade = (m: THREE.InstancedMesh | null, v: number) => {
       const a = m?.geometry.getAttribute('aFade') as THREE.InstancedBufferAttribute | undefined
       if (a && (a.array as Float32Array)[0] !== v) { (a.array as Float32Array)[0] = v; a.needsUpdate = true }
@@ -212,28 +265,26 @@ export class MapMoments {
         if (hull) hull.renderOrder = high > 0.01 ? 2 : 0
         place(hull, 1 + Math.min(1, high * 2.5) * M.craft.grow, 0, -high * out)
         fade(hull, there ? 1 : 0)
-        const far = Math.min(1, high * 1.6)
+        const far = Math.min(1, high * 1.4)
         place(shadow, 1 + far * 0.3, -sun.x * far * M.craft.shadowSlide, -sun.z * far * M.craft.shadowSlide + 0.05, 0.55)
-        fade(shadow, there || high > 0 ? M.craft.shadow * (1 - far) : 0)
+        fade(shadow, there || high > 0 ? M.craft.shadow * (1 - 0.4 * far) * (1 - band(high, 0.6, 1)) : 0)
       },
       /** The shadow alone, before the lander is in the picture: `v` of it there, `far` from its place. */
       shadow: (v: number, far: number) => {
         place(shadow, 1 + far * 0.3, -sun.x * far * M.craft.shadowSlide, -sun.z * far * M.craft.shadowSlide + 0.05, 0.55)
-        fade(shadow, v * M.craft.shadow * (1 - 0.6 * far))
+        fade(shadow, v * M.craft.shadow * (1 - 0.4 * far))
       },
-      /** The cloud: how thick, and how far its puffs have gone out, nought to one. */
-      steam: (thick: number, spread: number) => {
-        this.steam.forEach((m, i) => {
-          const u = (m.material as THREE.ShaderMaterial).uniforms
-          m.visible = thick > 0.01
-          // each line of puffs a little out of step with the next, so the cloud has no spokes
-          u.uTime.value = (M.craft.spreadFrom + spread * (M.craft.spreadTo - M.craft.spreadFrom) + (i * 0.37) % 1) * ARRIVAL.plume.life
-          u.uSteam.value = thick * M.craft.steam
-        })
+      /** The cloud: how thick, how far it has billowed out, nought to one, and how far toward the
+       *  eye of the hull's middle it lies, in tiles: over the hull, or down at its waterline. */
+      steam: (thick: number, grown: number, low: number) => {
+        this.cloud.visible = thick > 0.01
+        this.cloud.position.z = cz + low
+        cu.uGrow.value = grown
+        cu.uThick.value = thick * M.craft.steam.thick
       },
       drop: () => {
         for (const m of [shadow, hull]) if (m) { sc.scene.remove(m); m.geometry.dispose(); (m.material as THREE.Material).dispose() }
-        for (const m of this.steam) m.visible = false
+        this.cloud.visible = false
       },
     }
   }
@@ -251,7 +302,8 @@ export class MapMoments {
         const high = gather(band(k, P.liftFrom, P.outBy))
         // it is on the water from the moment the first steam hides where it came from
         c.hull(high, k >= P.thereFrom && k < P.outBy)
-        c.steam(band(k, 0, P.cloudBy) * (1 - band(k, P.thinFrom, 1)), k)
+        // the first puff is over where the lander comes to be, and the cloud then settles round its waterline
+        c.steam(band(k, 0, P.cloudBy) * (1 - band(k, P.thinFrom, 1)), Math.sqrt(Math.min(1, k / P.grownBy)), P.steamLow * band(k, P.thereFrom, P.liftFrom))
       },
       end: () => { c?.drop(); c = null },
     }
@@ -271,8 +323,8 @@ export class MapMoments {
         if (k < P.downFrom) c.shadow(band(k, 0, P.downFrom), 1)
         else c.hull(high, k < P.goneAt)
         // nothing until the hull is nearly on the water; then all at once, and slowly away
-        const burst = band(k, P.downTo - 0.07, P.downTo + 0.05)
-        c.steam(burst * (1 - band(k, P.thinFrom, 1) * (k < P.goneAt ? 0.25 : 1)), band(k, P.downTo - 0.07, 1))
+        const from = P.downTo - 0.05
+        c.steam(band(k, from, from + 0.06) * (1 - band(k, P.thinFrom, 1)), clamp01((k - from) / (P.grownBy - from)), P.steamLow * (1 - band(k, P.downTo + 0.1, P.goneAt)))
       },
       end: () => { c?.drop(); c = null },
     }

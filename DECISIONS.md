@@ -6830,6 +6830,175 @@ Built side by side and joined in review on 24 December 2026.
   card by turn five, and eight at the ninetieth world: whether that is too many is for the testers to
   say. More old places, or sooner ones, moved the first figure by one at the most, so none were added
 
+## The first forty turns, phase 4: the moments, 24 and 25 December 2026
+
+Built from `docs/builds/first-forty-turns.md` section 8, the part headed "On the map, when it happens, and
+then still", after the sounds (300 to 308) and after phases 2 and 3 had been joined. The decisions are
+named, not numbered: whoever merges gives them their numbers. `scripts/moments.mjs` films every one and is
+their gate.
+
+### MOMENT-1. What an action or a turn brought is seen as it happens, and nothing waits for it
+
+Five things have a picture: a building finished, cargo sent, somebody arriving, the purse changing, and
+the ship leaving. `src/ui/moments.ts` says when each plays; `src/ui/moments-brought.ts` works out what was
+brought by comparing the state before with the state after, as the sounds do, and never reads the
+dispatch's words; `src/render/moments.ts` draws the three that are on the map. Behind `C.flags.moments`,
+with every number in `C.feel.moments`. Nothing is saved and nothing in the simulation changed but those.
+
+- **A moment is drawn over a game that has already moved on.** The state changed, the queue was derived,
+  the cards are live and the orange button can be pressed before the first frame of a picture. So no tap,
+  sheet, meeting, old place, turn or run is ever held up by one
+- **Any touch ends everything at once**, with the purse, the place's board and the map as the state has
+  them, and the touch does what it would have done. So do a key, a wheel, the next action (End turn
+  pressed again finishes the last turn's pictures and ends the next), an undo, a new game, a sheet coming
+  up over the map, and the page being hidden
+- **Idle draws nothing.** There is no timer and no second loop: a moment is a pair, `draw(k)` and `end()`,
+  played by the renderer's own loop (`Scene.moments`), which stops when the last one ends. The steam and
+  a moment are drawn sharp, as the first lander's steam always was, so the map does not go soft for a
+  second and come back
+- **Off the screen is off the mind.** The camera is never moved. A thing whose place is out of view, under
+  a sheet, in fog, or at a zoom where a place is one mark is the plain change of picture it always was,
+  and its line in the dispatch. The purse is at the top wherever the player looks, and always counts
+- **Under reduced motion, with the flag off, and under automation** nothing plays (a rig that wants to
+  see them sets `moments.allowInRigs`, as the sounds and the turns have it)
+- **An undo** ends what is playing and draws the state it went back to. A moment never finishes as if the
+  undone thing had happened, since `end` puts nothing anywhere: it only stops drawing over the state
+
+**What else was possible.** Holding the turn until its pictures were done, which is what makes a game feel
+slow by its hundredth turn. Or pictures written into the dispatch as events, which would have put them in
+the simulation and tied them to its words.
+
+### MOMENT-2. A frame stands where its building will, and what a place built is what is drawn
+
+**The brief assumed a building under way stands on the map as its frame. It did, for the first building
+of the first settlement and almost never after.** A place draws four paintings at most. They were chosen
+in an order that began with the carpenter's shop and the hall, which every place is given at its founding,
+so a granary the player waited nine turns for was the fifth painting of four and was never drawn, and
+neither was its frame. The tester who said the first building "finished with no fanfare I saw" was right:
+there was nothing to see.
+
+- **What is going up has its place as if it stood** (`underWay` and `planned` in `src/render/sprites.ts`).
+  The frame stands where the finished building will. Nothing moves on the turn it is finished. A building
+  being raised a tier keeps its old painting, in the place the new one will have. A first wharf going up
+  is a frame on the shore
+- **What a place built for itself comes before what every place is given.** The carpenter's shop and the
+  hall are last in the order, and of the rest the more made a thing is the sooner it stands. So what was
+  built last is, most often, what is seen, and a place with a still looks like one
+- A first settlement that is still only its lander draws the lander and the frame, each where it will
+  stay when the cabin goes up beside them
+
+This changes which paintings some settlements show, the rivals' among them. Where a building under way
+would still not be one of the four (a small place that already shows two things more made), there is no
+frame on the map and no picture when it is finished, only its line: one honest silence, where before
+there were many.
+
+### MOMENT-3. The finished building goes up in the frame's place
+
+The walls climb from the ground over the frame, which stays behind them until the ridge is on and then
+goes. It is one new line in the billboards' shader: a fade past one is how much of a painting stands so
+far, from the ground up. The first building of the first settlement is also the day its people move out
+of the lander, so the cabin and the shop go up after it, one by one, the same way. The hammer
+(`finished`) is the picture's. About 1.15 seconds.
+
+- **Not a cross fade.** Two paintings each half there is two ghosts. A painting that is whole below a line
+  and not there above it is a wall
+- **No dust.** It was built, at the foot of the walls, and could not be told from the ground under it at
+  one size or from smoke at another. Taken out
+- The building's shadow is on the ground from the first frame, a moment before its owner: the shadow map
+  is stamped when the state changes
+
+### MOMENT-4. Cargo goes up to the ship in a lander that is never see-through
+
+While the ship is overhead (313), what is sent goes up. Steam breaks on open water two or three tiles off
+the place, and a lander is in it; the steam builds to a cloud; the lander lifts out of the cloud, solid,
+faster and faster up the screen and out past the top, its shadow sliding off and going faint; the cloud
+stays a moment on the water and thins. 1.5 seconds, begun by the tap that sends the cargo, with the
+lander's own sound.
+
+- **A thing with weight never fades.** The first cut faded the lander in and out, and it came and went
+  like a ghost. Now it is there or it is not: it arrives behind steam and leaves past the edge of the
+  picture
+- **The cloud is the one shader program the moments add.** The first lander's plume is a thin line of
+  puffs off a stack, and six of them laid round a hull were six spokes. A cloud wants soft round puffs
+  that billow out and have a lit side and a shaded one. It is some thirty quads in one draw call, made
+  once before the scene is warmed and kept, so it is compiled with everything else at the start and
+  nothing is compiled in play (`scripts/moments.mjs` counts)
+- **Where it lies is asked of the water as it is drawn**, not of the tiles, which only say roughly where
+  the coast is: the first cut put a lander across a beach. Where no open water is in view there is no
+  picture
+- The freight lander is drawn at seven tenths of the one that carried the settlement's people. It is the
+  same painting, and a smaller craft
+
+### MOMENT-5. Once the ship has gone, a freight lander comes down for it
+
+The same the other way: its shadow first, sliding in over the water; the lander from above the top of the
+picture, solid all the way, down onto its shadow, slower and slower; a burst of steam as the hot hull
+meets the water; and it goes behind that steam, which thins over empty water. 1.5 seconds. The payment
+lands turns later (the crossing), and is the purse's moment then.
+
+**This departs a little from the setting brief**, section 7, where freight landers "are emptied, and are
+broken up": nothing is left on the water afterwards, because nothing of a moment may outlast it.
+
+### MOMENT-6. Somebody new walks up to the place, by name
+
+Whoever comes down from the ship, or by a passage, is seen: a figure a little larger than those who stand
+about the map, with their first name on a small board over them, walks up to the place and in among its
+buildings, and the place's own board counts them as they get there (`PlaceNames.hold`). 1.3 seconds;
+their boots (`arrive`) as they set out. Three at most are shown walking, one behind the other.
+
+- **Where they walk is asked of the ground.** Out from the place every way: how far it is dry, whether
+  the water ends it, what stands in the way. They come up the longest open way that begins at the
+  water's edge, and stop where the place begins, at the first of its buildings or its name. Never across
+  the front of a building. Where no open way is long enough to be a walk they are counted at once
+- **A child of the place come of age does not walk:** they were here
+- **Their face is not on the map** (316). The name is enough to say this is the one who was chosen
+
+**What I did not do:** start them from the beached lander's hull. It stands inside the place, so a walk
+from it is a walk across the fronts of the buildings, which is the thing to avoid.
+
+### MOMENT-7. The ship leaves as one light, low over the map and up to its mark
+
+On the turn the ship goes, once in a game: a light comes from low on the far side of the screen, over
+the map, and climbs away to the ship's mark in the top strip, smaller and slower as it goes, as a thing
+does that is leaving. As it reaches the mark both go out. The map is a little darker for as long, and
+the light lies on the map under where it passes. 2.4 seconds, the one moment let run past a second and a
+half, and it is played alone, with the purse.
+
+- **It is four things moved on the page**, and no frame of the map is drawn for it: the light, its tail,
+  a veil and a pool of light. A phone does that in its compositor
+- **The light lies on the map, not on the water only.** Telling water from land under it wants the
+  ground's shader. A pool that crosses the whole country says the same thing
+- **The mark is kept in the strip while the light crosses.** The strip is drawn from a state in which the
+  ship has already gone, so a stand in is put where it was, and taken away as the light arrives
+- The first cut set out from the mark and came down across the map onto the town. It read as something
+  falling on them
+
+### MOMENT-8. In order, a second and a half, and the sounds belong to the pictures
+
+`programme` in `src/ui/moments-brought.ts`: what was built, who came, what was sent, and the purse, each
+begun a little after the one before, all over within `withinMs`. A turn that brought more is played
+closer together, down to six tenths of its length, and past that the last to begin is left out.
+
+- **In a run of turns that is going on, only the purse counts**, in a third of a second, and the ship's
+  light crosses. Turns come every 0.8 seconds then; a picture each would be a film nobody asked to watch,
+  and the next turn would cut each one off. The turn a run stops on is played in full, since the player
+  is looking again
+- **`finished`, `arrive` and `coins` are the pictures' where a picture is played**, and the turn's phrase
+  leaves those out and has that many fewer sounds (`turnBrought`, `turnPhrase`). Where the picture is not
+  played, off the screen or under reduced motion, they are in the phrase as before. So none is heard
+  twice and none is lost
+- **The purse** counts up as the coins reach it and down by itself, quicker. Coins go only when the gold
+  came from a place that can be seen. The figure is written when it changes, a dozen times, and nothing
+  is measured while it runs
+
+### MOMENT-9. What it costs, and how that is known
+
+Measured by `scripts/moments.mjs` under software rendering, so the times are this machine's and the
+counts are a phone's too: a frame of a moment spends about a tenth of a millisecond in its own code; it
+adds one to three draw calls to the map's eleven; no shader program is compiled while one plays; after
+each, nothing is left playing and no frame is drawn over most of a second. **Nobody has watched any of
+this on a phone.** `shots/moments/Fairholm moments.mp4` is the owner's to judge.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

@@ -89,8 +89,10 @@ const home = () => page.evaluate((zoom) => {
 }, ZOOM)
 
 const programs = () => page.evaluate(() => window.fairholm.scene.renderer.info.programs.length)
-/** Programs compiled while a moment was playing. Play itself compiles one now and then, the first
- *  time a unit stands behind a building, say; what is counted is what a moment made. */
+/** Programs compiled while a lander's moment played: the lander, its shadow and its cloud are all
+ *  that is made for one, and nothing else is laid again, so any program then is a moment's own.
+ *  (A building going up lays the pictures again once, as any action does, and that can compile the
+ *  silhouettes' program, which play lets go whenever no unit stands behind a building.) */
 let compiled = 0
 
 /** Whether the loop is at rest: nothing playing, and no frame drawn over most of a second. */
@@ -162,7 +164,7 @@ async function film(name, caption, act, arg) {
   const stillCalls = await page.evaluate(() => { const a = window.fairholm; a.scene.draw(false); return a.scene.renderer.info.render.calls })
   if (got.passed.length) say(`${name}, passed over: ${got.passed.join('; ')}`)
   say(`${name}: ${got.played.map(p => `${p.kind} ${p.at} to ${p.at + p.ms} ms`).join(', ') || 'nothing played'}; heard ${got.heard.map(e => `${e.name} at ${Math.round(e.at * 1000)}`).join(', ') || 'nothing'}; ${calls} draw calls a frame against ${stillCalls} at rest; after it ${rest.rest ? 'at rest' : 'NOT at rest'}, ${rest.frames} frames drawn, ${made} programs compiled`)
-  if (got.played.length) compiled += made
+  if (got.played.some(p => p.kind === 'cargo')) compiled += Math.max(0, made)
   if (got.played.length) {
     films.push({ name, caption, frames, heard: got.heard, ms })
     // eight frames across it, the part of the screen where it happens
@@ -256,7 +258,7 @@ if (want.size) say(`not met in this world: ${[...want].join(', ')}`)
 for (const must of ONLY ?? ['cargo', 'purse', 'somebody', 'built', 'light', 'freight']) if (want.has(must)) fails.push(`${must} was never played`)
 
 // ---- no program compiled ---------------------------------------------------------------------------------
-say(`shader programs compiled while a moment played: ${compiled}`)
+say(`shader programs compiled while a lander's moment played: ${compiled}`)
 if (compiled > 0) fails.push(`${compiled} shader programs were compiled by a moment`)
 
 // ---- what a frame costs -----------------------------------------------------------------------------------

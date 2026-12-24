@@ -124,6 +124,17 @@ A machine player passes them all by, so the pace table is the game without them.
 is a painting in `art/finds`, a line in `scripts/pack-buildings.py`, and its words and choices in
 `findScript`; never name a choice `leave`.
 
+## Moments
+
+What an action or a turn brought is seen as it happens, and then the map is still (`src/ui/moments.ts`,
+MOMENT-1 to MOMENT-9 in `DECISIONS.md`): a building going up in its frame's place, the lander that
+takes cargo, somebody walking up by name, the purse counting, the ship's light. **Nothing waits for a
+picture, any touch ends it, and when the last one ends the draw loop stops.** They are worked out by
+comparing the state before with after, never from the dispatch's words, and played by the renderer's
+own loop: no timers. The camera is never moved for one; what happens out of view changes plainly. A
+new one is a kind in `brought`, a place in `programme` and a pair of `draw` and `end`; its numbers go
+in `C.feel.moments`, and `node scripts/moments.mjs` must hold. A thing with weight never fades.
+
 ## Turns run on
 
 Turns end by themselves while nothing new needs the player (`src/ui/turns.ts`, `DECISIONS.md` 190):
@@ -152,11 +163,14 @@ their own turns; the runner stays off under automation unless a check sets `turn
             finds (the old places: where
             they lie, what each says and offers, and how explorers come on them)
   /render   scene, terrain (with water), props, settlements, units, ribbons, camera, picking, palette,
+            moments (a building going up, the lander and its steam, somebody walking: drawn, not timed),
             sprites and buildings-atlas (every settlement drawn from paintings, the settlers' and the
             Crew's, from one sheet loaded after the first frame), finds (the old places' paintings, on
             that sheet)
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
             places (the names of settlements, on the map),
+            moments with moments-brought (what a turn brought, seen as it happens: when each plays,
+            that a touch ends it, the purse, the ship's light),
             sound with sound-engine, sound-voices and sound-moments (the sounds of things happening,
             made in the browser and loaded on the first tap),
             settlement with ring, town and pictures (the settlement screen and its art seams),
@@ -173,11 +187,13 @@ their own turns; the runner stays off under automation unless a check sets `turn
 /public/settlers   the twelve faces, packed by scripts/pack-settlers.py, fetched as shown
 /public/finds   one painting per kind of old place, for its sheet, fetched as shown
 /tests          vitest, sim only, but for sound.test.ts (the voices and a turn's phrase, which need no page)
+                and moments.test.ts (what a turn brought and when each part plays, the same)
 /scripts        smoke.mjs, a headless-browser run of the acceptance checks; the shot rigs;
                 pack-buildings.py, the paintings in /art/settlement, /art/diplomacy and /art/finds cut to
                 one scale; shots-finds.mjs, every old place on the map and on its sheet;
                 payload.mjs, what the first frame loads;
                 sounds.mjs, every sound measured, drawn and put in a film for the owner to hear;
+                moments.mjs, every moment filmed a frame at a time and checked to leave the map at rest;
                 playthrough.ts, a whole game by a machine player written to /reports;
                 first-forty.ts, what the first forty turns are like for somebody new, over 100 worlds,
                 with first-forty-film.mjs and first-forty-layout.mjs, which picture them on a phone,

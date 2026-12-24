@@ -315,12 +315,12 @@ export const TOKENS: Record<string, string> = {
   '--moment-coin': 'var(--ic-hud)',
   '--moment-light': '#fff6dc',
   '--moment-tail': 'rgba(255,236,190,0.55)',
-  '--moment-tail-h': '2px',
-  '--moment-light-w': '8px',
-  '--moment-light-halo': '0 0 6px 2px rgba(255,240,205,0.6), 0 0 18px 6px rgba(255,236,190,0.22)',
+  '--moment-tail-h': '2.5px',
+  '--moment-light-w': '11px',
+  '--moment-light-halo': '0 0 8px 3px rgba(255,240,205,0.7), 0 0 26px 10px rgba(255,236,190,0.28)',
   '--moment-dark': '#0b1220',
-  '--moment-pool': '15rem',
-  '--moment-pool-light': 'rgba(255,240,205,0.34)',
+  '--moment-pool': '19rem',
+  '--moment-pool-light': 'rgba(255,238,200,0.42)',
 
   // Sizes
   '--tap-min': `${TAP_MIN_PX}px`,
