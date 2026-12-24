@@ -49,6 +49,8 @@ const rig = await boot({ width: W, height: H, seed: SEED, port: PORT })
 const { page } = rig
 const raf = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
 
+// the moments are sent for after the first frame
+await page.waitForFunction(() => !!window.fairholm.moments, null, { timeout: 60000 })
 // the caption, the manual clock, and a count of the time spent in `tick`
 await page.evaluate(() => {
   const a = window.fairholm

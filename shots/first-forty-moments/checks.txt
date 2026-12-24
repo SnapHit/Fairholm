@@ -1,0 +1,13 @@
+somebody: arrive 0 to 1300 ms; heard arrive at 29, turn at 89, oars at 699; 12 draw calls a frame against 11 at rest; after it at rest, 0 frames drawn, -1 programs compiled
+cargo: cargo 0 to 1500 ms; heard cargo at 12, lander at 124; 14 draw calls a frame against 11 at rest; after it at rest, 0 frames drawn, 0 programs compiled
+purse: purse 0 to 1220 ms; heard coins at 670, turn at 211, oars at 821; 11 draw calls a frame against 11 at rest; after it at rest, 0 frames drawn, 0 programs compiled
+built: built 0 to 885 ms, arrive 500 to 1500 ms; heard finished at 109, arrive at 518, turn at 79; 13 draw calls a frame against 12 at rest; after it at rest, 0 frames drawn, 1 programs compiled
+light: light 0 to 2400 ms; heard turn at 152, oars at 762; 13 draw calls a frame against 12 at rest; after it at rest, 0 frames drawn, -1 programs compiled
+freight: cargo 0 to 1500 ms; heard cargo at 13, lander at 613; 15 draw calls a frame against 12 at rest; after it at rest, 0 frames drawn, 0 programs compiled
+not met in this world: turn
+shader programs compiled while a lander's moment played: 0
+a frame of a moment: 0.091 ms in tick on average over 2762 frames, 4.20 at the worst (this machine, software rendering)
+a touch part way through: playing true, the board 6 and the purse 400; after it at rest true, the board 7 and the purse 340 (the state has 7 and 340)
+under reduced motion: 0 moments played, the purse 325 at once (the state has 325)
+wrote shots/moments/Fairholm moments.mp4: 40.1 seconds, somebody, cargo, purse, built, light, freight
+all of it held
