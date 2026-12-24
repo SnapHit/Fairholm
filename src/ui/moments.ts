@@ -24,8 +24,9 @@
 //
 // The rules, in order of how easy they are to get wrong:
 //
-//  1. **Nothing waits for a picture.** A moment holds up no tap, no sheet, no turn and no run. It is
-//     drawn over a game that has already moved on.
+//  1. **Nothing the player does waits for a picture.** A moment holds up no tap, no turn and no run. It
+//     is drawn over a game that has already moved on. Only a sheet that opens by itself lets it be seen
+//     first (`MomentsHost.ended`, and showWhatOpens in src/ui/app.ts).
 //  2. **Any touch ends it at once**, with everything where it belongs, and the touch does what it would
 //     have done. So does a key, a wheel, the next action, an undo, a sheet coming up over the map,
 //     and the page being hidden.
@@ -66,6 +67,8 @@ export interface MomentsHost {
   mapCovered(): boolean
   /** The part of the map free of the bars, in the interface's pixels. */
   freeArea(): { left: number; top: number; right: number; bottom: number }
+  /** The last of what was playing is over, by itself or by a touch, a key or the next action. */
+  ended(touched: boolean): void
 }
 
 /** What is noted before an action or a turn. */
@@ -278,6 +281,7 @@ export class Moments {
       // the frame that ends a picture on the map still draws it, so the map is left as it is
       map = map || a.map
     }
+    if (!this.acts.length) this.host.ended(false)
     return map ? 'map' : this.acts.length ? 'page' : null
   }
 
@@ -289,6 +293,7 @@ export class Moments {
     this.acts = this.acts.filter(a => !ending.includes(a))
     for (const a of ending) a.end()
     this.host.scene.requestDraw()
+    if (!this.acts.length) this.host.ended(true)
   }
 
   // ---- the purse ----------------------------------------------------------------------------------

@@ -126,11 +126,13 @@ export function mountOpening(root: HTMLElement, onDismiss?: () => void, descent?
     onDismiss?.()
   }
   // the first tap only takes the lines away. The bar comes in under the finger as it lands, and the tap
-  // went on to press whatever was there: End turn, with the lander still where it came down. Full screen
-  // is there all along, and is pressed by it as anybody would expect
+  // went on to press whatever was there: End turn, with the lander still where it came down. On the map a
+  // slow one was a hold, and sailed the lander to wherever it had been. Full screen is there all along,
+  // and is pressed by it as anybody would expect
   const first = (e: Event) => {
     dismiss()
     if (e.target instanceof Element && e.target.closest('#fullscreen')) return
+    e.stopPropagation()
     const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault() }
     document.addEventListener('click', swallow, { capture: true, once: true })
     window.setTimeout(() => document.removeEventListener('click', swallow, true), OPENING_FADE_MS)

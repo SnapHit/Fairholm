@@ -151,6 +151,9 @@ export const SHORE_TAP_PX = 24
 /** How far in from the edges of the free map the ring on the water has to be for it, and the words under
  *  it, to be seen whole (decision 336). */
 export const RING_ROOM_PX = 52
+/** How long after a touch that ended what was playing on the map a sheet that opens by itself waits, in
+ *  milliseconds: past the end of the touch, so it is not answered by it (decision 340). */
+export const OPENS_AFTER_TOUCH_MS = 450
 
 /** How the table says what a party asks of a deal, from how much more than its cost it must be worth
  *  to them (decision 279): the first row at or above their factor gives the words. */

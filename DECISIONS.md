@@ -6875,8 +6875,9 @@ and the other at 33. What each stumbled on is mended here, and in 337 to 339.
 - **A turn says what it finished as well as who came:** "The Landing finished its school. Wei is ashore."
 - **What Word is, once,** on the first turn with nothing else to say after some has come in
 - **The opening lines stand alone.** The strip and the bar come in as the lines go. Held sideways, the
-  first line lay over the goal, and the first tap could end the turn under it. It only takes the lines
-  away now, and "Tap to begin" says so. The ring on the water is brought wholly into view
+  first line lay over the goal, and the first tap could end the turn under it, or, a slow one, be taken
+  for a hold on the map and sail the lander somewhere. It only takes the lines away now, and "Tap to
+  begin" says so. The ring on the water is brought wholly into view
 
 **Words that said the wrong thing or nothing**
 
@@ -7005,7 +7006,11 @@ with every number in `C.feel.moments`. Nothing is saved and nothing in the simul
 
 - **A moment is drawn over a game that has already moved on.** The state changed, the queue was derived,
   the cards are live and the orange button can be pressed before the first frame of a picture. So no tap,
-  sheet, meeting, old place, turn or run is ever held up by one
+  turn or run is ever held up by one
+- **Only a sheet that opens by itself waits for it** (`showWhatOpens` in `src/ui/app.ts`), which is a second
+  and a half at the most, or until a touch and the end of that touch. Played by hand on the joined build,
+  the first person woken by name walked up from the shore behind the sheet of the first old place, which
+  the boat had come on the same turn
 - **Any touch ends everything at once**, with the purse, the place's board and the map as the state has
   them, and the touch does what it would have done. So do a key, a wheel, the next action (End turn
   pressed again finishes the last turn's pictures and ends the next), an undo, a new game, a sheet coming

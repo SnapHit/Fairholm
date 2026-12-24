@@ -50,7 +50,7 @@ import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, taughtTo, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, RING_ROOM_PX, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, RING_ROOM_PX, OPENS_AFTER_TOUCH_MS, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
@@ -236,6 +236,9 @@ export class App {
         get state() { return self.state }, scene: this.scene, sound: this.sound, root, hud: this.hud,
         places: () => this.places, freeArea: () => this.freeArea(),
         mapCovered: () => (this.sheetShowing() && this.sheet.kind !== 'queue') || this.overlayEl.classList.contains('show') || !!this.opening?.showing,
+        // what opens by itself lets them be seen first; after a touch it waits for the touch to be over
+        // too, or a sheet would come up under the finger and be answered by it
+        ended: (touched) => { window.setTimeout(() => this.showWhatOpens(), touched ? OPENS_AFTER_TOUCH_MS : 0) },
       })
     }).catch(() => { /* without it every change of picture is plain, as it was */ })
     requestAnimationFrame(() => requestAnimationFrame(mount))
@@ -582,7 +585,9 @@ export class App {
     if (going.length) { this.scene.prepareMove(this.state, going.map(g => g.id)); this.holdUi(this.scene.cam.view.activeUnit) }
     const heard = this.sound.mark(this.state)
     const was = this.moments?.mark() ?? null
+    this.turning = true
     this.dispatch({ t: 'endTurn' })
+    this.turning = false
     if (this.state.turn === before) { this.scene.cancelMove(); this.releaseUi(); this.turns.stop(); return }
     // what the turn brought is seen, and the sounds its pictures carry are theirs (src/ui/moments.ts);
     // in a run that is going on only the purse counts
@@ -733,6 +738,18 @@ export class App {
     this.demandShown = d.turnOffered
     this.turns.stop()
     this.open({ kind: 'demand' })
+  }
+
+  /** What opens by itself when the screen is free: a first meeting, a place that has fallen, the
+   *  assessor's first demand, an old place somebody has reached. What the turn brought is seen on the map
+   *  first, which is a second and a half at the most and over at a touch (decision 340): somebody woken by
+   *  name walked up from the shore behind the sheet of a place the boat had come on. */
+  private showWhatOpens() {
+    if (this.turning || (this.moments && !this.moments.rest)) return
+    this.showMeeting()
+    this.showFall()
+    this.showDemand()
+    this.showFind()
   }
 
   /** Put an old place somebody has just reached in front of the player, once, when the screen is
@@ -1058,11 +1075,12 @@ export class App {
    *  then left: it stood half off the edge in the first picture of the game anybody saw, with its words
    *  cut (decision 336). For the lander only, before there is anything else to be looking at. */
   private bringRingIn(hold: { unit: number; tile: number }, x: number, y: number) {
-    const key = `${hold.unit}:${hold.tile}`
-    if (this.ringPut === key || this.sheetShowing()) return
-    this.ringPut = key
     const u = this.state.units.find(o => o.id === hold.unit)
-    if (!u || u.kind !== 'lander') return
+    if (!u || u.kind !== 'lander' || this.sheetShowing()) return
+    // (once for where the lander is as well as where the ring is: the map follows the lander as it sails)
+    const key = `${u.id}:${u.tile}:${hold.tile}`
+    if (this.ringPut === key) return
+    this.ringPut = key
     const f = this.freeArea(), m = RING_ROOM_PX
     if (x >= f.left + m && x <= f.right - m && y >= f.top + m && y <= f.bottom - m) return
     const w = this.state.world.width
@@ -1530,6 +1548,8 @@ export class App {
   private aim: { unit: number; tile: number | null; px: number; py: number; attackOn: number | null; attackSince: number; raf: number | null } | null = null
   /** A word for the card after a release that moved nothing, such as an attack let go too soon. */
   aimNotice: string | null = null
+  /** While a turn is being worked out: nothing opens until what it brought has been started. */
+  private turning = false
   /** Where the ring on the water was last put, so it is brought into view once for each place. */
   private ringPut = ''
 
@@ -1806,10 +1826,7 @@ export class App {
     else if (this.foundTarget !== null) { this.foundTarget = null; this.scene.foundPreview = null; this.scene.updateOverlay(this.state); this.scene.requestDraw() }
     this.renderSheet()
     // a meeting that opened behind the settlement screen comes up once the map is back
-    this.showMeeting()
-    this.showFall()
-    this.showDemand()
-    this.showFind()
+    this.showWhatOpens()
     // the map goes back to where it stood before a sheet moved it (see `lifted`); a unit chosen from
     // the sheet, or a settler just sent out, has its own place to be shown and keeps it
     if (this.lifted !== null && !this.sheetShowing()) { const b = this.lifted; this.lifted = null; this.scene.glideToPoint(b.cx, b.cz, b.zoom) }
@@ -2014,10 +2031,7 @@ export class App {
     this.placeShore()
     this.renderSheet()
     this.renderAudio()
-    this.showMeeting()
-    this.showFall()
-    this.showDemand()
-    this.showFind()
+    this.showWhatOpens()
   }
 
   renderHud() {
@@ -2192,10 +2206,7 @@ export class App {
     this.aimFounding()
     this.renderSheet()
     // a meeting that opened while the move was being drawn comes up now that it has been
-    this.showMeeting()
-    this.showFall()
-    this.showDemand()
-    this.showFind()
+    this.showWhatOpens()
   }
 
   private sheetHeld(): boolean {
