@@ -27,6 +27,7 @@ import { nameOf, firstName, TRADES } from './people'
 import { seedRng, shuffle } from './rng'
 import { foodFix } from './problems'
 import { cargoGood, canConsign, consignPreview } from './market'
+import { crowded, passageSettlement } from './settlement'
 
 /** The ship, while it is overhead; null before the first founding, after it has left, and with the
  *  flag off. */
@@ -224,8 +225,9 @@ export const shipSystem: System = {
     // the purse pays for something as soon as it is full enough, and the offer stays while it can be
     // paid for (SHIP-3): a passage, once nobody is left to wake for nothing
     const cost = goldPassageCost(s)
-    const dest = landingSettlement(s)
-    if (dest && taught('newcomer') && s.charters[0].gold >= cost && !(ship && ship.asleep.length + ship.coming.length > 0) && !(s.declaration?.declared && s.declaration.won)) out.push({
+    const dest = passageSettlement(s, landingSettlement(s))
+    // (never where one more would be more than the place holds together: its own card says that)
+    if (dest && !crowded(s, dest, 1) && taught('newcomer') && s.charters[0].gold >= cost && !(ship && ship.asleep.length + ship.coming.length > 0) && !(s.declaration?.declared && s.declaration.won)) out.push({
       key: 'passage', group: 'passage', type: 5, magnitude: C.ship.rank.passage, since: s.turn, settlement: dest.id,
       title: 'A passage can be paid for',
       body: `${cost} gold brings a settler out to ${dest.name} now, owing the Company for the trip. The next will cost ${cost + C.labour.goldPassageStep}. Word of your cargoes brings them too, for nothing.`,

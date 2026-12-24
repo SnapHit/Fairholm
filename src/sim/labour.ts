@@ -140,15 +140,15 @@ export function addsHere(s: GameState, st: Settlement, c: Colonist): { words: st
   for (const work of trade.works) {
     const def = (C.buildings.lines as Record<string, { output: GoodId | 'frame' | null } | undefined>)[work]
     if (def) {
-      if (st.buildings[work as BuildingLine] > 0 && def.output) return { words: `one more ${def.output} a turn`, good: def.output }
+      if (st.buildings[work as BuildingLine] > 0 && def.output) return { words: `one more ${def.output} a turn here`, good: def.output }
       continue
     }
     const good = work as TileGood
-    if (workableTiles(s, st).some(t => tileYield(s, t, good, null) > 0 && (s.world.tiles[t].worked === null || s.world.tiles[t].worked === st.id))) return { words: `one more ${good} a turn`, good }
+    if (workableTiles(s, st).some(t => tileYield(s, t, good, null) > 0 && (s.world.tiles[t].worked === null || s.world.tiles[t].worked === st.id))) return { words: `one more ${good === 'horses' ? 'horse' : good} a turn here`, good }
   }
   const first = trade.works[0]
   const line = (C.buildings.lines as Record<string, { names: [string, string, string] } | undefined>)[first]
-  return { words: line ? `nothing here yet: there is no ${line.names[0].toLowerCase()}` : `nothing here yet: no ${trade.makes} on this ground`, good: null }
+  return { words: line ? `nothing here yet (no ${line.names[0].toLowerCase()})` : `nothing here yet (no ${trade.makes} on this ground)`, good: null }
 }
 
 /** Somebody's name and what they did before, as one sentence for the dispatch: "Tilda Marsh was a

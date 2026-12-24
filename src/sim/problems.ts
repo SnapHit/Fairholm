@@ -27,18 +27,18 @@
 import type { GameState, Settlement, Colonist, Job, GoodId, TileGood, BuildingLine, BuildId, QueueItem, QueueChoice, Unit } from './state'
 import { GOODS, BUILDING_LINES } from './state'
 import type { System } from './turn'
-import { C } from './constants'
+import { C, difficultyOf } from './constants'
 import { tileYield, workableTiles, workerOutput, buildingWorkers, foodBalance, clerksRequired, defaultJob } from './labour'
 import {
   previewFlows, storageCapacity, surplusRuleFor, canStart, buildingName, effectiveTier, outputModifier,
-  isCoastalSettlement, buildable, type Flows,
+  isCoastalSettlement, buildable, crowded, type Flows,
 } from './settlement'
 import { canConsign, isEmbargoed, heldAbove, dumpedGoods, buyPrice, standingSale, isInputHere, ordersSell } from './market'
 import { shipRuleState, shipsUnder } from './orders'
 import { offerRuleState, MANUFACTURED } from './predecessors'
 import { isLand, dist } from './worldgen'
 import { isHull, isIrregular } from './units'
-import { bestSites, compass, unseenLandNear } from './autopilot'
+import { bestSites, compass, unseenLandNear, settlerFrom } from './autopilot'
 import { diplomacyOf, priceFloor } from './ledger'
 import { partyInfo } from './diplomacy'
 import { makeGoodPlan } from './table'
@@ -63,7 +63,7 @@ export interface Problem extends Omit<QueueItem, 'since'> {
 /** The groups a settlement's problems come in, whose since-when the turn notes in its conditions. */
 export const SETTLEMENT_PROBLEMS = [
   'hunger', 'spoilage', 'buildStalled', 'buildBlocked', 'buildEmpty', 'inputWasted', 'workerWasted',
-  'idle', 'masterMisplaced', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'machineStarved',
+  'idle', 'crowded', 'masterMisplaced', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'machineStarved',
   'purposeLost', 'orderUnsat', 'orderBlocked',
   // war and conquest (build brief "diplomacy and conquest", section 8)
   'garrison', 'empty', 'held',
@@ -958,6 +958,33 @@ function idle(s: GameState, lk: Look, out: Problem[]) {
   })
 }
 
+/** More people than a place holds together (SHIP-7): past the charter's threshold, until grievance
+ *  gathered there has given it resolve, everyone in it makes one less, and with the ship's sleepers
+ *  and a full purse that comes in the first year, where nothing said so. The fix is somebody sent
+ *  out: to found, where ground fit for it has been seen and nobody is on the way already, else to
+ *  live at the settlement of the player's with the most room. Where neither can be, it says why. */
+function crowding(s: GameState, lk: Look, out: Problem[]) {
+  const st = lk.st
+  if (!crowded(s, st)) return
+  const limit = difficultyOf(s.settings.difficulty).unresolvedThreshold
+  const w = s.world.width
+  const who = settlerFrom(s, st)
+  const walking = s.units.some(u => u.owner === 0 && u.kind === 'colonist' && !!u.colonist)
+  const site = who >= 0 && !walking ? bestSites(s, st, 1, { walk: true, seen: true })[0] : undefined
+  const other = s.settlements.filter(x => x.owner === 0 && x !== st && !x.occupied && !crowded(s, x, 1)).sort((a, b) => dist(w, st.tile, a.tile) - dist(w, st.tile, b.tile))[0]
+  const choices: QueueChoice[] = who < 0 ? []
+    : site !== undefined ? [{ label: 'Send someone out to found', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist' } }]
+    : other ? [{ label: `Send someone to ${other.name}`, action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist', order: { kind: 'goto', tile: other.tile } } }]
+    : []
+  const way = site !== undefined ? ` Good ground for a new settlement lies ${dist(w, st.tile, site)} tiles ${compass(w, st.tile, site)}.` : other && who >= 0 ? ` ${other.name} has room.` : ' Nowhere to send anybody has been seen yet: whoever goes exploring may find ground for a second place.'
+  out.push({
+    key: `crowded:${st.id}`, group: 'crowded', type: 3, title: `${st.name} has more people than it holds together`, short: 'Too many people for one place',
+    body: `It has ${st.colonists.length}, and past ${limit} everyone here makes ${C.grievance.unresolvedPenalty} less a turn, until grievance gathered in the meeting house has given the place resolve, which is slow. Somebody sent to live elsewhere mends it at once.${way}`,
+    explain: 'A place grows past what it holds together sooner than it gathers resolve. More settlements, not one great one, is how a charter grows.',
+    settlement: st.id, magnitude: st.colonists.length - limit, opens: 'settlement', choices,
+  })
+}
+
 /** A master working away from their trade while a place at it is open. */
 function masterMisplaced(s: GameState, lk: Look, out: Problem[]) {
   const st = lk.st
@@ -1469,6 +1496,7 @@ function checks(s: GameState, lk: Look): Problem[] {
   inputWasted(s, lk, out, frameStalled)
   workerWasted(s, lk, out, frameStalled)
   idle(s, lk, out)
+  crowding(s, lk, out)
   masterMisplaced(s, lk, out)
   school(s, lk, out)
   machineStarved(s, lk, out)

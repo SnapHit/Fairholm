@@ -8,7 +8,7 @@ import { GOODS, emptyStock, emptyBuildings } from './state'
 import type { System } from './turn'
 import { tileYield, tileOffers, workerOutput, workableTiles, clerksRequired, buildingWorkers, defaultJob, makeColonist, foodBalance } from './labour'
 import { chance, next } from './rng'
-import { nameOf, tradeHelps } from './people'
+import { tradeHelps } from './people'
 import { SETTLEMENT_NAMES, neighbours8, dist } from './worldgen'
 
 export function storageCapacity(st: Settlement): number {
@@ -24,6 +24,23 @@ export function outputModifier(s: GameState, st: Settlement): number {
   const unresolved = st.colonists.length * (1 - Math.min(1, st.resolve))
   if (unresolved > difficultyOf(s.settings.difficulty).unresolvedThreshold) m -= C.grievance.unresolvedPenalty
   return m
+}
+
+/** Whether a settlement has, or with `extra` more people would have, more than it holds together:
+ *  past the charter's threshold, until grievance gathered there has given it resolve, everyone in it
+ *  makes less (`outputModifier`). */
+export function crowded(s: GameState, st: Settlement, extra = 0): boolean {
+  if (st.owner !== 0 || !C.flags.grievance) return false
+  return (st.colonists.length + extra) * (1 - Math.min(1, st.resolve)) > difficultyOf(s.settings.difficulty).unresolvedThreshold
+}
+
+/** Where somebody whose passage is paid in gold comes ashore: the Landing, unless one more there
+ *  would be more than it holds together, and then the settlement on a coast with the fewest people
+ *  that has room. A passage the player pays for never makes a place work worse (SHIP-7). */
+export function passageSettlement(s: GameState, landing: Settlement | null): Settlement | null {
+  if (!landing || !crowded(s, landing, 1)) return landing
+  const others = s.settlements.filter(st => st.owner === 0 && st !== landing && !st.occupied && isCoastalSettlement(s, st) && !crowded(s, st, 1))
+  return others.sort((a, b) => a.colonists.length - b.colonists.length)[0] ?? landing
 }
 
 /** The share of their output a settlement's people make: half while they are bitter, having been
@@ -303,7 +320,9 @@ function openingJobs(s: GameState, st: Settlement) {
   // on the land a debtor's hands are as good as anyone's, so the least of them go there and the best
   // are kept for the shop
   // (and whoever's trade the work was goes to it first: the farmhand to the field, the forester to the forest)
-  const least = (work?: TileGood) => idle().sort((a, b) => (work ? Number(tradeHelps(b, work)) - Number(tradeHelps(a, work)) : 0) || workerOutput(a, 'carpenter') - workerOutput(b, 'carpenter'))[0]
+  // (nobody is taken from a trade there is work for here to do another's)
+  const wanted = (c: Colonist, work?: TileGood) => (work && tradeHelps(c, work) ? 2 : 0) - (tradeHelps(c, 'carpenter') || (work !== 'timber' && tradeHelps(c, 'timber') && freeTile('timber') !== null) || (work !== 'food' && tradeHelps(c, 'food')) ? 1 : 0)
+  const least = (work?: TileGood) => idle().sort((a, b) => wanted(b, work) - wanted(a, work) || workerOutput(a, 'carpenter') - workerOutput(b, 'carpenter'))[0]
   const best = () => idle().sort((a, b) => workerOutput(b, 'carpenter') - workerOutput(a, 'carpenter'))[0]
   while (idle().length > 1 && foodBalance(s, st) < C.guide.foodSpare) {
     const t = freeTile('food')

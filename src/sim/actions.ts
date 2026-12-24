@@ -12,7 +12,7 @@ import type { GameState, Settings, Job, BuildId, GoodId, UnitOrder, Charter, Sig
 import { GOODS, emptyStock } from './state'
 import { seedRng, playRng, fork, next } from './rng'
 import { generateWorld, worldToState, describeSite, type World } from './worldgen'
-import { foundSettlement, foundingProblem, buildable, canStart, completeBuilding, syncWorkedTiles, isCoastalSettlement, storageCapacity, ordersWords } from './settlement'
+import { foundSettlement, foundingProblem, buildable, canStart, completeBuilding, syncWorkedTiles, isCoastalSettlement, storageCapacity, ordersWords, passageSettlement } from './settlement'
 import { consign, buyFromCompany, answerDemand, canConsign, buyPrice } from './market'
 import { makeColonist, defaultJob, workableTiles, tileYield, buildingWorkers, goldPassageCost, landingSettlement, tileOffers } from './labour'
 import { initMarket } from './market'
@@ -407,7 +407,7 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       const ch = s.charters[0]
       const cost = goldPassageCost(s)
       if (ch.gold < cost) throw new Error('cannot afford')
-      const dest = landingSettlement(s)
+      const dest = passageSettlement(s, landingSettlement(s))
       if (!dest) throw new Error('no settlement at the Landing')
       ch.gold -= cost
       ch.passages++
