@@ -19,7 +19,7 @@ import { sightMask } from '../sim/fog'
 import { signatoryList, signatoryCost } from '../sim/grievance'
 import { predecessorStore, offerTerms } from '../sim/predecessors'
 import { term, TERMS, goodAbout } from './glossary'
-import { settlementProblems } from '../sim/problems'
+import { settlementProblems, frameWords, askedWords } from '../sim/problems'
 import { ladder } from '../sim/guide'
 import { h, button, row, muted, fmt, signed, plural } from './dom'
 import { TERRAIN_WORDS, FOREST_WORDS, PRIME_WORDS, tileLook, tileWords } from '../render/tiles'
@@ -440,7 +440,7 @@ function goodActionsSheet(app: App, s: GameState, st: Settlement, g: GoodId): HT
   const food = g === 'food'
   const held = food ? st.foodStore : st.stock[g]
   const whole = food ? C.labour.granaryThreshold : cap
-  const rule = surplusRuleFor(st, g)
+  const rule = surplusRuleFor(s, st, g)
   const starts = ruleStarts(s, st, g)
   const state = !food && held > cap ? 'spoils' : !food && held >= STORE_WARM * cap ? 'warm' : 'plain'
   const panel = h('div', { class: 'panel' }, heroHeader(app, goodMark(g, 'hero'), [T(app, g, GOOD_NAMES[g])],
@@ -572,6 +572,9 @@ function workersSheet(app: App, s: GameState, st: Settlement, idx: number): HTML
 function buildSheet(app: App, s: GameState, st: Settlement): HTMLElement {
   const panel = h('div', { class: 'panel' }, heroHeader(app, buildingPicture(null, 'var(--hero-box)'), 'Build order',
     h('span', { class: 'figs' }, `${st.name}`, fig('frame', fmt(st.frame), 'frame in store'), fig('tooling', fmt(st.stock.tooling), 'tooling in store'))))
+  // frame made here for another settlement, or there for this one (decision 338)
+  const asked = askedWords(s, st)
+  if (asked) panel.append(h('p', { class: 'muted' }, asked))
   if (st.building) {
     const b = st.building
     const cost = C.buildings.costs[b.id.tier]!
@@ -583,6 +586,9 @@ function buildSheet(app: App, s: GameState, st: Settlement): HTMLElement {
       h('span', { class: 'what' }, h('span', { class: 'name' }, buildingName(b.id)), bar('frame', b.frame, cost.frame), cost.tooling ? bar('tooling', b.tooling, cost.tooling) : null),
       h('button', { class: 'btn tiny ghost', type: 'button', 'aria-label': `Stop building the ${buildingName(b.id).toLowerCase()}. What has gone into it goes back to the store.`, onClick: () => app.dispatch({ t: 'stopBuilding', settlement: st.id }, `Building stopped. ${b.frame ? `${fmt(b.frame)} frame is` : 'What went into it is'} back in the store.`) }, 'Stop'),
     )))
+    // where another settlement makes the frame for it (decision 338)
+    const from = frameWords(s, st)
+    if (from) panel.append(muted(from))
   }
   panel.append(section('Queued', st.buildQueue.length ? h('div', { class: 'queued' }, st.buildQueue.map((b, i) => {
     const ok = canStart(st, b)
@@ -593,7 +599,7 @@ function buildSheet(app: App, s: GameState, st: Settlement): HTMLElement {
       ok.ok ? null : h('span', { class: 'warn small-print' }, ok.reason ?? ''),
       h('button', { class: 'btn tiny ghost', type: 'button', 'aria-label': `Take ${name} out of the build order`, onClick: () => app.dispatch({ t: 'setBuildOrder', settlement: st.id, queue: st.buildQueue.filter((_, j) => j !== i) }, 'Removed from the build order') }, 'Remove'),
     )
-  })) : muted('Nothing queued. The carpenter keeps making frame regardless.')))
+  })) : muted(`Nothing queued.${st.colonists.some(c => c.job.kind === 'building' && c.job.line === 'carpenter') ? ' The carpenter goes on making frame for whatever is next.' : ''}`)))
   const options = catalogue(s, st)
   panel.append(section('Can be built', options.length ? h('div', { class: 'board catalogue' }, options.map(e => buildCard(app, st, e))) : muted('Nothing new can be built at this size.')))
   return panel

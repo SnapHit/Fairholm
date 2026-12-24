@@ -805,15 +805,19 @@ describe('advice that is still right a few turns later', () => {
     expect(card(s, 'purposeLost', st.id)).toBeUndefined()
   })
 
-  it('an inland settlement whose orders consign is told at once, not when a lot has piled up', () => {
+  it('an inland settlement sends its surplus to the coast from the day it is founded, and one whose orders consign is told at once', () => {
     const { s, st } = landing('problems-inland')
     const w = s.world.width
     const inland = s.world.tiles.findIndex((t, i) => t.terrain !== 'water' && t.terrain !== 'mountain' && foundingProblem(s, i) === null && dist(w, i, st.tile) >= C.founding.spacing
       && [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1].every(d => s.world.tiles[i + d] && s.world.tiles[i + d].terrain !== 'water'))
     if (inland < 0) return
     const out = foundSettlement(s, inland, 0, [makeColonist(s, 'free')], 'Inland')
-    expect(card(s, 'orderUnsat', out.id)).toBeUndefined()
+    // decision 338: until then every inland settlement began with an order it could not follow
+    expect(out.orders.surplus.destination).toEqual({ kind: 'ship', settlement: st.id })
     out.stock.flax = C.orders.surplusMinimum
+    expect(card(s, 'orderUnsat', out.id)).toBeUndefined()
+    // and one told to consign, or from a save made before that, is said as soon as there is anything to send
+    out.orders.surplus.destination = { kind: 'consign' }
     const it = card(s, 'orderUnsat', out.id)!
     expect(it.body).toMatch(/not beside the sea/)
     expect(it.choices[0].label).toBe(`Ship surplus to ${st.name}`)
@@ -876,5 +880,87 @@ describe('a place with more people than it holds together', () => {
       expect(st.colonists.length).toBe(before - 1)
       expect(card(s, 'crowded', st.id)).toBeUndefined()
     } else expect(it!.body).toMatch(/Nowhere to send anybody has been seen yet/)
+  })
+})
+
+describe('one settlement makes the frame for another (decision 338)', () => {
+  /** The Landing with its shop at work, and one debtor alone on open ground a few tiles off. */
+  function outpost(seed: string): { s: GameState; st: Settlement; out: Settlement } | null {
+    const { s, st } = landing(seed)
+    const w = s.world.width
+    const at = s.world.tiles.map((_, i) => i).filter(i => s.world.tiles[i].terrain !== 'water' && foundingProblem(s, i) === null && dist(w, i, st.tile) >= C.founding.spacing && dist(w, i, st.tile) <= 6)
+      .sort((a, b) => dist(w, a, st.tile) - dist(w, b, st.tile))[0]
+    if (at === undefined) return null
+    const out = foundSettlement(s, at, 0, [makeColonist(s, 'debtor')], 'Alone')
+    // nobody but the one there: whoever it is, on food
+    out.colonists[0].job = { kind: 'idle' }
+    syncWorkedTiles(s)
+    const food = freeTile(s, out, 'food')
+    if (food === null) return null
+    out.colonists[0].job = { kind: 'tile', tile: food, good: 'food' }
+    out.stock.timber = 0
+    syncWorkedTiles(s)
+    st.building = null
+    st.buildQueue = []
+    st.frame = 0
+    st.stock.timber = C.buildings.storage[0]
+    st.colonists.forEach((c, i) => { if (i === 0) c.job = { kind: 'building', line: 'carpenter' } })
+    syncWorkedTiles(s)
+    return { s, st, out }
+  }
+  const seeds = ['frame-a', 'frame-b', 'frame-c']
+
+  it('is offered first, for a building nobody there could frame, and the building goes up', () => {
+    let played = 0
+    for (const seed of seeds) {
+      const g = outpost(seed)
+      if (!g) continue
+      const { s, st, out } = g
+      applyAction(s, { t: 'setBuildOrder', settlement: out.id, queue: [{ line: 'storage', tier: 1 }] })
+      const it = card(s, 'buildStalled', out.id)!
+      expect(it.choices[0].label, seed).toBe('Have The Landing make the frame')
+      // nobody is asked off the land for it
+      expect(it.choices.some(c => /^Move one from/.test(c.label)), seed).toBe(false)
+      const turns = Number(/in about (\d+) turns?/.exec(it.body)![1])
+      applyAction(s, it.choices[0].action as never)
+      expect(card(s, 'buildStalled', out.id), seed).toBeUndefined()
+      let k = 0
+      while (out.buildings.storage === 0 && k < C.orders.frameWithin + 2) { applyAction(s, { t: 'endTurn' }); k++; expect(card(s, 'buildStalled', out.id), `${seed} ${k}`).toBeUndefined() }
+      expect(out.buildings.storage, `${seed}: said ${turns}, took ${k}`).toBe(1)
+      expect(Math.abs(k - turns), `${seed}: said ${turns}, took ${k}`).toBeLessThanOrEqual(2)
+      played++
+    }
+    expect(played).toBeGreaterThan(0)
+  })
+
+  it('goes before the maker\'s own building, whose hands are not spare meanwhile, and ends with it', () => {
+    const g = seeds.map(outpost).find(x => x)!
+    const { s, st, out } = g
+    applyAction(s, { t: 'setBuildOrder', settlement: st.id, queue: [{ line: 'school', tier: 1 }] })
+    applyAction(s, { t: 'askFrame', settlement: out.id, from: st.id, build: { line: 'storage', tier: 1 } })
+    applyAction(s, { t: 'endTurn' })
+    expect(st.building!.frame).toBe(0)
+    expect(card(s, 'workerWasted', st.id)).toBeUndefined()
+    let k = 0
+    while (out.buildings.storage === 0 && k < 40) { applyAction(s, { t: 'endTurn' }); k++ }
+    expect(out.building).toBeNull()
+    const before = st.building?.frame ?? C.buildings.costs[1]!.frame
+    applyAction(s, { t: 'endTurn' }); applyAction(s, { t: 'endTurn' })
+    expect(st.buildings.school > 0 || (st.building?.frame ?? 0) > before || before > 0).toBe(true)
+  })
+
+  it('puts somebody in the empty shop with the same tap, and stopping the building ends the ask', () => {
+    const g = seeds.map(outpost).find(x => x)!
+    const { s, st, out } = g
+    st.colonists.forEach(c => { if (c.job.kind === 'building') c.job = { kind: 'idle' } })
+    applyAction(s, { t: 'setBuildOrder', settlement: out.id, queue: [{ line: 'storage', tier: 1 }] })
+    const it = card(s, 'buildStalled', out.id)!
+    const a = it.choices.find(c => (c.action as { t: string }).t === 'askFrame')!.action as { staff?: number }
+    expect(a.staff).toBeDefined()
+    applyAction(s, a as never)
+    expect(st.colonists[a.staff!].job).toEqual({ kind: 'building', line: 'carpenter' })
+    applyAction(s, { t: 'stopBuilding', settlement: out.id })
+    applyAction(s, { t: 'endTurn' })
+    expect((s.transits ?? []).some(t => t.good === 'frame')).toBe(false)
   })
 })

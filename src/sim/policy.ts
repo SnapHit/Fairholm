@@ -354,7 +354,7 @@ function sellLots(s: GameState, st: Settlement, policy: Policy) {
     // what a standing purchase is owed each turn is kept back, over what the surplus rule keeps: a
     // promise to another charter comes before the Company
     const owed = promised(s, g)
-    const keep = Math.max(isInput ? st.orders.surplus.threshold * 2 : 0, owed > 0 ? surplusRuleFor(st, g).threshold * (isInput ? 2 : 1) + owed * C.autopilot.diplomacy.keepTurns : 0)
+    const keep = Math.max(isInput ? st.orders.surplus.threshold * 2 : 0, owed > 0 ? surplusRuleFor(s, st, g).threshold * (isInput ? 2 : 1) + owed * C.autopilot.diplomacy.keepTurns : 0)
     const surplus = st.stock[g] - keep
     if (surplus < C.market.lotSize) continue
     // not into a price the colony itself has walked down

@@ -173,11 +173,13 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
       bits.push('no shore here to found on')
     } else bits.push(u.moves > 0 ? (app.mustSail() !== null ? 'press and hold the ring on the water, then let go' : 'press and hold where you want to sail, then let go') : 'no moves left: end the turn to sail on')
   } else {
-    if (u.colonist) bits.push(standingWords(u.colonist))
-    else if (!isHull(u.kind)) bits.push(u.quality)
+    // (somebody out looking for ground: what they stand on is the news, and the line is short of room)
+    const looking = u.order?.kind === 'explore' && u.order.until === 'site'
+    if (u.colonist && !looking) bits.push(standingWords(u.colonist))
+    else if (!u.colonist && !isHull(u.kind)) bits.push(u.quality)
     // a warden of the Crew says where it came from, and that it is the player's now
     if ((u.kind === 'warden' || u.kind === 'mountedWarden') && u.home !== undefined && s.settlements[u.home]) bits.push(`sent by ${s.settlements[u.home].name}`)
-    if (u.order) bits.push(u.order.kind === 'explore' && u.order.until === 'site' ? 'looking for ground to found on' : u.order.kind === 'explore' && isHull(u.kind) ? 'exploring the water near home' : ORDER_WORDS[u.order.kind])
+    if (u.order) bits.push(looking ? 'looking for ground to found on' : u.order.kind === 'explore' && isHull(u.kind) ? 'exploring the water near home' : ORDER_WORDS[u.order.kind])
     const cargo = cargoWords(u)
     if (cargo) bits.push(cargo)
     // a colonist with the best ground marked for it is told to hold a mark (DECISIONS.md 195)

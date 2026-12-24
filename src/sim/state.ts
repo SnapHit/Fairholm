@@ -148,6 +148,9 @@ export interface BuildProgress {
   id: BuildId
   frame: number                // Frame applied so far
   tooling: number              // Tooling applied so far
+  /** The settlement of the player's that makes the frame for it and carries it over, where another was
+   *  asked to (decision 338). It goes with the building: the next is asked for again. */
+  from?: number
 }
 
 export interface ImportedMachine {
@@ -626,7 +629,9 @@ export interface Market {
  *  line that says it landed. Both absent in a payment from before 24 December 2026. */
 export interface Payment { due: number; gold: number; word: number; cut?: number; hold?: boolean }
 
-export interface Transit { to: number; good: GoodId; amount: number; due: number }
+/** On the road between two of the player's settlements: a good, or frame made at one for what is going
+ *  up at the other (decision 338). */
+export interface Transit { to: number; good: GoodId | 'frame'; amount: number; due: number }
 
 /** `extended` is the turns of time bought from the assessor, once a demand (section 10 of the
  *  build brief "diplomacy and conquest"). Absent in a demand from before it, which reads as none. */

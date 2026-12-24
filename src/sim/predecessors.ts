@@ -156,7 +156,7 @@ function offerSurplus(s: GameState, ctx: TurnContext) {
   for (const st of s.settlements) {
     if (st.owner !== 0) continue
     for (const g of MANUFACTURED) {
-      const rule = surplusRuleFor(st, g)
+      const rule = surplusRuleFor(s, st, g)
       if (rule.destination.kind !== 'offer') continue
       if (offerRuleState(s, st, rule.destination.predecessor) !== 'ok') continue
       const p = s.predecessors[rule.destination.predecessor]
@@ -189,7 +189,7 @@ export function learnFromPredecessor(s: GameState, u: Unit, pi: number, ctx: Tur
   if (p.gone?.how === 'joined') {
     u.colonist.standing = 'master'
     u.colonist.speciality = p.teaches
-    ctx.log({ kind: 'predecessor', text: `The people of ${p.name} taught your colonist to grow ${p.teaches}.`, why: 'A settlement of the Crew that joined you teaches every colonist you bring to it.', tile: p.tile })
+    ctx.log({ kind: 'predecessor', text: `The people of ${p.name} taught ${u.colonist.name ?? 'your colonist'} to grow ${p.teaches}.`, why: 'A settlement of the Crew that joined you teaches every colonist you bring to it.', tile: p.tile })
     return
   }
   if (p.gone) throw new Error('The people who could teach that have gone.')

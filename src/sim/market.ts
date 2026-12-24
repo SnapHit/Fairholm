@@ -75,7 +75,9 @@ export function canConsign(s: GameState, st: Settlement): { ok: boolean; reason?
   if (isBlockaded(s, st)) return { ok: false, reason: 'Blockaded. A hostile armed ship lies off the settlement.' }
   if (st.buildings.consignment > 0) return { ok: true }
   if (isCoastalSettlement(s, st)) return { ok: true }
-  return { ok: false, reason: 'Too far from the sea for freight to land. Send its goods to a settlement on the coast, or build a consignment office.' }
+  // (said with what is done about it, where its orders send what it can spare to the coast: decision 338)
+  const d = st.orders.surplus.destination, to = d.kind === 'ship' ? s.settlements[d.settlement] : undefined
+  return { ok: false, reason: `Too far from the sea for freight to land. ${to && to.owner === 0 ? `What it can spare goes to ${to.name} by itself.` : 'Send its goods to a settlement on the coast, or build a consignment office.'}` }
 }
 
 export function isEmbargoed(s: GameState, g: GoodId): boolean {
@@ -253,7 +255,7 @@ export function isInputHere(st: Settlement, g: GoodId): boolean {
 export function standingSale(s: GameState, st: Settlement, g: GoodId, stock: number): number {
   if (!ordersSell(s, st, g)) return 0
   const office = st.buildings.consignment > 0
-  const rule = surplusRuleFor(st, g)
+  const rule = surplusRuleFor(s, st, g)
   const threshold = office ? Math.min(rule.threshold, C.market.consignmentOfficeThreshold) : rule.threshold
   // keep twice the threshold of an input a building here needs. Horses are both capability and
   // cargo: a stud is kept at twice the threshold and the rest are sold, or a settlement whose
@@ -276,7 +278,7 @@ export function ordersSell(s: GameState, st: Settlement, g: GoodId): boolean {
   if (!office && !canConsign(s, st).ok) return false
   if (!C.market.goods[g].traded) return false
   if (g === 'tooling' || g === 'arms' || g === 'instruments') return false
-  const rule = surplusRuleFor(st, g)
+  const rule = surplusRuleFor(s, st, g)
   if (rule.destination.kind !== 'consign' && !(office && !rule.own && rule.destination.kind !== 'hold')) return false
   if (!office && isEmbargoed(s, g)) return false
   return true

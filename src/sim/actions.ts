@@ -18,6 +18,7 @@ import { makeColonist, defaultJob, workableTiles, tileYield, buildingWorkers, go
 import { initMarket } from './market'
 import { runTurn, makeContext, pushDispatch } from './turn'
 import { SYSTEMS } from './systems'
+import { shipRuleState } from './orders'
 import { deriveQueue, noteUnresolved } from './queue'
 import { findPath, advance, makeUnit, equipCost, cargoCapacity, isHull, isAfloat, maxMoves } from './units'
 import { neighbours8, isLand } from './worldgen'
@@ -103,6 +104,11 @@ export type Action =
   | { t: 'leaveStall'; settlement: number }
   /** Call off the building under way: what has gone into it goes back to the store (decision 336). */
   | { t: 'stopBuilding'; settlement: number }
+  /** Have another of the player's settlements make the frame for what is going up here and carry it over
+   *  (decision 338): for `build`, begun by this, or what is under way or first in the build order.
+   *  `staff` is somebody there who goes into its empty carpenter's shop to do it, and `cutter` somebody
+   *  who goes to its forest for the timber; `buy` is timber bought there for it first. */
+  | { t: 'askFrame'; settlement: number; from: number; build?: BuildId; staff?: number; cutter?: { colonist: number; tile: number }; buy?: number }
   /** Answer the first meeting that is open, by the place of the answer among those it offers. */
   | { t: 'answerMeeting'; choice: number }
   /** Gold from the purse, or goods from a settlement's store or a unit's cargo, sent to a party. */
@@ -350,6 +356,35 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       st.frame += b.frame
       st.stock.tooling += b.tooling
       st.building = null
+      delete st.conditions['stallLeft']
+      s.actionsThisTurn++
+      return s
+    }
+    case 'askFrame': {
+      const st = settlementOf(s, a.settlement), from = settlementOf(s, a.from)
+      if (from === st) throw new Error('It makes its own frame.')
+      if (from.buildings.carpenter === 0) throw new Error(`${from.name} has no carpenter's shop.`)
+      if (shipRuleState(s, from, st.id) !== 'ok') throw new Error('The way between them is not safe now.')
+      if (!st.building) {
+        const id = a.build ?? st.buildQueue[0]
+        if (!id || id.imported || (a.build !== undefined && !buildable(s, st).some(b => b.line === id.line && b.tier === id.tier && !b.imported))) throw new Error('Nothing is going up there.')
+        const ok = canStart(st, id)
+        if (!ok.ok) throw new Error(`${st.name} ${ok.reason ?? 'cannot start it yet'}.`)
+        if (a.build === undefined) st.buildQueue.shift()
+        st.building = { id, frame: 0, tooling: 0 }
+        delete st.conditions['buildEmpty']
+      }
+      if (a.buy) {
+        if (!canConsign(s, from).ok || a.buy * buyPrice(s, 'timber') > s.charters[0].gold) throw new Error('There is not gold enough for the timber.')
+        buyFromCompany(s, from, 'timber', a.buy)
+      }
+      const hand = a.staff !== undefined ? from.colonists[a.staff] : undefined
+      if (hand && buildingWorkers(from, 'carpenter') < C.labour.workersPerBuilding) hand.job = { kind: 'building', line: 'carpenter' }
+      const cut = a.cutter
+      if (cut && from.colonists[cut.colonist] && workableTiles(s, from).includes(cut.tile) && s.world.tiles[cut.tile].forest && (s.world.tiles[cut.tile].worked ?? from.id) === from.id
+        && !from.colonists.some((c, i) => i !== cut.colonist && c.job.kind === 'tile' && c.job.tile === cut.tile)) from.colonists[cut.colonist].job = { kind: 'tile', tile: cut.tile, good: 'timber' }
+      syncWorkedTiles(s)
+      st.building.from = from.id
       delete st.conditions['stallLeft']
       s.actionsThisTurn++
       return s

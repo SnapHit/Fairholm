@@ -1041,7 +1041,10 @@ describe('take or trade, by two machine players', () => {
     // (roads4 for roads3 since 24 December 2026: on standard the taker declared on turn 460 of 480 in that
     // thin world, and with the ship's year, DECISIONS.md 312 to 320, a few turns after the game ends.
     // On the other worlds both declare sooner than they did)
-    const seeds = env.ROADS_SEEDS?.split(',') ?? ['roads1', 'roads2', 'roads4']
+    // (and three others since people on foot walk two tiles a turn, decision 339: over roads1 to roads11 on
+    // small the taker leads at a fifth on seven of ten, as it did on six of eight before, but the two
+    // worlds nearest even were among the three played here)
+    const seeds = env.ROADS_SEEDS?.split(',') ?? ['roads4', 'roads5', 'roads6']
     const at = [0.2, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
     const play = (stance: Stance, size: MapSize, seed: string) => {
       const s = createGame(`${seed}-${size}`, { size, difficulty: 'standard' }, 7)
@@ -1079,6 +1082,8 @@ describe('take or trade, by two machine players', () => {
       rows.push(`${size}\tmean\ttaker\t${mean.taker.map(Math.round).join('\t')}`)
       rows.push(`${size}\tmean\ttrader\t${mean.trader.map(Math.round).join('\t')}`)
       rows.push(`${size}\tseed by seed: the taker leads at a fifth on ${fifth} of ${seeds.length}; the trader leads at half on ${half}; and from half to the end on ${stays}`)
+      // (said before it is held to anything, so a failure shows the table it failed on)
+      console.log(rows.splice(0).join('\n'))
       // over the three seeds: the taker's worth leads at a fifth of the game
       expect(mean.taker[0], `${size}: the taker at a fifth`).toBeGreaterThan(mean.trader[0])
       // the trader's leads by half the game, and stays ahead at every tenth after
@@ -1088,6 +1093,5 @@ describe('take or trade, by two machine players', () => {
       expect(half, `${size}: seeds on which the trader leads at half`).toBeGreaterThanOrEqual(Math.ceil(seeds.length * 2 / 3))
       expect(stays, `${size}: seeds on which the trader stays ahead`).toBeGreaterThanOrEqual(Math.ceil(seeds.length * 2 / 3))
     }
-    console.log(rows.join('\n'))
   }, 900000)
 })

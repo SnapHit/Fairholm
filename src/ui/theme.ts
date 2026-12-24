@@ -148,6 +148,9 @@ export const TOAST_GAP_PX = 8
 /** How near a finger must land to a marked shore beside the lander to choose it, at zooms where half
  *  a tile is less than this (decision 285). */
 export const SHORE_TAP_PX = 24
+/** How far in from the edges of the free map the ring on the water has to be for it, and the words under
+ *  it, to be seen whole (decision 336). */
+export const RING_ROOM_PX = 52
 
 /** How the table says what a party asks of a deal, from how much more than its cost it must be worth
  *  to them (decision 279): the first row at or above their factor gives the words. */

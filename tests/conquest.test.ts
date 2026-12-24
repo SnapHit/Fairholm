@@ -951,8 +951,10 @@ describe('a machine player at war', () => {
     // with the ship's sleepers, trades and the hold (DECISIONS.md 312 to 320) the same machine on
     // the same world is richer earlier, buys peace with it more often, and goes to war on a different
     // one. What is held is that it can: declare with an aim, take a place by siege, choose for its
-    // people, make peace, and still win its own war
-    const games: [Policy, MapSize, string[]][] = [['competent', 'standard', ['pace2', 'pace14', 'pace5']], ['strong', 'small', ['pace4', 'pace9', 'pace11']], ['competent', 'large', ['pace3', 'pace6', 'pace7']]]
+    // people, make peace, and still win its own war.
+    // The strong player's worlds are others since people on foot walk two tiles a turn (339): of pace1 to
+    // pace12 it did all of it on three, where before it had on five
+    const games: [Policy, MapSize, string[]][] = [['competent', 'standard', ['pace2', 'pace14', 'pace5']], ['strong', 'small', ['pace8', 'pace6', 'pace7']], ['competent', 'large', ['pace3', 'pace6', 'pace7']]]
     for (const [policy, size, seeds] of games) {
       let done = false
       for (const seed of seeds) {

@@ -175,21 +175,40 @@ export function isCoastalSettlement(s: GameState, st: Settlement): boolean {
 
 /** The surplus rule that applies to one good at a settlement: the good's own, where the player set
  *  one, else the settlement's. The threshold is the good's own where it has one. */
-export function surplusRuleFor(st: Settlement, g: GoodId): { threshold: number; destination: SurplusDestination; own: boolean } {
+export function surplusRuleFor(s: GameState, st: Settlement, g: GoodId): { threshold: number; destination: SurplusDestination; own: boolean } {
   const own = st.orders.goods?.[g]
   if (own) return { threshold: own.threshold ?? st.orders.surplus.threshold, destination: own.destination, own: true }
-  return { threshold: Math.max(st.orders.surplus.threshold, g === 'timber' ? timberWanted(st) : 0), destination: st.orders.surplus.destination, own: false }
+  return { threshold: Math.max(st.orders.surplus.threshold, g === 'timber' ? timberWanted(s, st) : 0), destination: st.orders.surplus.destination, own: false }
 }
 
 /** The timber a settlement's own building still wants: what the build under way needs, or the next one
  *  ordered. Its general rule keeps that back (decision 336): the orders the player was asked to keep
  *  sold the timber out from under the building they had just ordered. A rule set for timber itself is
- *  the player's, and does as it says. */
-function timberWanted(st: Settlement): number {
+ *  the player's, and does as it says. What another settlement has asked for is kept back the same way. */
+function timberWanted(s: GameState, st: Settlement): number {
+  const asked = frameAsked(s, st)
   const next = st.building && !st.building.id.imported ? st.building.id : st.buildQueue.find(b => !b.imported)
-  if (!next) return 0
-  const held = st.frame + (st.building && next === st.building.id ? st.building.frame : 0)
-  return Math.max(0, (C.buildings.costs[next.tier]?.frame ?? 0) - held)
+  if (!next) return Math.max(0, asked - st.frame)
+  // (a building whose frame is made elsewhere wants no timber here)
+  const own = st.building?.from !== undefined ? 0 : (C.buildings.costs[next.tier]?.frame ?? 0) - (st.building && next === st.building.id ? st.building.frame : 0)
+  return Math.max(0, own + asked - st.frame)
+}
+
+/** The frame the building under way here still wants, past what is held here and what is on the road
+ *  to it. */
+export function frameShort(s: GameState, st: Settlement): number {
+  const b = st.building
+  if (!b || b.id.imported) return 0
+  const road = (s.transits ?? []).reduce((n, t) => n + (t.good === 'frame' && t.to === st.id ? t.amount : 0), 0)
+  return Math.max(0, Math.ceil(C.buildings.costs[b.id.tier]!.frame - b.frame - st.frame - road))
+}
+
+/** The frame other settlements of the player's have asked this one to make for what is going up there
+ *  (decision 338). It goes before what is going up here: asking was the player's latest word. */
+export function frameAsked(s: GameState, st: Settlement): number {
+  let n = 0
+  for (const x of s.settlements) if (x.owner === 0 && x !== st && x.building?.from === st.id) n += frameShort(s, x)
+  return n
 }
 
 /** A settlement's standing orders in one plain clause, for the card that asks about them and the line
@@ -217,6 +236,21 @@ export function inferOrders(s: GameState, tile: number): StandingOrders {
   }
   if (best < 6) purpose = 'food'
   return { purpose, surplus: { threshold: C.market.defaultSurplusThreshold, destination: { kind: 'consign' } }, growth: { kind: 'keep' }, reviewed: false }
+}
+
+/** What a settlement of the player's is for, and where what it makes goes, where the ground alone does
+ *  not say (decision 338). Ground they marked at an old place beside it is what it was founded for, so
+ *  it begins with the workshop for that. And inland, where no freight lands, what it can spare goes to
+ *  their nearest place on the coast: its orders used to send everything to a Company that could not
+ *  reach it, and a few turns on a card asked the player to put that right. Answers with the marked tile. */
+function ordersAtFounding(s: GameState, tile: number, orders: StandingOrders): number | null {
+  const w = s.world.width, h = s.world.height
+  const mark = (s.finds?.places ?? []).find(f => f.done?.choice === 'mark' && dist(w, f.tile, tile) <= 1)
+  if (mark) orders.purpose = mark.kind === 'bloomfield' ? 'bloom' : 'ore'
+  if (neighbours8(w, h, tile).some(n => s.world.tiles[n].terrain === 'water')) return mark?.tile ?? null
+  const coast = s.settlements.filter(x => x.owner === 0 && isCoastalSettlement(s, x)).sort((a, b) => dist(w, a.tile, tile) - dist(w, b.tile, tile))[0]
+  if (coast) orders.surplus.destination = { kind: 'ship', settlement: coast.id }
+  return mark?.tile ?? null
 }
 
 function firstBuilding(purpose: Purpose): BuildingLine | null {
@@ -258,6 +292,7 @@ export function foundingProblem(s: GameState, tile: number): string | null {
  * proposal section 4 and DECISIONS.md 151. */
 export function foundSettlement(s: GameState, tile: number, owner: number, colonists: Colonist[], name?: string, stores: Partial<Record<GoodId, number>> = {}): Settlement {
   const orders = inferOrders(s, tile)
+  const field = owner === 0 ? ordersAtFounding(s, tile, orders) : null
   const st: Settlement = {
     id: s.settlements.length,
     name: name ?? nextSettlementName(s),
@@ -306,6 +341,14 @@ export function foundSettlement(s: GameState, tile: number, owner: number, colon
   // making frame of it, and only those left over on a crop (DECISIONS.md 290)
   if (owner === 0 && C.flags.guide && !s.settlements.some(x => x !== st && x.owner === 0)) openingJobs(s, st)
   for (const c of colonists) if (c.job.kind === 'idle') c.job = defaultJob(s, st, c)
+  // and whoever founds beside ground they marked goes straight to it, while the place feeds itself
+  if (field !== null && !colonists.some(c => c.job.kind === 'tile' && c.job.tile === field)) {
+    const c = colonists[0], was = c?.job, good = orders.purpose as TileGood
+    if (c && tileYield(s, field, good, c) > 0 && (s.world.tiles[field].worked ?? st.id) === st.id) {
+      c.job = { kind: 'tile', tile: field, good }
+      if (foodBalance(s, st) < 0) c.job = was
+    }
+  }
   return st
 }
 
@@ -501,7 +544,8 @@ function construct(s: GameState, st: Settlement, ctx: TurnContext) {
     return
   }
   const needFrame = cost.frame - b.frame
-  const useFrame = Math.min(needFrame, st.frame)
+  // what another settlement asked this one to make is not used here (decision 338)
+  const useFrame = Math.min(needFrame, Math.max(0, st.frame - frameAsked(s, st)))
   st.frame -= useFrame; b.frame += useFrame
   const needTool = cost.tooling - b.tooling
   const useTool = Math.min(needTool, st.stock.tooling)
@@ -518,7 +562,7 @@ export function completeBuilding(s: GameState, st: Settlement, id: BuildId, ctx:
   // lander it came down in, and nothing standing (DECISIONS.md 203)
   st.conditions['built'] = st.conditions['built'] ?? s.turn
   if (id.imported) st.imported[id.line] = { boughtTurn: s.turn, starved: 0 }
-  ctx.log({ kind: 'build', text: `${st.name} finished its ${buildingName(id)}.`, settlement: st.id })
+  ctx.log({ kind: 'build', text: `${st.name} finished its ${buildingName(id).toLowerCase()}.`, settlement: st.id })
 }
 
 function spoil(s: GameState, st: Settlement, ctx: TurnContext) {
@@ -572,9 +616,9 @@ export const settlementSystem: System = {
       if (st.owner !== 0) continue
       const c = st.conditions
       if (c.reviewOrders !== undefined) out.push({
-        key: `reviewOrders:${st.id}`, group: 'reviewOrders', type: 5, title: `Review ${st.name}'s standing orders`,
-        body: `${st.name} runs itself by its standing orders: ${ordersWords(s, st)}. Keep them, or change them.`, settlement: st.id, magnitude: 1, since: c.reviewOrders, opens: 'orders',
-        choices: [{ label: 'Keep them as they are', action: { t: 'reviewOrders', settlement: st.id } }],
+        key: `reviewOrders:${st.id}`, group: 'reviewOrders', type: 5, title: `What ${st.name} does by itself`,
+        body: `Every turn, without being asked: ${ordersWords(s, st)}. These are its standing orders, and you can change them whenever you like.`, settlement: st.id, magnitude: 1, since: c.reviewOrders, opens: 'orders',
+        choices: [{ label: 'Carry on like that', action: { t: 'reviewOrders', settlement: st.id } }],
         explain: 'A settlement inside its standing orders never asks you anything. It surfaces only when an order cannot be met.',
       })
       if (c.growthAsk !== undefined) out.push({

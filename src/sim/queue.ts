@@ -24,7 +24,7 @@ const GROUP_TITLES: Record<string, (n: number) => string> = {
   buildEmpty: n => `${n} empty build orders`,
   idle: n => `People idle at ${n} places`,
   crowded: n => `${n} places are crowded`,
-  reviewOrders: n => `${n} sets of orders to review`,
+  reviewOrders: n => `What ${n} settlements do by themselves`,
   growthAsk: n => `New colonists at ${n} places`,
   unitIdle: n => `${n} units are awaiting orders`,
   blockade: n => `${n} settlements blockaded`,

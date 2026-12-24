@@ -450,7 +450,7 @@ export function goodsStrip(s: GameState, st: Settlement): GoodChip[] {
     const stock = st.stock[g]
     const m = made[g] ?? 0
     if (stock <= 0 && m <= 0) continue
-    const r = surplusRuleFor(st, g)
+    const r = surplusRuleFor(s, st, g)
     const traded = C.market.goods[g].traded
     const rule = g === 'food' ? '' : r.destination.kind === 'consign' ? (traded ? `consigned above ${r.threshold}` : '') : r.destination.kind === 'hold' ? 'held' : r.destination.kind === 'ship' ? `to ${s.settlements[r.destination.settlement]?.name ?? '?'} above ${r.threshold}` : r.destination.kind === 'offer' ? `offered to ${s.predecessors[r.destination.predecessor]?.name ?? '?'}` : ''
     out.push({
@@ -480,7 +480,7 @@ const SURPLUS_SHIPMENT_MIN = 10
  *  once it is worth a shipment. The three must move together. */
 export function ruleStarts(s: GameState, st: Settlement, g: GoodId): number | null {
   if (g === 'food') return null
-  const rule = surplusRuleFor(st, g)
+  const rule = surplusRuleFor(s, st, g)
   const cap = storageCapacity(st)
   const office = st.buildings.consignment > 0
   const starts: number[] = []

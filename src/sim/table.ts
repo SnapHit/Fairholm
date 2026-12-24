@@ -856,14 +856,14 @@ export function warEnds(s: GameState, id: PartyId, ctx: TurnContext) {
 
 /** What a settlement keeps of a good under its surplus rule: the rule's threshold for that good,
  *  twice over for horses and for something a building here needs, as the market step keeps it. */
-function keeps(st: Settlement, g: GoodId): number {
-  const rule = surplusRuleFor(st, g)
+function keeps(s: GameState, st: Settlement, g: GoodId): number {
+  const rule = surplusRuleFor(s, st, g)
   return isInputHere(st, g) || g === 'horses' ? rule.threshold * 2 : rule.threshold
 }
 
 /** How much of a good the player's surplus rules leave over this turn, across every settlement. */
 export function surplusOf(s: GameState, g: GoodId): number {
-  return mine(s).reduce((a, st) => a + Math.max(0, st.stock[g] - keeps(st, g)), 0)
+  return mine(s).reduce((a, st) => a + Math.max(0, st.stock[g] - keeps(s, st, g)), 0)
 }
 
 /** Take a turn of a standing purchase out of the stores: what the surplus rules leave over first,
@@ -871,8 +871,8 @@ export function surplusOf(s: GameState, g: GoodId): number {
  *  Company and before a rule to hold or to keep (DECISIONS.md 222). */
 function takeForPurchase(s: GameState, g: GoodId, amount: number) {
   let left = amount
-  for (const st of mine(s).slice().sort((a, b) => (b.stock[g] - keeps(b, g)) - (a.stock[g] - keeps(a, g)))) {
-    const n = Math.min(left, Math.max(0, st.stock[g] - keeps(st, g)))
+  for (const st of mine(s).slice().sort((a, b) => (b.stock[g] - keeps(s, b, g)) - (a.stock[g] - keeps(s, a, g)))) {
+    const n = Math.min(left, Math.max(0, st.stock[g] - keeps(s, st, g)))
     st.stock[g] -= n
     left -= n
     if (left <= 0) return

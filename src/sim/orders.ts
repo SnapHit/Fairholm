@@ -10,7 +10,7 @@ import { C } from './constants'
 import { findPath, advance, maxMoves, cargoCapacity, isArmed, isHull, enterCost } from './units'
 import { neighbours8, isLand, dist } from './worldgen'
 import { isHostileTo } from './military'
-import { surplusRuleFor } from './settlement'
+import { surplusRuleFor, previewFlows, frameShort, buildingName } from './settlement'
 import { defaultJob } from './labour'
 import { pick } from './rng'
 import { unitLabel } from './queue'
@@ -41,23 +41,52 @@ export function shipsUnder(g: GoodId, own: boolean): boolean {
   return own || !(g === 'tooling' || g === 'arms' || g === 'horses' || g === 'instruments')
 }
 
+/** The turns goods are on the road between two of the player's settlements: a road most of the way
+ *  halves the time. */
+export function roadTurns(s: GameState, a: Settlement, b: Settlement): number {
+  const w = s.world.width
+  const roaded = (st: Settlement) => neighbours8(w, s.world.height, st.tile).some(n => s.world.tiles[n].road)
+  return Math.max(1, Math.ceil(dist(w, a.tile, b.tile) / (roaded(a) && roaded(b) ? 4 : 2)))
+}
+
+/** Whether frame for what is going up here is on its way: on the road, held by the settlement asked
+ *  to make it, or being made there (decision 338). */
+export function frameComing(s: GameState, st: Settlement): boolean {
+  if (transits(s).some(t => t.good === 'frame' && t.to === st.id)) return true
+  const from = st.building?.from !== undefined ? s.settlements[st.building.from] : undefined
+  return !!from && from.owner === 0 && shipRuleState(s, from, st.id) === 'ok' && (Math.floor(from.frame) > 0 || (previewFlows(s, from).made.frame ?? 0) > 0)
+}
+
+/** Frame made at one settlement for what is going up at another, carried over as it is made: a lot at
+ *  a time, or the last of it, or all there is where no more is being made (decision 338). */
+function sendFrame(s: GameState, to: Settlement, ctx: TurnContext) {
+  const b = to.building
+  if (!b || b.from === undefined) return
+  const from = s.settlements[b.from]
+  if (!from || from.owner !== 0) { delete b.from; return }
+  if (shipRuleState(s, from, to.id) !== 'ok') return
+  const short = frameShort(s, to)
+  const n = Math.min(short, Math.floor(from.frame))
+  if (n <= 0 || (n < short && n < C.orders.frameLot && (previewFlows(s, from).made.frame ?? 0) > 0)) return
+  from.frame -= n
+  const turns = roadTurns(s, from, to)
+  transits(s).push({ to: to.id, good: 'frame', amount: n, due: s.turn + turns })
+  ctx.log({ kind: 'note', text: `${from.name} sent ${n} frame to ${to.name} for its ${buildingName(b.id).toLowerCase()}, ${turns} turn${turns === 1 ? '' : 's'} on the road.`, settlement: from.id })
+}
+
 /** Surplus shipped to a named settlement, good by good: a good's own rule where the player set one,
  *  else the settlement's. Tooling, arms and instruments ship only under a rule of their own. What
  *  cannot be shipped waits, and src/sim/problems.ts says so. */
 function shipSurplus(s: GameState, st: Settlement, ctx: TurnContext) {
-  const w = s.world.width
   for (const g of GOODS) {
-    const rule = surplusRuleFor(st, g)
+    const rule = surplusRuleFor(s, st, g)
     if (rule.destination.kind !== 'ship') continue
     if (!shipsUnder(g, rule.own)) continue
     if (shipRuleState(s, st, rule.destination.settlement) !== 'ok') continue
     const to = s.settlements[rule.destination.settlement]
     const surplus = st.stock[g] - rule.threshold
     if (surplus < C.orders.surplusMinimum) continue
-    // a road most of the way halves the time
-    const d = dist(w, st.tile, to.tile)
-    const roaded = neighbours8(w, s.world.height, st.tile).filter(n => s.world.tiles[n].road).length > 0 && neighbours8(w, s.world.height, to.tile).filter(n => s.world.tiles[n].road).length > 0
-    const turns = Math.max(1, Math.ceil(d / (roaded ? 4 : 2)))
+    const turns = roadTurns(s, st, to)
     st.stock[g] -= surplus
     transits(s).push({ to: to.id, good: g, amount: surplus, due: s.turn + turns })
     ctx.log({ kind: 'note', text: `${st.name} sent ${surplus} ${g} to ${to.name} under standing orders, ${turns} turns on the road.`, settlement: st.id })
@@ -203,10 +232,10 @@ export const ordersSystem: System = {
       const t = tr[i]
       if (t.due > s.turn) continue
       const to = s.settlements[t.to]
-      if (to && to.owner === 0) { to.stock[t.good] += t.amount; ctx.log({ kind: 'note', text: `${t.amount} ${t.good} arrived at ${to.name}.`, settlement: to.id }) }
+      if (to && to.owner === 0) { if (t.good === 'frame') to.frame += t.amount; else to.stock[t.good] += t.amount; ctx.log({ kind: 'note', text: `${t.amount} ${t.good} arrived at ${to.name}.`, settlement: to.id }) }
       tr.splice(i, 1)
     }
-    for (const st of s.settlements) if (st.owner === 0) shipSurplus(s, st, ctx)
+    for (const st of s.settlements) if (st.owner === 0) { sendFrame(s, st, ctx); shipSurplus(s, st, ctx) }
     for (const u of [...s.units]) {
       if (u.owner !== 0 || !u.order) continue
       switch (u.order.kind) {

@@ -189,7 +189,9 @@ export const C = {
     garrisonCapacity: [2, 3, 5, 8],
     batterySlots: [0, 1, 2, 3],
     units: {                   // section 3
-      colonist:  { attack: 0, defence: 1, moves: 1 },
+      // two tiles a turn on foot, with nothing to carry: at one, both testers of phase 3 said it dragged,
+      // and somebody sent to found was a quarter of the first forty turns on the road (decision 339)
+      colonist:  { attack: 0, defence: 1, moves: 2 },
       militia:   { attack: 3, defence: 3, moves: 1, arms: 15 },
       outrider:  { attack: 5, defence: 5, moves: 3, horses: 10 },
       battery:   { attackSettlement: 10, attackOpen: 2, defenceSettlement: 8, defenceOpen: 2, moves: 1, arms: 30 },
@@ -266,6 +268,15 @@ export const C = {
     /** The least surplus a ship or an offer rule moves at once. It was the literal 10 in
      *  src/sim/orders.ts and src/sim/predecessors.ts until 21 November 2026; same value. */
     surplusMinimum: 10,
+    /** The least frame carried at once to another settlement that asked for it, unless it is the last of
+     *  what is wanted or no more is being made (decision 338). */
+    frameLot: 5,
+    /** Another settlement is offered as the one to make the frame only where all of it would be there
+     *  within this many turns. */
+    frameWithin: 24,
+    /** And is offered before the settlement's own shop only where that would be this many times longer
+     *  about it, or could not do it at all. */
+    frameSooner: 2,
     /** A ship told to explore nearby keeps to water within this many tiles of a settlement of the
      *  player's (or of where it was told, before there is one), sweeping the coast round home
      *  rather than sailing off one way (DECISIONS.md 200). */

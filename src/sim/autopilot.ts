@@ -60,7 +60,7 @@ export function siteReport(s: GameState, tile: number, all = false): { food: num
   }
   const food = tileYield(s, tile, 'food', null) + foods.sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0)
   const poor = forest === 0 && unseen < 4
-  const words = `food ${food}, ${forest ? `forest on ${forest} tile${forest === 1 ? '' : 's'}` : 'no forest'}${river ? ', fresh water' : ''}${unseen ? `, ${unseen} tiles unseen` : ''}${poor ? ': nothing could be built without bought timber' : ''}`
+  const words = `food ${food}, ${forest ? `forest on ${forest} tile${forest === 1 ? '' : 's'}` : 'no forest to build with'}${river ? ', fresh water' : ''}${unseen ? `, ${unseen} tiles unseen` : ''}`
   return { food, forest, river, unseen, words, poor }
 }
 

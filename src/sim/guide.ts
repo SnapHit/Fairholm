@@ -408,11 +408,12 @@ const RUNGS: Rung[] = [
       const g = (Object.keys(MADE_FROM) as GoodId[]).find(x => st.colonists.some(c => c.job.kind === 'tile' && c.job.good === x)) ?? (Object.keys(MADE_FROM) as GoodId[]).find(x => st.stock[x] >= C.onboarding.refiningUnlockCrop)
       if (!g) return null
       const line = MADE_FROM[g]!
-      const shop = C.buildings.lines[line].names[1].toLowerCase()
+      // (by the name it has as it stands, which is what the card that built it called it)
+      const shop = C.buildings.lines[line].names[Math.max(0, st.buildings[line] - 1)].toLowerCase()
+      if (st.buildings[line] > 0) return `somebody is wanted in the ${shop} at ${st.name}`
       const under = st.building?.id ?? st.buildQueue[0]
       if (under && under.line === line) return `the ${shop} at ${st.name} is going up`
-      if (under) return `${st.name} has another building to finish before a ${shop}`
-      return st.buildings[line] > 0 ? `somebody is wanted in the ${shop} at ${st.name}` : `${st.name} wants a ${shop}, and timber to build it`
+      return under ? `${st.name} has another building to finish before a ${shop}` : `${st.name} wants a ${shop}, and timber to build it`
     },
     met: s => { const m = making(s); return m ? `${m.st.name} is making ${C.buildings.lines[m.line].output}, which pays far more than ${C.buildings.lines[m.line].input}.` : 'You are making something from what you grow.' },
     step(s) {
@@ -454,7 +455,7 @@ const RUNGS: Rung[] = [
         const bare = siteReport(s, u.tile).forest === 0
         if (goodGroundHere(s, u)) return {
           title: bare ? 'The best ground there is near by' : 'Good ground for a settlement', label: 'Found here', unit: u.id, tile: u.tile,
-          body: `Here there is ${siteReport(s, u.tile).words}. ${bare ? `Nowhere near by has forest, so its timber would come from ${st.name} or be bought.` : 'Found here, and this one becomes the first of a new settlement.'}`,
+          body: `Here there is ${siteReport(s, u.tile).words}. ${bare ? `Nowhere near by has forest, so ${st.name} would make the frame for what it builds, and carry it over.` : 'Found here, and this one becomes the first of a new settlement.'}`,
           choices: [{ label: 'Found here', action: { t: 'found', unit: u.id } }],
         }
         // ground with forest is walked to; where none has been seen they look for some while there is
@@ -632,7 +633,10 @@ const RUNGS: Rung[] = [
     how: () => 'somebody not in debt has to stand beside them',
     done: s => mine(s).some(st => st.colonists.some(taughtByCrew)) || s.units.some(u => u.owner === 0 && u.colonist !== null && taughtByCrew(u.colonist)),
     open: s => !!home(s) && teaches(s) !== null && mine(s).some(st => st.colonists.some(c => c.standing === 'contracted' || c.standing === 'free')),
-    met: () => 'One of yours has learned from the Crew, and grows twice what they did.',
+    met: s => {
+      const c = [...mine(s).flatMap(st => st.colonists), ...s.units.flatMap(u => u.owner === 0 && u.colonist ? [u.colonist] : [])].find(taughtByCrew)
+      return `${c?.name ? firstName(c) : 'One of yours'} has learned from the Crew, and grows twice as much ${c?.speciality ?? ''} now.`.replace('  ', ' ')
+    },
     step: () => null,
   },
   {

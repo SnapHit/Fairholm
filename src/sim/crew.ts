@@ -303,6 +303,9 @@ function becomeSettlement(s: GameState, p: PredecessorSettlement, people: Coloni
   const id = crewParty(p.id)
   const st = foundSettlement(s, p.tile, 0, people, p.name)
   st.nameChosen = true
+  // what comes with it waits here for the player's word. A settlement they found inland sends what it
+  // can spare to the coast by itself (decision 338); a hoard taken is not to walk off that way
+  st.orders.surplus.destination = { kind: 'consign' }
   st.buildings.works = Math.max(st.buildings.works, p.works ?? 0)
   st.crewOf = { crew: p.id, how }
   const h = hoardOf(p)

@@ -13,7 +13,8 @@ import { SEASON_NAMES, season, year } from '../sim/turn'
 import { randomSeed, playRng } from '../sim/rng'
 import { C } from '../sim/constants'
 import { findPath, maxMoves } from '../sim/units'
-import { neighbours8, isLand } from '../sim/worldgen'
+import { neighbours8, isLand, dist } from '../sim/worldgen'
+import { frameWords } from '../sim/problems'
 import { foundingProblem } from '../sim/settlement'
 import { openingAction, homeScore, bestSites, woodedSite, bareWillDo, siteReport } from '../sim/autopilot'
 import { nextStep, goodGroundHere, type NextStep } from '../sim/guide'
@@ -47,7 +48,7 @@ import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, taughtTo, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, RING_ROOM_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
@@ -414,11 +415,12 @@ export class App {
     const u = s.units.find(x => x.id === unitId)
     const walker = u !== undefined && u.kind === 'colonist' && other
     const best = walker && bareWillDo(s, u)
+    const from = s.settlements.filter(x => x.owner === 0).sort((a, b) => dist(s.world.width, a.tile, shore) - dist(s.world.width, b.tile, shore))[0]?.name ?? ''
     const look = walker && !best && woodedSite(s, u) === undefined
     const why = best
-      ? 'None of the ground near by has forest, and this is the best of it. Its timber would have to come from another settlement or be bought.'
+      ? `None of the ground near by has forest, and this is the best of it. ${from} would make the frame for what is built here, and carry it over.`
       : other
-        ? 'None of the ground around here has forest. Every plank would have to be shipped in from another settlement or bought.'
+        ? `None of the ground around here has forest. ${from} would have to make the frame for everything built here, and carry it over.`
         : 'None of the ground around here has forest. Without timber nothing can be built, and every plank would have to be bought.'
     const fog = r.unseen ? ` ${plural(r.unseen, 'tile')} around it ${r.unseen === 1 ? 'is' : 'are'} still unseen.` : ''
     return new Promise(resolve => {
@@ -448,10 +450,12 @@ export class App {
   private doneWords(a: Action): string | null {
     // whoever is woken is not down yet, and the count on the map does not move till they are
     if (a.t === 'wake') { const c = this.state.ship?.coming.find(x => x.id === a.sleeper); return c ? `${firstName(c)} is on the way down, and comes ashore next turn.` : null }
+    // who makes the frame, and when the last of it is there (decision 338)
+    if (a.t === 'askFrame') return frameWords(this.state, this.state.settlements[a.settlement])
     if (a.t !== 'educate') return null
     const st = this.state.settlements[a.settlement], c = st?.colonists[a.colonist]
     if (!st?.education || !c) return null
-    const now = c.standing === 'contracted' ? 'Somebody under contract' : c.standing === 'free' ? 'Somebody free' : 'A debtor'
+    const now = c.name ? firstName(c) : c.standing === 'contracted' ? 'Somebody under contract' : c.standing === 'free' ? 'Somebody free' : 'A debtor'
     return `${now} is at school: ${taughtTo(c)} in ${plural(st.education.turnsLeft, 'turn')}, and working meanwhile.`
   }
 
@@ -602,7 +606,7 @@ export class App {
     // building is five turns' waiting
     const up = fresh.find(d => d.kind === 'build' && d.text.includes(' finished its '))
     const d = owed ?? left ?? came ?? up
-    if (!d) return
+    if (!d) { this.tellWord(); return }
     // a toast is two sentences at the most: the rest is in the dispatch
     const first = (text: string, n: number) => text.split(/(?<=\.) /).slice(0, n).join(' ')
     const words = d === came && up ? `${first(up.text, 1)} ${first(came.text, 1)}` : first(d.text, 2)
@@ -610,6 +614,19 @@ export class App {
     this.toastEl.classList.add('goal', 'news')
     if (d.face !== undefined) this.toastEl.prepend(facePicture(d.face, 'var(--toast-face)'))
     else this.toastEl.prepend(icon(owed ? 'coin' : left ? 'ship' : 'frame', 'pill'))
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer)
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), GOAL_TOAST_MS)
+  }
+
+  /** What Word is, on the first turn with nothing else to say once some has come in: a figure beside an
+   *  envelope in the top strip that neither tester of phase 3 ever worked out (decision 336). Once a game. */
+  private tellWord() {
+    const ch = this.state.charters[0]
+    if (ch.word < 1 || ch.explained['wordTold'] || this.sheetShowing()) return
+    try { applyAction(this.state, { t: 'markExplained', key: 'wordTold' }) } catch { return }
+    this.toast(`${fmt(ch.word)} Word: what is said of you back home. At ${passageCost(this.state)}, somebody comes out to join you, and it costs you nothing.`)
+    this.toastEl.classList.add('goal', 'news')
+    this.toastEl.prepend(icon('word', 'pill'))
     if (this.toastTimer !== null) clearTimeout(this.toastTimer)
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), GOAL_TOAST_MS)
   }
@@ -1002,6 +1019,23 @@ export class App {
     const [sx, sy] = this.scene.cam.worldToScreen((tile % w) + 0.5, Math.floor(tile / w) + 0.5)
     this.coachEl.style.left = `${sx}px`
     this.coachEl.style.top = `${sy}px`
+    this.bringRingIn(hold!, sx, sy)
+  }
+
+  /** The ring on the water, brought wholly into view by itself the first time it is put somewhere, and
+   *  then left: it stood half off the edge in the first picture of the game anybody saw, with its words
+   *  cut (decision 336). For the lander only, before there is anything else to be looking at. */
+  private bringRingIn(hold: { unit: number; tile: number }, x: number, y: number) {
+    const key = `${hold.unit}:${hold.tile}`
+    if (this.ringPut === key || this.sheetShowing()) return
+    this.ringPut = key
+    const u = this.state.units.find(o => o.id === hold.unit)
+    if (!u || u.kind !== 'lander') return
+    const f = this.freeArea(), m = RING_ROOM_PX
+    if (x >= f.left + m && x <= f.right - m && y >= f.top + m && y <= f.bottom - m) return
+    const w = this.state.world.width
+    const mid = Math.round((Math.floor(u.tile / w) + Math.floor(hold.tile / w)) / 2) * w + Math.round(((u.tile % w) + (hold.tile % w)) / 2)
+    this.scene.glideTo(mid, this.scene.cam.view.zoom)
   }
 
   /** The shore beside the chosen lander, every tile of it that someone could stand on: where it can
@@ -1464,6 +1498,8 @@ export class App {
   private aim: { unit: number; tile: number | null; px: number; py: number; attackOn: number | null; attackSince: number; raf: number | null } | null = null
   /** A word for the card after a release that moved nothing, such as an attack let go too soon. */
   aimNotice: string | null = null
+  /** Where the ring on the water was last put, so it is brought into view once for each place. */
+  private ringPut = ''
 
   /** The hold has engaged. With one of the player's units chosen, the route to the tile under the
    *  finger shows and moves nothing; the finger re-aims it; letting go moves. It works at any zoom
