@@ -7269,6 +7269,8 @@ said at the head of their sheet, in their words, for the rest of the turn. What 
 they would have said yes for is remembered as a gift of that much. A neighbour who turns tense says over
 what in the same line. Tapping their town offers to talk to whoever speaks for them. On their sheet what can
 be done with them stands above what there is to read about them: it was at the foot, half under the bar.
+What a choice at an old place does to how somebody thinks of the player is said on their own scale, "worse
+of you, by 1 point out of 10", and not as "one point worse with each".
 
 **Symptom if wrong:** a neighbour bought cheaply by trading maps back and forth: the gift's own halving is
 what stops it. **Confidence:** medium.
@@ -7308,6 +7310,17 @@ the place now" as the last page. What followed was the same three cards and an o
   the first three turns it is asked (`C.guide.aimAsks`), with End turn beside it. Its card leads the merely
   possible and the idle (`aimRank`); it was third in a list, under a fare and a granary
 - **A goal let stand for eight turns gives way** to the next with something to do about it (`aimPatience`)
+- **One that is only under way holds nothing back** past the opening. On a film of thirty turns "Find out what
+  happened here · the boat is out looking" stood at the top from turn 12 to turn 30, over a third settlement
+  there was the ground, the people and the gold for. The rule that a goal waits for those before it was
+  written for the opening and had been applied to everything after it (`climb` in `src/sim/guide.ts`)
+- **What the player has set going is the goal until it is done** (`begun`). Somebody sent out to found stood
+  eleven turns on the ground they had been sent to, while the line asked for other things and the button had
+  used up its three turns before they got there. It is kept, with the button, for as long as it takes, over
+  whatever is stuck or idle and over goods sold cheap or spoiling. People or a place in danger come first,
+  and so does the Company
+- **The two goals that ask for more people have the fare as their step** while the purse can pay it
+  (`fareStep`). They said "by passage (75 gold), Word (52)" with six hundred in it and nothing to tap
 - **Four more goals:** a second thing to sell, a better building, a third settlement, and, once somebody has
   signed, bringing people round to the break, which is the last of them and what the game is for. The better
   building is asked for only where its frame is within twenty turns (`betterWithin`) and no first building is
@@ -7321,15 +7334,29 @@ Over a hundred worlds (`scripts/first-forty.ts`), against the version the two of
 
 | | They played | Now | Gate |
 | --- | --- | --- | --- |
-| Turns of the first 41 with nothing new | 20 (16 to 23) | 20 (17 to 23) | 20 |
-| Longest wait for something new | 3 (2 to 5) | 3 (3 to 5) | 4 |
-| Turn of the last new goal | 29 (14 to 39) | 32 (18 to 40) | none |
+| Turns of the first 41 with nothing new | 20 (16 to 23) | 20 (17 to 24) | 20 |
+| Longest wait for something new | 3 (2 to 5) | 3 (2 to 5) | 4 |
+| Turn of the last new goal | 29 (14 to 39) | 34 (23 to 40) | none |
 
 The gates were met before and are met now: they never saw what stopped these two, which was a line that
 stood still and cards that came back. `tests/second-year.test.ts` holds each of those.
 
 **Symptom if wrong:** the button nagging for something the player has decided against.
 **Change:** the three numbers above. **Confidence:** medium.
+
+### 358. A new game never begins where there is nowhere to build a first home
+
+Opening the files that had just gone live, the first world drawn put the lander twenty one tiles from any
+shore with forest on it. The ring led to the nearest land, which was bare, the orange button said Found here,
+and the game then asked whether that was meant, with looking for better ground as the answer it leaned to and
+no ring to say where. Over 400 worlds of each kind it is one in two or three hundred (`homeInReach` in
+`src/sim/autopilot.ts`), which is why neither the hundred worlds of the gate table nor any tester had met it.
+
+A new game draws another world where that is so, up to eight times (`newWorld` in `src/sim/actions.ts`,
+`C.guide.home.draws`). A world is made in under ten milliseconds here, so nobody will see it done. A world
+begun from a seed, or loaded, is the one that was asked for.
+
+**Confidence:** high.
 
 ## Left out of version one
 

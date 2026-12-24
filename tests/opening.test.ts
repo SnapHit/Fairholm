@@ -5,11 +5,12 @@
 // the next turn, the rivals sail at the same speed, and the boat left behind keeps its own.
 
 import { describe, it, expect } from 'vitest'
-import { createGame, applyAction } from '../src/sim/actions'
+import { createGame, newWorld, applyAction } from '../src/sim/actions'
+import { playRng, randomSeed } from '../src/sim/rng'
 import { C } from '../src/sim/constants'
 import { maxMoves, findPath, makeUnit } from '../src/sim/units'
 import { neighbours8, landHeadings, HEADINGS, sailingDistance, isLand, dist } from '../src/sim/worldgen'
-import { sailHint, siteReport, exploreWay } from '../src/sim/autopilot'
+import { sailHint, siteReport, exploreWay, homeInReach } from '../src/sim/autopilot'
 import { deriveQueue } from '../src/sim/queue'
 import { SYSTEMS } from '../src/sim/systems'
 import { goodAbout, GROWN_FOR } from '../src/ui/glossary'
@@ -255,4 +256,19 @@ describe('every crop says what it is for', () => {
       expect(GROWN_FOR[g], g).toBeTruthy()
     }
   })
+})
+
+describe('a new game', () => {
+  it('begins with a shore in reach to build a first home on, drawing another world where there is none (358)', () => {
+    // one draw in two or three hundred has none: look for the first of them, and begin a game at that moment
+    let drawn = 0
+    for (let now = 1; now <= 900 && !drawn; now++) if (!homeInReach(createGame(randomSeed(playRng(now)), {}, now))) drawn = now
+    expect(drawn).toBeGreaterThan(0)
+    const s = newWorld({}, drawn)
+    expect(s.seed).not.toBe(randomSeed(playRng(drawn)))
+    expect(homeInReach(s)).toBe(true)
+    // and any other moment gives the world it always gave
+    const other = drawn + 1
+    expect(newWorld({}, other).seed).toBe(randomSeed(playRng(other)))
+  }, 60000)
 })

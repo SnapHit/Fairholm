@@ -1055,7 +1055,8 @@ export const C = {
      *  on this many tiles, this much food for three people and the centre, and on top of the ring's
      *  own worth so much a forest tile up to a few, so much for fresh water, and a heavy charge for
      *  no forest at all. */
-    home: { forest: 1, food: 8, forestCounted: 3, perForest: 3, freshWater: 4, noForest: 20 },
+    // `draws` is how many worlds a new game may draw before it takes one with no such shore in reach (358)
+    home: { forest: 1, food: 8, forestCounted: 3, perForest: 3, freshWater: 4, noForest: 20, draws: 8 },
     /** The first settlement's people begin with this many in the carpenter's shop while there is
      *  timber to work, one of them cutting it, and food this far ahead of what is eaten. */
     firstCarpenters: 2,

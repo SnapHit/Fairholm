@@ -48,4 +48,4 @@ All of the table: decisions 349 to 357. The gates still hold over a hundred worl
 - **Turns running on** is still meant. It stops now for the ship's leaving and for a death, which it did not
 - **The Full screen button** was in both diaries again. The owner asked for it, so it stays
 - **Refusing a neighbour** says what it comes to, under their face. What they do about it later is as it was
-- **Words still learnt late or never:** charter, the Crew, cores, frame, tooling, consigned, "one point worse"
+- **Words still learnt late or never:** charter, the Crew, cores, frame, tooling, consigned

@@ -105,13 +105,14 @@ The goals are a ladder worked out from the state; only that a rung was met is st
 on is a card whose first choice is its step. While the opening is led, until the first nine goals are met,
 the orange button is that step and End turn stands beside it, plain; after it the orange button is End turn,
 but for the goal's own step while its card leads the queue, the first three turns it is asked. A goal let
-stand for eight turns gives way to the next (357). A card opened from the queue is taken by its own step
-(`stepOf`), never by End turn (349). **A step never moves a unit:** where it is a move, the button shows
-where to hold. A card that belongs to a later goal is held back (`holdsBack`); nothing lost, due or stuck
-ever is. With something else's card in the bar, what the button is about is said over it. A save marks the
-goals met by their place in `MARKS`: add a new one at its end, wherever it stands in the ladder. A new early
-card says which goal it belongs to there, and `tests/guide.test.ts` and `npx vite-node
-scripts/first-forty.ts` must hold.
+stand for eight turns gives way to the next, one that is only under way holds nothing back, and one the
+player has set going (`begun`) is kept until it is done (357). A card opened from the queue is taken by its
+own step (`stepOf`), never by End turn (349). **A step never moves a unit:** where it is a move, the button
+shows where to hold. A card that belongs to a later goal is held back (`holdsBack`); nothing lost, due or
+stuck ever is. With something else's card in the bar, what the button is about is said over it. A save marks
+the goals met by their place in `MARKS`: add a new one at its end, wherever it stands in the ladder. A new
+early card says which goal it belongs to there, and `tests/guide.test.ts`, `tests/second-year.test.ts` and
+`npx vite-node scripts/first-forty.ts` must hold.
 
 ## The ship overhead, and people
 

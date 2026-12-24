@@ -474,6 +474,12 @@ export function homeShore(s: GameState, lander: Unit, not: number[] = []): { til
   return best
 }
 
+/** Whether the lander can reach a shore that would make a good first home from where it is. */
+export function homeInReach(s: GameState): boolean {
+  const lander = playerLander(s)
+  return !lander || homeShore(s, lander) !== null
+}
+
 /** Where the lander stands in the voyage, for the ring, the card and the next step (DECISIONS.md
  *  289): the shores beside it that it could found on, the best first home first; whether the best of
  *  them has no forest to build with; and where to hold next, a turn's sailing toward the nearest

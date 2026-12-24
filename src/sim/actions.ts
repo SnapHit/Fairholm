@@ -10,7 +10,8 @@ import { C, SCHEMA_VERSION, WORLDGEN_VERSION, difficultyOf } from './constants'
 import type { PartyId, Deal, WarAim } from './state'
 import type { GameState, Settings, Job, BuildId, GoodId, UnitOrder, Charter, SignatoryCategory, Difficulty, Pace, LandKind, HullKind, Purpose, SurplusDestination, GrowthRule, MapSize, LandShape, Unit, TurnContext, GoodRule } from './state'
 import { GOODS, emptyStock } from './state'
-import { seedRng, playRng, fork, next } from './rng'
+import { seedRng, playRng, randomSeed, fork, next } from './rng'
+import { homeInReach } from './autopilot'
 import { generateWorld, worldToState, describeSite, type World } from './worldgen'
 import { foundSettlement, foundingProblem, buildable, canStart, completeBuilding, syncWorkedTiles, isCoastalSettlement, storageCapacity, ordersWords, passageSettlement } from './settlement'
 import { consign, buyFromCompany, answerDemand, canConsign, buyPrice } from './market'
@@ -181,6 +182,16 @@ function makeCharter(id: number, name: string, colour: string, player: boolean, 
     relation: 'peace', suspicion: 0, strength: 0, expansion: 0, declared: false, independent: false, fell: false, landing, charge,
     unlocked: {}, explained: {},
   }
+}
+
+/** A new game on a world nobody asked for by its seed. One draw in two or three hundred puts the lander down with
+ *  no shore in reach to build a first home on, so the ring leads to bare ground and the game then asks
+ *  whether that is meant: another is drawn instead (decision 358). */
+export function newWorld(partial: Partial<Settings>, now: number): GameState {
+  const play = playRng(now)
+  let s = createGame(randomSeed(play), partial, now)
+  for (let k = 1; k < C.guide.home.draws && !homeInReach(s); k++) s = createGame(randomSeed(play), partial, now)
+  return s
 }
 
 /** Create a new game at turn one, at sea. The world is generated here, and every charter's lander

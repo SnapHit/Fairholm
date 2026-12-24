@@ -39,7 +39,7 @@ import { findPath, advance, isHull, maxMoves } from './units'
 import { makeColonist, settleIn, tradeLine } from './labour'
 import { nameOf } from './people'
 import { bestSites, compass, nearbyFrontier, bestLanding } from './autopilot'
-import { COMPANY, charterParty, crewParty, diplomacyOf, remember } from './ledger'
+import { COMPANY, charterParty, crewParty, diplomacyOf, hasMet, remember } from './ledger'
 
 // ---- what each is called, and what it says ---------------------------------------------------------
 
@@ -183,7 +183,10 @@ export interface FindScript {
 
 const cap = (t: string) => t ? t[0].toUpperCase() + t.slice(1) : t
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
-const points = (n: number) => `${Math.abs(n) === 1 ? 'one point' : Math.abs(n) === 2 ? 'two points' : Math.abs(n) === 3 ? 'three points' : `${Math.abs(n)} points`} ${n < 0 ? 'worse' : 'better'}`
+/** What a choice does to how somebody thinks of the player, on the scale their sheet shows: ten either way
+ *  from even. "One point worse with each" had a tester ask one point of what (decision 354). (Not "1 in 10",
+ *  which is how odds are said.) */
+const of = (n: number) => `${n < 0 ? 'worse' : 'better'} of you, by ${plural(Math.abs(n), 'point')} out of ${C.diplomacy.meter},`
 
 /** What a load of goods would fetch at the Company's prices today, to the gold. */
 function worth(s: GameState, goods: Partial<Record<GoodId, number>>): number {
@@ -251,8 +254,15 @@ function reach(s: GameState, tile: number): string {
   return d <= 1 ? ` It lies beside ${to.name}, which can work it.` : ` It lies ${plural(d, 'tile')} from ${to.name}, too far for it to work: a settlement founded nearer could.`
 }
 
-/** What a find says and offers, as it stands now. */
+/** What a find says and offers, as it stands now. Where a choice speaks of the Crew to somebody who has met
+ *  none of them, it says who they are first: "Who are the Crew?" a tester asked of the first one (354). */
 export function findScript(s: GameState, f: Find): FindScript {
+  const script = scriptOf(s, f)
+  if (script.note || !script.choices.some(c => /\b[Tt]he Crew\b/.test(c.effect)) || s.predecessors.some(p => hasMet(s, crewParty(p.id)))) return script
+  return { ...script, note: 'The Crew are what the first ship\'s people call themselves now, generations on. They live along this coast still.' }
+}
+
+function scriptOf(s: GameState, f: Find): FindScript {
   const F = C.finds
   const base = { title: FIND_NAMES[f.kind].title, words: findWords(s, f) }
   const to = nearestOwn(s, f.tile)
@@ -268,7 +278,7 @@ export function findScript(s: GameState, f: Find): FindScript {
       return { ...base, choices: [
         {
           id: 'take', label: 'Take the timbers and the panel',
-          effect: `${what} to ${home}. Every settlement of the Crew hears whose hands pulled it down: ${points(L.taken)} with each, for ${turns} turns.`,
+          effect: `${what} to ${home}. Every settlement of the Crew hears whose hands pulled it down, and thinks ${of(L.taken)} for ${turns} turns.`,
           apply: (s, _by, ctx) => {
             const st = carry(s, f.tile, { metal: L.metal })
             if (st) st.frame += L.frame
@@ -279,7 +289,7 @@ export function findScript(s: GameState, f: Find): FindScript {
         },
         {
           id: 'marker', label: 'Raise a marker and leave it',
-          effect: `Nothing is taken. The Crew remember who honoured it: ${points(L.honoured)} with every settlement of theirs, for ${turns} turns.`,
+          effect: `Nothing is taken. Every settlement of the Crew hears who honoured it, and thinks ${of(L.honoured)} for ${turns} turns.`,
           apply: (s, _by, ctx) => {
             crewRemember(s, f, 'You raised a marker at the first landing', L.honoured)
             finish('marker')
@@ -304,7 +314,7 @@ export function findScript(s: GameState, f: Find): FindScript {
         },
         {
           id: 'strip', label: `Stay ${W.strip.turns} turns and strip it`,
-          effect: `Whoever is here works at nothing else for ${W.strip.turns} turns. Then ${listed(strip)} to ${home}, about ${worth(s, strip)} gold at the Company's prices. It is the Company's lander, and it marks that against you: ${points(W.strip.company)} for ${turns} turns.`,
+          effect: `Whoever is here works at nothing else for ${W.strip.turns} turns. Then ${listed(strip)} to ${home}, about ${worth(s, strip)} gold at the Company's prices. It is the Company's lander, and the Company thinks ${of(W.strip.company)} for ${turns} turns.`,
           apply: (s, by, ctx) => {
             keep(s, by, W.strip.turns)
             by.since['findStrip'] = f.id
@@ -315,7 +325,7 @@ export function findScript(s: GameState, f: Find): FindScript {
         },
         {
           id: 'report', label: 'Report it to the Company',
-          effect: `The Company pays ${W.report.gold} gold for word of its lander, ${plural(lag, 'turn')} from now, and thinks ${points(W.report.company)} of you for ${turns} turns. Nothing is taken: the wreck is theirs.`,
+          effect: `The Company pays ${W.report.gold} gold for word of its lander, ${plural(lag, 'turn')} from now, and thinks ${of(W.report.company)} for ${turns} turns. Nothing is taken: the wreck is theirs.`,
           apply: (s, _by, ctx) => {
             s.company.payments.push({ due: s.turn + lag, gold: W.report.gold, word: 0 })
             if (C.flags.diplomacy) remember(s, COMPANY, `find:${f.id}`, 'You reported a lost lander of its own', W.report.company, turns, 'revenue')
@@ -331,7 +341,7 @@ export function findScript(s: GameState, f: Find): FindScript {
       return { ...base, choices: [
         {
           id: 'take', label: 'Carry off the core and the copper',
-          effect: `${listed(goods)} to ${home}, about ${worth(s, goods)} gold at the Company's prices. The Crew hear that a works of theirs was emptied: ${points(K.taken)} with every settlement, for ${turns} turns.`,
+          effect: `${listed(goods)} to ${home}, about ${worth(s, goods)} gold at the Company's prices. The Crew hear that a works of theirs was emptied, and every settlement of theirs thinks ${of(K.taken)} for ${turns} turns.`,
           apply: (s, _by, ctx) => {
             carry(s, f.tile, goods)
             crewRemember(s, f, 'You emptied a core works of theirs', K.taken)
@@ -341,7 +351,7 @@ export function findScript(s: GameState, f: Find): FindScript {
         },
         {
           id: 'bar', label: 'Bar the door again',
-          effect: `Nothing is taken, and the core stays lit. The Crew hear of that too: ${points(K.left)} with every settlement, for ${turns} turns.`,
+          effect: `Nothing is taken, and the core stays lit. The Crew hear of that too, and every settlement of theirs thinks ${of(K.left)} for ${turns} turns.`,
           apply: (s, _by, ctx) => {
             crewRemember(s, f, 'You left a core works of theirs as you found it', K.left)
             finish('bar')
@@ -383,7 +393,7 @@ export function findScript(s: GameState, f: Find): FindScript {
       return { ...base, choices: [
         {
           id: 'take', label: 'Take them in',
-          effect: `They walk to ${home} and work there, a free settler who owes you nothing. ${name} will know where its debtor went: ${points(K.taken)} for ${turns} turns${tense ? ', which by itself turns them tense' : ''}.`,
+          effect: `They walk to ${home} and work there, a free settler who owes you nothing. ${name} will know where its debtor went, and thinks ${of(K.taken)} for ${turns} turns${tense ? ', which by itself turns them tense' : ''}.`,
           apply: (s, _by, ctx) => {
             const st = nearestOwn(s, f.tile)
             // whoever joins is made by the one function that makes any colonist, so they have a name,
@@ -397,7 +407,7 @@ export function findScript(s: GameState, f: Find): FindScript {
         },
         {
           id: 'home', label: `Walk them back to ${name.replace(/ Charter$/, '')}`,
-          effect: `${name} has its debtor back and remembers who brought them: ${points(K.home)} for ${turns} turns.${theirs ? ` The way there goes on your map: the ground round ${theirs.name}.` : ''}`,
+          effect: `${name} has its debtor back, remembers who brought them, and thinks ${of(K.home)} for ${turns} turns.${theirs ? ` The way there goes on your map: the ground round ${theirs.name}.` : ''}`,
           apply: (s, _by, ctx) => {
             if (C.flags.diplomacy && harrow) remember(s, charterParty(harrow.id), `find:${f.id}`, 'You walked a debtor of theirs home', K.home, turns, 'word')
             // shown, not sighted: marked as seen the turn before, so the meeting waits for the

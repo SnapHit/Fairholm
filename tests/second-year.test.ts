@@ -12,12 +12,13 @@ import { makeColonist, settleIn, tileYield, workableTiles, workerOutput, goldPas
 import { foundSettlement, foundingProblem, previewFlows, foodFlow, crowded, syncWorkedTiles, storageCapacity } from '../src/sim/settlement'
 import { settlersFrom, sendChoices, bestSites, siteReport, sweepWay, nearbyFrontier } from '../src/sim/autopilot'
 import { cargoGood, standingSale, inputSoon } from '../src/sim/market'
+import { findScript } from '../src/sim/finds'
 import { feederFor, foodComing, foodShort, roadTurns } from '../src/sim/orders'
 import { nextStep, stepOf, goalOf, ladder, led } from '../src/sim/guide'
 import { signatoryCost } from '../src/sim/grievance'
 import { standing } from '../src/sim/diplomacy'
 import { weigh } from '../src/sim/table'
-import { charterParty } from '../src/sim/ledger'
+import { charterParty, crewParty, record } from '../src/sim/ledger'
 import { toSave, fromSave } from '../src/io/save'
 import { dist, neighbours8 } from '../src/sim/worldgen'
 import { findPath } from '../src/sim/units'
@@ -76,6 +77,8 @@ describe('people go where they were said to be of use, and are not moved without
     applyAction(s, { t: 'equip', settlement: at.id, colonist: 0, as: 'colonist' })
     const u = s.units.find(x => x.owner === 0 && x.kind === 'colonist')!
     const them = u.colonist!
+    // (with no goal of a settlement to found, whose card would speak for them instead)
+    s.goals = { ...s.goals, second: 1, third: 1 }
     expect(items(s).find(it => it.unit === u.id)?.title).toBe(`${them.name} is waiting to be told where to go`)
     const off = neighbours8(s.world.width, s.world.height, at.tile).find(i => !!findPath(s, u, u.tile, i)?.length && !s.settlements.some(x => x.tile === i))!
     applyAction(s, { t: 'moveUnit', unit: u.id, path: [off] })
@@ -409,6 +412,76 @@ describe('the line at the top goes on (357)', () => {
     expect(goalOf(s).id).not.toBe('agreement')
   })
 
+  it('a goal past the opening that is only under way holds nothing back that there is something to do about', () => {
+    // the boat out looking for old places, and the ground and the people for a third settlement (357)
+    let asked = 0
+    for (const g of twos) {
+      const s = structuredClone(g.s) as GameState
+      for (const x of s.settlements) if (x.owner === 0) x.founded = s.turn - C.queue.reviewOrdersAfter
+      s.goals = Object.fromEntries(['ashore', 'fed', 'building', 'coast', 'newcomer', 'cargo', 'look', 'shop', 'second', 'made', 'met', 'agreement', 'two', 'grow', 'better', 'tooling', 'demand', 'opening'].map(x => [x, 1]))
+      const b = s.units.find(u => u.owner === 0 && u.kind === 'lighter')!
+      b.order = { kind: 'explore' }
+      const rungs = ladder(s)
+      if (rungs.find(x => x.id === 'places')?.state === 'later' || rungs.find(x => x.id === 'third')?.state === 'later') continue
+      expect(goalOf(s).id).toBe('third')
+      expect(goalOf(s).waiting).toBe(false)
+      asked++
+    }
+    expect(asked).toBeGreaterThan(0)
+  })
+
+  it('somebody sent out to found is the goal until they have, and the button is what to do with them', () => {
+    let went = 0, chores = 0
+    for (const seed of ['sent-a', 'sent-b', 'sent-c']) {
+      const s = two(seed, 11)?.s
+      if (!s) continue
+      const st = home(s)
+      s.ship!.asleep = []; s.ship!.coming = []
+      for (const x of s.settlements) if (x.owner === 0) x.founded = s.turn - C.queue.reviewOrdersAfter
+      s.goals = Object.fromEntries(['ashore', 'fed', 'building', 'coast', 'newcomer', 'cargo', 'look', 'shop', 'second', 'made', 'met', 'agreement', 'two', 'grow', 'better', 'tooling', 'demand', 'places', 'opening'].map(x => [x, 1]))
+      s.charters[0].gold = 900
+      const sends = goalOf(s).id === 'third' ? card(s, 'aim')?.choices[0] : undefined
+      if (!sends) continue
+      applyAction(s, sends.action as never)
+      const u = s.units.find(x => x.owner === 0 && x.kind === 'colonist')!
+      const to = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
+      if (to === undefined) continue
+      // asked for longer than any goal is: it is still theirs
+      s.opportunitiesShown['goal:third'] = C.guide.aimPatience + 5
+      applyAction(s, { t: 'moveUnit', unit: u.id, path: [to] })
+      for (let k = 0; k < 8 && u.tile !== to; k++) { expect(goalOf(s).id).toBe('third'); expect(goalOf(s).waiting).toBe(true); end(s) }
+      if (u.tile !== to || foundingProblem(s, to) !== null) continue
+      const q = deriveQueue(s, SYSTEMS)
+      expect(goalOf(s).id).toBe('third')
+      // whatever else is stuck or idle, and the Landing has plenty
+      const urgent = q.shown[0].items[0].type <= 2 && !['spoilage', 'dumping'].includes(q.shown[0].group)
+      if (!urgent) expect(nextStep(s, q).button?.label).toBe('Found here')
+      if (!urgent && q.shown[0].group !== 'aim') chores++
+      applyAction(s, { t: 'found', unit: u.id })
+      expect(goalOf(s).id).not.toBe('third')
+      expect(s.settlements.filter(x => x.owner === 0).length).toBe(3)
+      expect(st.colonists.length).toBeGreaterThan(0)
+      went++
+    }
+    expect(went).toBeGreaterThan(0)
+    expect(chores).toBeGreaterThan(0)
+  })
+
+  it('a goal of more people has somebody to bring out for gold while the purse can, and its card stands for the other', () => {
+    const s = past('more-of-us')
+    s.goals = { ...s.goals, agreement: 1, two: 1, better: 1, tooling: 1, demand: 1, places: 1, third: 1, learn: 1, grow: 1 }
+    s.charters[0].gold = 0
+    expect(goalOf(s).id).toBe('dozen')
+    expect(goalOf(s).waiting).toBe(true)
+    s.charters[0].gold = goldPassageCost(s) + 5
+    // on the turn the purse comes to the price nobody has put their name down yet, and nobody is offered
+    expect(goalOf(s).waiting).toBe(true)
+    s.applicants = [makeColonist(s, 'debtor'), makeColonist(s, 'debtor'), makeColonist(s, 'debtor')]
+    expect(goalOf(s).waiting).toBe(false)
+    expect(card(s, 'aim')?.choices.map(c => (c.action as { who?: number }).who)).toEqual(s.applicants.map(c => c.id))
+    expect(card(s, 'passage')).toBeUndefined()
+  })
+
   it('the first name is a year\'s work for one pair of hands, and the rest cost what they did', () => {
     expect(signatoryCost(0) / C.grievance.perWorker).toBeLessThanOrEqual(40)
     expect(signatoryCost(1)).toBe(C.grievance.signatoryFirstCost + C.grievance.signatoryStep)
@@ -432,5 +505,17 @@ describe('a boat with nothing left to look at', () => {
       quiet++
     }
     expect(quiet).toBeGreaterThan(0)
+  })
+})
+
+describe('the words of an old place', () => {
+  it('say who the Crew are to somebody who has met none, and how much a choice is worth to them on their own scale (354)', () => {
+    const s = arrived('old-words', { size: 'small', difficulty: 'generous' }, 3)
+    const f = s.finds!.places.find(x => x.kind === 'landing' && !x.done)!
+    const before = findScript(s, f)
+    expect(before.note).toMatch(/^The Crew are what the first ship's people call themselves now/)
+    for (const c of before.choices) expect(c.effect).toMatch(/thinks (worse|better) of you, by \d points? out of 10, for \d+ turns/)
+    record(s, crewParty(s.predecessors[0].id)).met = s.turn
+    expect(findScript(s, f).note).toBeUndefined()
   })
 })

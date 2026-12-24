@@ -36,7 +36,7 @@ import { diplomacyOf, hasMet, charterParty, crewParty, lineCrossedAt } from './l
 import { partyInfo } from './diplomacy'
 import { signatoryCost, nationalResolve, grievanceGathered } from './grievance'
 import { dist } from './worldgen'
-import { overhead, turnsLeft, wakeCard, wakeProblem, passageChoices, passageWords } from './ship'
+import { overhead, turnsLeft, wakeCard, wakeProblem, passageChoices, passageWords, fareOpen } from './ship'
 import { findsOf, findsTold } from './finds'
 import { nameOf, firstName } from './people'
 import { consignPreview } from './market'
@@ -81,6 +81,9 @@ interface Rung {
   /** Whether it is only waiting its turn: not open yet, and going to be. The opening is still led
    *  while one of its rungs is, or the hand over would come in a quiet turn before it (decision 321). */
   soon?(s: GameState): boolean
+  /** Whether the player has set it going themselves, and it is not done yet: past the opening that one is the
+   *  goal, whatever else there is, and has the button while there is anything to do about it. */
+  begun?(s: GameState): boolean
   /** What there is for the player to do about it now, or null while it is under way by itself. */
   step(s: GameState): StepSpec | null
   /** The line the dispatch gets when it is met. */
@@ -281,6 +284,17 @@ function foundStep(s: GameState, st: Settlement): StepSpec | null {
     title: `${st.name} could found a new settlement`, label: 'Choose who goes to look', choose: true, settlement: st.id, opens: 'settlement',
     body: `Someone can be spared, but no other ground with forest to build with has been seen within a walk of ${st.name}. Whoever you send looks by themselves, and stops when they see some.`,
     choices: sendChoices(s, st, { first: who, order: { kind: 'explore', until: 'site' } }),
+  } : null
+}
+
+/** Somebody more brought out for gold, for the goals that ask for more people: what the purse is for. They
+ *  said "by passage (75 gold), Word (52)" with six hundred in it and nothing to tap (decision 357). */
+function fareStep(s: GameState): StepSpec | null {
+  const dest = fareOpen(s), fare = dest ? passageWords(s) : null
+  return dest && fare ? {
+    title: fare.title, label: fare.label, settlement: dest.id, choose: (s.applicants?.length ?? 0) > 1,
+    body: `${fare.body} Word of your cargoes brings people too, one for every ${passageCost(s)} Word, for nothing.`,
+    choices: passageChoices(s),
   } : null
 }
 
@@ -624,7 +638,7 @@ const RUNGS: Rung[] = [
     done: s => mine(s).some(st => st.colonists.length >= C.guide.growTo),
     open: s => !!home(s),
     met: s => `${mine(s).find(st => st.colonists.length >= C.guide.growTo)?.name ?? 'A settlement'} has ${C.guide.growTo} people.`,
-    step: () => null,
+    step: fareStep,
   },
   {
     // what the gold is for: a purse of six hundred with nothing asking for it (decision 357)
@@ -713,6 +727,14 @@ const RUNGS: Rung[] = [
       return u.order?.kind === 'explore' ? `${who} is out looking for ground` : `${who} is on the way`
     },
     done: s => mine(s).length > 2,
+    // (somebody walking to where nothing can be founded, to learn from the Crew say, is about something else)
+    begun(s) {
+      const u = settler(s)
+      if (!u) return false
+      if (u.order?.kind === 'explore') return u.order.until === 'site'
+      const at = u.order?.kind === 'goto' ? u.order.tile : u.tile
+      return mine(s).some(st => st.tile === at) || (foundingProblem(s, at) === null && !s.predecessors.some(p => p.territory.includes(at)))
+    },
     open: s => mine(s).length === 2 && (settler(s) !== undefined || sender(s) !== null),
     met: s => `${mine(s)[2]?.name ?? 'A third settlement'} is founded: three places now.`,
     step(s) { const st = settler(s) ? home(s)! : sender(s); return st ? foundStep(s, st) : null },
@@ -729,7 +751,7 @@ const RUNGS: Rung[] = [
     done: s => everyone(s) >= C.guide.causePeople,
     open: s => !!home(s),
     met: () => `There are ${C.guide.causePeople} of you now. People have begun to talk about the Company, and what it is owed.`,
-    step: () => null,
+    step: fareStep,
   },
   {
     // what only the Crew can teach: the quickest way to twice the crop, and a reason to go and see them
@@ -846,19 +868,30 @@ function current(s: GameState): { rung: Rung; step: StepSpec | null } | null {
  *  passing over any that `skip` says to. */
 function climb(s: GameState, skip?: (r: Rung, i: number) => boolean): { rung: Rung; step: StepSpec | null } | null {
   let waiting: Rung | null = null
+  // whether the one waiting is one of the opening's
+  let early = false
   for (let i = 0; i < RUNGS.length; i++) {
     const rung = RUNGS[i]
+    // what the player has set going themselves is the goal until it is done: somebody sent out to found stood
+    // eleven turns on the ground they had been sent to, with the line at the top asking for other things
+    if (i === C.guide.openingRungs && !early) {
+      const on = RUNGS.slice(i).find(r => r.begun?.(s) && !reached(s, r.id) && !r.done(s) && r.open(s))
+      if (on) return { rung: on, step: on.step(s) }
+    }
     if (skip?.(rung, i)) continue
-    // a goal past the opening is not reached for while one of the opening's is still under way
-    if (waiting && i >= C.guide.openingRungs) break
+    // a goal past the opening is not reached for while one of the opening's is still under way. (One past
+    // it that is only under way holds nothing back: "the boat is out looking" stood at the top for
+    // eighteen turns over a third settlement there was the ground and the gold for, decision 357)
+    if (early && i >= C.guide.openingRungs) break
     if (reached(s, rung.id) || rung.done(s)) continue
     // one of the opening's that is only waiting its turn is the goal where nothing else is under way,
     // and nothing past the opening is reached for before it
     // (but for looking in on the settlement, which as a goal for "in a turn or two" was only odd)
-    if (!rung.open(s)) { if (i < C.guide.openingRungs && rung.id !== 'look' && rung.soon?.(s)) waiting = waiting ?? rung; continue }
+    if (!rung.open(s)) { if (i < C.guide.openingRungs && rung.id !== 'look' && rung.soon?.(s)) { waiting = waiting ?? rung; early = true }; continue }
     const step = rung.step(s)
     if (step) return { rung, step }
     waiting = waiting ?? rung
+    if (i < C.guide.openingRungs) early = true
   }
   return waiting ? { rung: waiting, step: null } : null
 }
@@ -960,6 +993,8 @@ export function holdsBack(s: GameState, it: QueueItem): boolean {
   // whoever is walking there
   if (own.length === 1 && it.group === 'canFound') return true
   if (it.group === 'unitIdle' && it.unit !== undefined && pending(s, 'second') && settler(s)?.id === it.unit) return true
+  // somebody brought out for gold, while that is what the line at the top asks for
+  if (it.group === 'passage') { const c = current(s); if (c?.step && (c.rung.id === 'grow' || c.rung.id === 'dozen')) return true }
   // and a third while the line at the top asks for one
   if (own.length === 2 && (it.group === 'canFound' || (it.group === 'unitIdle' && settler(s)?.id === it.unit)) && current(s)?.rung.id === 'third') return true
   return false
@@ -1000,6 +1035,12 @@ export function nextStep(s: GameState, q: DerivedQueue): NextStep {
     // the first few turns it is asked; then it is End turn, and the goal is in the line and its card in
     // the queue. It went straight from a button for everything to a button for nothing: "that's the helper
     // letting go of my hand", with the goal's card third in a list behind two chores (decision 357)
+    // (a thing the player has set going keeps it for as long as it takes, over whatever is stuck or idle and over
+    // goods going cheap: it is behind nothing but people or a place in danger, and the Company)
+    const rung = current(s)?.rung
+    const danger = top !== null && top.type <= 2 && top.group !== 'spoilage' && top.group !== 'dumping'
+    const begun = rung?.begun?.(s) && !danger ? [...q.shown, ...q.folded].flatMap(g => g.items).find(it => it.key === `goal:${rung.id}`) ?? null : null
+    if (begun) return { goal, led: false, card: begun, button: stepOf(begun) }
     const aim = q.shown[0]?.group === 'aim' ? top : null
     return { goal, led: false, card: top, button: aim && (s.opportunitiesShown[aim.key] ?? 0) < C.guide.aimAsks ? stepOf(aim) : null }
   }

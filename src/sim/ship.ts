@@ -114,6 +114,22 @@ export function passageWords(s: GameState): { title: string; body: string; label
   }
 }
 
+/** Where somebody whose way is paid in gold would come ashore now, where one could be brought: the purse can pay
+ *  it, the last is a few turns gone, nobody is still asleep in the ship, and there is a place that one more
+ *  would not be too many for. Null else. The card and the goals that ask for more people read this. */
+export function fareOpen(s: GameState): Settlement | null {
+  const ch = s.charters[0]
+  const dest = passageSettlement(s, landingSettlement(s))
+  if (!dest || crowded(s, dest, 1) || ch.gold < goldPassageCost(s)) return null
+  if (ch.lastPassage !== undefined && s.turn - ch.lastPassage < C.ship.passageRest) return null
+  const ship = overhead(s)
+  if (ship && ship.asleep.length + ship.coming.length > 0) return null
+  // names are put down as a turn ends, so a purse that has only just come to the price waits for them: on
+  // that one turn it was "Bring somebody out", with nobody to choose from and no face to who came
+  if (C.flags.people && C.flags.ship && !s.applicants?.length) return null
+  return s.declaration?.declared && s.declaration.won ? null : dest
+}
+
 /** Names are put down at home while there is gold here to pay somebody's way. */
 function fillList(s: GameState) {
   if (!C.flags.people || s.charters[0].gold < goldPassageCost(s) || !s.settlements.some(st => st.owner === 0)) return
@@ -289,12 +305,10 @@ export const shipSystem: System = {
     }
     // the purse pays for something as soon as it is full enough, and the offer stays while it can be
     // paid for (decision 314): a passage, once nobody is left to wake for nothing
-    const cost = goldPassageCost(s)
-    const dest = passageSettlement(s, landingSettlement(s))
     // (never where one more would be more than the place holds together: its own card says that)
-    const rested = s.charters[0].lastPassage === undefined || s.turn - s.charters[0].lastPassage >= C.ship.passageRest
+    const dest = fareOpen(s)
     const fare = passageWords(s)
-    if (dest && fare && rested && !crowded(s, dest, 1) && taught('newcomer') && s.charters[0].gold >= cost && !(ship && ship.asleep.length + ship.coming.length > 0) && !(s.declaration?.declared && s.declaration.won)) out.push({
+    if (dest && fare && taught('newcomer')) out.push({
       key: 'passage', group: 'passage', type: 5, magnitude: C.ship.rank.passage, since: s.turn, settlement: dest.id,
       title: fare.title, body: `${fare.body} Word of your cargoes brings people too, for nothing.`,
       choices: passageChoices(s), step: { label: fare.label, choose: (s.applicants?.length ?? 0) > 1 },

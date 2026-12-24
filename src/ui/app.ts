@@ -6,11 +6,10 @@
 // a turn can be undone.
 
 import type { GameState, DerivedQueue, QueueGroup, QueueItem, QueueChoice, Settings, Settlement, BuildingLine, Unit, DispatchKind } from '../sim/state'
-import { applyAction, createGame, fixAll, type Action } from '../sim/actions'
+import { applyAction, newWorld, fixAll, type Action } from '../sim/actions'
 import { deriveQueue, unitLabel, bulkFix } from '../sim/queue'
 import { SYSTEMS } from '../sim/systems'
 import { SEASON_NAMES, season, year } from '../sim/turn'
-import { randomSeed, playRng } from '../sim/rng'
 import { C } from '../sim/constants'
 import { findPath, maxMoves } from '../sim/units'
 import { neighbours8, isLand, dist } from '../sim/worldgen'
@@ -880,9 +879,8 @@ export class App {
     this.scene.finishMove()
     this.moments?.finish()
     this.releaseUi()
-    const seed = randomSeed(playRng(Date.now()))
     const settings: Partial<Settings> = { ...partial, audio: this.state.settings.audio, sound: this.state.settings.sound, firstGame: false }
-    const s = createGame(seed, settings, Date.now())
+    const s = newWorld(settings, Date.now())
     Save.clearLocal()
     this.state = s
     this.undoStack = []
@@ -2229,7 +2227,7 @@ export class App {
       // the card the bar leads with is the one the step is about, which is the top of the queue but
       // for a card with nothing to tap on it
       const lead = this.next.card
-      const top = (lead ? q.shown.find(g => g.items.includes(lead)) : undefined) ?? q.shown[0]
+      const top = (lead ? [...q.shown, ...q.folded].find(g => g.items.includes(lead)) : undefined) ?? q.shown[0]
       const typeClass = top ? (top.group === 'goal' || top.group === 'aim' ? 'goal' : ['', 'loss', 'company', 'stuck', 'idle', 'chance'][top.type]) : ''
       const icn = top ? queueIcon(s, top.group, top.items[0]?.key ?? '', 'pill') : null
       const waiting = !top && this.next.goal.waiting && this.next.goal.progress

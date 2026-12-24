@@ -337,3 +337,28 @@ their patience as approval.
 - The final report of a phase is under 300 words: the commits, the gate's table before and after, what did
   not work the way this brief assumed, the new decision numbers, and the paths of the three pictures that
   show the phase best
+
+## 11. How it ended
+
+All four phases are built and live, 25 December 2026: decisions 289 to 358. The table of section 2, on the last
+of it:
+
+| Measure | 24 December | Now | Gate |
+| --- | --- | --- | --- |
+| The ring leads to ground with no forest | 57 of 100 | 0 | 3 |
+| Half or more of the people start on a cash crop | 47 of 100 | 0 | 0 |
+| Cards buy a good, then sell it within five turns | 57 of 100 | 0 | 0 |
+| Kinds of card met by turn 5 | 5 (4 to 7) | 7 (6 to 8) | 3: given up in phase 2 (decision 321) |
+| Turn of the last new goal | 13 (5 to 33) | 34 (23 to 40), with goals still to come at turn 40 in 100 of 100 | arriving at 40 |
+| Only the orange button: nothing built after 40 turns | 100 of 100 | 0, and a second settlement in 99 | 5, and 80 |
+| First building finished | 25 (15 to 36) | 4 (2 to 5) | 6 |
+| First new person | 12 (5 to 27) | 1 | 6 |
+| First price fall | past 40 | 2 | 15 |
+| Turns of the first 41 with nothing new | 31 (27 to 35) | 20 (17 to 24) | 20 |
+| Longest wait for something new | 8 (5 to 15) | 3 (2 to 5) | 4 |
+| Something found within 6 turns of going to look | nothing to find | 90 of 100 | 90 |
+| First cargo by turn 8, first payment by turn 10 | about half | 100 and 100 | 90 |
+
+**What this does not say.** Nobody has played any of it on a real phone, heard its sounds, or watched its
+moments move at a phone's speed. The last two testers would have stopped at turns 22 and 24; what they
+stumbled on is mended (349 to 357) and nobody new has played since.
