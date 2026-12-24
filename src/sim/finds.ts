@@ -1,5 +1,5 @@
 // The old places. docs/builds/first-forty-turns.md section 7, setting brief section 10 ("The place is
-// old"), decisions FIND-1 to FIND-9.
+// old"), decisions FIND-1 to FIND-11.
 //
 // People lived here before anyone in this game arrived, and left things: where they first came
 // ashore, a freight lander nobody unloaded, a core works barred from outside, a field of Bloom gone
@@ -74,9 +74,15 @@ const AGAIN: Partial<Record<FindKind, string>> = {
   cairn: "Another of the surveyor's cairns, with the same knot in the cloth. The tin holds loose pages this time, in the same hand: bearings, and how many days' walk.",
 }
 
+/** Whether another of its kind was reached before this one: the first the player comes to has the
+ *  kind's own text, whichever was laid first, and a later one the shorter. */
+export function findAgain(s: GameState, f: Find): boolean {
+  return findsOf(s).some(g => g !== f && g.kind === f.kind && g.opened !== undefined && (f.opened === undefined || g.opened < f.opened || (g.opened === f.opened && g.id < f.id)))
+}
+
 /** The words of a find, for its sheet and for the list of what has been found. */
-export function findWords(f: Find): string {
-  return (f.again ? AGAIN[f.kind] : undefined) ?? WORDS[f.kind]
+export function findWords(s: GameState, f: Find): string {
+  return (findAgain(s, f) ? AGAIN[f.kind] : undefined) ?? WORDS[f.kind]
 }
 
 /** The first texts, for a test to count and to check against the rules of the house. */
@@ -235,7 +241,7 @@ function reach(s: GameState, tile: number): string {
 /** What a find says and offers, as it stands now. */
 export function findScript(s: GameState, f: Find): FindScript {
   const F = C.finds
-  const base = { title: FIND_NAMES[f.kind].title, words: findWords(f) }
+  const base = { title: FIND_NAMES[f.kind].title, words: findWords(s, f) }
   const to = nearestOwn(s, f.tile)
   const home = to?.name ?? 'your settlement'
   const turns = F.remembered
@@ -569,6 +575,12 @@ export function layFinds(s: GameState): Finds | null {
   for (const p of s.predecessors) for (const t of p.territory) held.add(t)
   // never where the game would send whoever founds the second settlement (DECISIONS.md 195, 293)
   const sites = new Set(bestSites(s, home, C.founding.ringed, { walk: true }))
+  // but beside the way there, where there is room: whoever walks out to found the second settlement
+  // sees it as they pass, a colonist seeing the tiles round them
+  const settler = { id: -1, owner: 0, kind: 'colonist', tile: home.tile, quality: 'raw', moves: 1, cargo: {}, colonist: null, order: null, path: [], damage: 0, progress: 0, since: {}, flagged: true, aboard: [] } as Unit
+  const site = [...sites][0]
+  const road = site !== undefined ? findPath(s, settler, home.tile, site) ?? [] : []
+  const onTheWay = (i: number) => site !== undefined && dist(w, site, i) > 1 && road.some(t => dist(w, t, i) <= C.fog.sight.colonist)
   // nor where another charter's lander, still at sea, is making for: the shore it would choose now,
   // by the rule it sails by (src/sim/rivals.ts)
   const bound: number[] = []
@@ -618,7 +630,6 @@ export function layFinds(s: GameState): Finds | null {
     }
   }
   const total = F.count[s.settings.size] ?? F.count.small
-  const seenKinds = new Set<FindKind>()
   for (let k = 0; k < total; k++) {
     let [kind, place] = k < PLAN.length ? PLAN[k] : [MORE[(k - PLAN.length) % MORE.length], 'far' as Where]
     const roll = next(rng), pickAt = next(rng)
@@ -645,6 +656,8 @@ export function layFinds(s: GameState): Finds | null {
     // (every other is kept out of the boat's sight until the first has had its turns)
     const quiet = (i: number) => place === 'shoreFirst' || !sightedBefore(i, F.shore.laterFrom)
     if (place === 'shore') for (let i = 0; i < tiles.length; i++) if (open(i) && suits(kind, i) && later(i) && quiet(i)) cands.push(i)
+    // the first of those a short walk off lies beside the way to the second settlement's ground
+    if (place === 'near' && !places.some(f => onTheWay(f.tile))) for (let i = 0; i < tiles.length; i++) if (open(i) && suits(kind, i) && onTheWay(i) && dist(w, home.tile, i) >= F.near.min && quiet(i)) cands.push(i)
     if (!cands.length) for (let i = 0; i < tiles.length; i++) if (open(i) && suits(kind, i) && where(place, i) && quiet(i)) cands.push(i)
     if (!cands.length && place === 'shoreFirst') {
       // no shore in the band: the nearest shore a boat can lie beside
@@ -656,10 +669,7 @@ export function layFinds(s: GameState): Finds | null {
     if (!cands.length && kind !== 'cairn') { kind = 'cairn'; for (let i = 0; i < tiles.length; i++) if (open(i)) cands.push(i) }
     if (!cands.length) continue
     const tile = cands[Math.floor(pickAt * cands.length)]
-    const f: Find = { id: places.length, kind, tile }
-    if (seenKinds.has(kind)) f.again = true
-    seenKinds.add(kind)
-    places.push(f)
+    places.push({ id: places.length, kind, tile })
   }
   return { from: home.tile, places }
 }

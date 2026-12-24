@@ -1,5 +1,5 @@
 // An old place's own sheet, and how it comes up. docs/builds/first-forty-turns.md section 7,
-// src/sim/finds.ts, decisions FIND-1 to FIND-9.
+// src/sim/finds.ts, decisions FIND-1 to FIND-11.
 //
 // Like a first meeting's: the painting large at the head, a few sentences, and two or three choices,
 // each with what it does said under it before it is taken. It comes up by itself once, with the
@@ -15,12 +15,12 @@
 
 import type { GameState, Find } from '../sim/state'
 import { C } from '../sim/constants'
-import { findsOf, findSeen, findScript, findWords, findDone, findsTold, besideFind, FIND_NAMES } from '../sim/finds'
+import { findsOf, findSeen, findScript, findWords, findDone, findsTold, knownFinds, besideFind, FIND_NAMES } from '../sim/finds'
 import { compass } from '../sim/autopilot'
 import { dist } from '../sim/worldgen'
 import { FIND_PICTURES } from '../render/buildings-atlas'
 import { h, button, plural } from './dom'
-import { section } from './sheets'
+import { section, header } from './sheets'
 import type { App } from './app'
 
 /** The painting, at the size its file is, so the sheet does not jump when it arrives. */
@@ -69,7 +69,7 @@ export function findSheet(app: App, s: GameState, id: number): HTMLElement {
       h('p', { class: 'mt-note left' }, 'Choose somebody on the map, press and hold this place, and let go to send them. A boat can come alongside one on a shore.'))
     return panel
   }
-  panel.append(h('p', { class: 'mt-words' }, findWords(f)))
+  panel.append(h('p', { class: 'mt-words' }, findWords(s, f)))
   if (f.done) {
     // what was done, and what came of it: the line the dispatch got that turn
     const came = [...s.dispatch].reverse().find(d => d.tile === f.tile && d.turn === f.done!.turn && d.kind !== 'goal')
@@ -83,11 +83,25 @@ export function findSheet(app: App, s: GameState, id: number): HTMLElement {
   } else {
     panel.append(h('p', { class: 'mt-note left' }, 'Nobody of yours is here now. Choose somebody on the map, press and hold this place, and let go to send them back.'))
   }
-  // what the other old places have told, in the order they were found
-  const told = findsTold(s).filter(x => x !== f)
-  if (told.length) panel.append(section(`What the old places have told · ${told.length + (f.done ? 1 : 0)} of ${findsOf(s).length}`,
-    ...told.map(x => h('div', { class: 'find-told', role: 'button', onClick: () => app.open({ kind: 'find', id: x.id }) }, h('b', {}, FIND_NAMES[x.kind].title), h('span', {}, findWords(x))))))
+  // the way to everything the old places have told so far
+  const told = findsTold(s).length
+  if (told > (f.done ? 1 : 0)) panel.append(h('div', { class: 'find-foot' }, button(`What the old places have told · ${told}`, () => app.open({ kind: 'finds' }), 'ghost')))
   return panel
+}
+
+/** What the old places have told, in the order they were found, and those seen and still to be
+ *  gone to. Under the menu, and from any find's sheet. Read together the first are the half of the
+ *  first ship's story the Crew do not tell. */
+export function findsSheet(app: App, s: GameState): HTMLElement {
+  const told = findsTold(s)
+  const waiting = knownFinds(s).filter(f => !f.done)
+  const go = (f: Find) => { app.open({ kind: 'find', id: f.id }); app.showAboveSheet(f.tile) }
+  const row = (f: Find, under: string) => h('div', { class: 'find-told', role: 'button', onClick: () => go(f) },
+    h('img', { class: 'thumb', src: `finds/${f.kind}.webp`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }),
+    h('div', { class: 'tx' }, h('b', {}, FIND_NAMES[f.kind].title), h('span', {}, under)))
+  return h('div', { class: 'panel' }, header(app, 'Old places', `${told.length} of ${findsOf(s).length} found on this map`),
+    told.length ? section('What they have told', ...told.map(f => row(f, findWords(s, f)))) : h('p', { class: 'muted' }, 'People lived here before anyone came down with you, and left things. Nobody of yours has reached one yet.'),
+    waiting.length ? section('Seen, and still to go to', ...waiting.map(f => row(f, whereLine(s, f)))) : null)
 }
 
 /** The finds whose sheets have come up by themselves, by world, find and turn: each does once, and an

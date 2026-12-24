@@ -768,8 +768,6 @@ export interface Find {
   id: number
   kind: FindKind
   tile: number
-  /** A later one of its kind on this map, which has a shorter text of its own. */
-  again?: boolean
   seen?: number
   /** The turn somebody of the player's first stood beside it and its sheet came up. */
   opened?: number

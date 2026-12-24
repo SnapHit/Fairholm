@@ -1632,5 +1632,7 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .find-foot .btn { flex: none; white-space: nowrap; }
 .find-done { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-5); border-left: var(--line-accent) solid var(--accent); background: var(--surface-raised); border-radius: var(--radius-md); }
 .find-done span { color: var(--ink-dim); font-size: var(--text-small); }
-.find-told { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) 0; border-top: var(--line-hair) solid var(--line); cursor: pointer; }
+.find-told { display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--space-4) 0; border-top: var(--line-hair) solid var(--line); cursor: pointer; }
+.find-told .thumb { flex: none; width: var(--find-thumb-w); height: auto; }
+.find-told .tx { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .find-told span { color: var(--ink-dim); font-size: var(--text-small); }

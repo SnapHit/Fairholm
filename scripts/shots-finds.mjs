@@ -32,7 +32,7 @@ for (const [width, height, name] of SIZES) {
     }
     a.scene.rebuild(a.state, 'full')
     a.refresh()
-    return a.state.finds.places.filter(f => !f.again).map(f => ({ id: f.id, kind: f.kind, tile: f.tile }))
+    return a.state.finds.places.filter((f, i, all) => all.findIndex(g => g.kind === f.kind) === i).map(f => ({ id: f.id, kind: f.kind, tile: f.tile }))
   })
   await rig.settle(1200)
   for (const f of kinds) {

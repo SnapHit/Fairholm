@@ -8,7 +8,7 @@ import { applyAction, createGame, type Action } from '../src/sim/actions'
 import { deriveQueue } from '../src/sim/queue'
 import { SYSTEMS } from '../src/sim/systems'
 import { C } from '../src/sim/constants'
-import { findsOf, findScript, layFinds, knownFinds, findAt, findPassed, busyUntil, findsToPass, findsTold, findDone, FIND_TEXTS, FIND_TEXTS_AGAIN, FIND_NAMES } from '../src/sim/finds'
+import { findsOf, findScript, findWords, layFinds, knownFinds, findAt, findPassed, busyUntil, findsToPass, findsTold, findDone, FIND_TEXTS, FIND_TEXTS_AGAIN, FIND_NAMES } from '../src/sim/finds'
 import { bestSites } from '../src/sim/autopilot'
 import { makeUnit } from '../src/sim/units'
 import { makeColonist } from '../src/sim/labour'
@@ -29,7 +29,7 @@ const act = (s: GameState, a: Action) => applyAction(s, a)
 function at(kind: FindKind, seed = 'old-0'): { s: GameState; f: Find; u: Unit } {
   for (const sd of [seed, ...SEEDS]) {
     const s = arrived(sd, { size: 'small', difficulty: 'generous' }, 5)
-    const f = findsOf(s).find(x => x.kind === kind && !x.again)
+    const f = findsOf(s).find(x => x.kind === kind)
     if (!f) continue
     s.world.tiles[f.tile].explored = true
     const u = makeUnit(s, 0, 'colonist', f.tile, makeColonist(s, 'debtor'))
@@ -384,6 +384,20 @@ describe('what each choice does', () => {
       expect(knownFinds(a.s).length, choice).toBeGreaterThan(known)
       expect(a.s.dispatch.some(d => /journal's bearings lead/.test(d.text)), choice).toBe(true)
     }
+  })
+
+  it('the first of a kind the player reaches has its own text, whichever was laid first, and the next a shorter one', () => {
+    const s = arrived('old-0', { size: 'small', difficulty: 'generous' }, 5)
+    const [a, b] = findsOf(s).filter(f => f.kind === 'adit')
+    expect(findWords(s, a)).toBe(FIND_TEXTS.adit)
+    expect(findWords(s, b)).toBe(FIND_TEXTS.adit)
+    // the one laid second is come to first
+    b.opened = s.turn
+    expect(findWords(s, b)).toBe(FIND_TEXTS.adit)
+    expect(findWords(s, a)).toBe(FIND_TEXTS_AGAIN.adit)
+    a.opened = s.turn + 3
+    expect(findWords(s, b)).toBe(FIND_TEXTS.adit)
+    expect(findWords(s, a)).toBe(FIND_TEXTS_AGAIN.adit)
   })
 
   it('what has been found is kept in the order it was', () => {

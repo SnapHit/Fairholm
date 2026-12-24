@@ -1053,7 +1053,7 @@ export const C = {
 
   // -------------------------------------------------------------------------------------------
   // The old places: docs/builds/first-forty-turns.md section 7, setting brief section 10,
-  // src/sim/finds.ts. Starting points, none of them played at a table (decisions FIND-1 to FIND-9)
+  // src/sim/finds.ts. Starting points, none of them played at a table (decisions FIND-1 to FIND-11)
   // -------------------------------------------------------------------------------------------
   finds: {
     /** How many lie on a map of each size: about ten on a small one, more on a bigger. */

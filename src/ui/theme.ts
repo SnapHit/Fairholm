@@ -504,6 +504,7 @@ export const TOKENS: Record<string, string> = {
   // window at most, so its words and its first choice are on the screen with it
   '--find-pic-h': 'calc(var(--vh) * 27)',
   '--find-pic-h-wide': 'calc(var(--vh) * 40)',
+  '--find-thumb-w': '4.5rem',      // 72: a find's painting beside its words in the list of them
   '--badge': '3rem',               // 48
   '--badge-large': '3.75rem',      // 60
   '--badge-ring': '2px',

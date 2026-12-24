@@ -47,7 +47,8 @@ import { hasMet, crewParty, charterParty, diplomacyOf } from '../sim/ledger'
 import { giftProblem } from '../sim/diplomacy'
 import { wardensOf, crewShut, struck } from '../sim/crew'
 import { crewRoads, crewOfferSheet, crewGoneSheet } from './crew'
-import { findSheet } from './find'
+import { findSheet, findsSheet } from './find'
+import { knownFinds, findsTold } from '../sim/finds'
 
 export type SheetSpec =
   | { kind: 'queue' } | { kind: 'fold' } | { kind: 'group'; group: string }
@@ -74,7 +75,7 @@ export type SheetSpec =
   /** The Crew (src/ui/crew.ts): what a settlement of theirs takes, each term a tap. */
   | { kind: 'crewOffer'; crew: number }
   /** An old place (src/ui/find.ts): its painting, what is there, and its choices. */
-  | { kind: 'find'; id: number }
+  | { kind: 'find'; id: number } | { kind: 'finds' }
   | { kind: 'authoring' }
   | { kind: 'menu' } | { kind: 'newgame' } | { kind: 'intent' } | { kind: 'settings' }
   /** The choices of the card the next step is about, put up to pick from (src/sim/guide.ts). */
@@ -180,6 +181,7 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'fall': return fallSheet(app, s, spec.settlement)
     case 'crewOffer': return crewOfferSheet(app, s, spec.crew)
     case 'find': return findSheet(app, s, spec.id)
+    case 'finds': return findsSheet(app, s)
     case 'declaration': return declarationSheet(app, s)
     case 'menu': return menuSheet(app, s)
     case 'newgame': return newGameSheet(app, s)
@@ -1466,6 +1468,7 @@ function menuSheet(app: App, s: GameState): HTMLElement {
       line(['Signatories'], `${s.charters[0].signatories.length}/12`, () => app.open({ kind: 'signatories' })),
       line(['The declaration'], '', () => app.open({ kind: 'declaration' })),
       line(['Who you know'], '', () => app.open({ kind: 'known' })),
+      knownFinds(s).length ? line(['Old places'], `${findsTold(s).length} found`, () => app.open({ kind: 'finds' })) : null,
       line(['The dispatch'], '', () => app.open({ kind: 'dispatch' })),
       line(['Glossary'], '', () => app.open({ kind: 'glossary', key: 'queue' })),
     ),
