@@ -82,6 +82,11 @@ Every way the game can stall or waste is one live check in `src/sim/problems.ts`
 ordinary action, read by both the queue and the settlement screen (`DECISIONS.md` 192). A new system
 that can stall or waste adds its check there, and a test in `tests/problems.test.ts`.
 
+**A building that cannot be framed where it stands is framed at another of the player's settlements**
+(338): the card asks once, that settlement's shop makes it before its own, and it is carried over
+(`askFrame`). A settlement that can frame for itself comes first. An inland settlement sends what it can
+spare to the nearest coast from the day it is founded.
+
 **No card offers a fix that changes nothing** (194): a check works out what its fix would do first,
 and where nothing would help it says why. A check is quiet while the fix that ends it is on its way,
 and a stall nothing can help can be left for now and comes back when something can (198). A group of
@@ -99,7 +104,8 @@ The goal the player is on is a card whose first choice is its step. While the op
 the first nine goals are met, the orange button is that step and End turn stands beside it, plain;
 after it the orange button is End turn. **A step never moves a unit:** where it is a move, the button
 shows where to hold. A card that belongs to a later goal is held back (`holdsBack`); nothing lost, due
-or stuck ever is. A new early card says which goal it belongs to there, and `tests/guide.test.ts` and
+or stuck ever is. With something else's card in the bar, what the button is about is said over it. A save
+marks the goals met by their place in `MARKS`: add a new one at its end, wherever it stands in the ladder. A new early card says which goal it belongs to there, and `tests/guide.test.ts` and
 `npx vite-node scripts/first-forty.ts` must hold.
 
 ## The ship overhead, and people

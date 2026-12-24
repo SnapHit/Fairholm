@@ -189,8 +189,8 @@ export const C = {
     garrisonCapacity: [2, 3, 5, 8],
     batterySlots: [0, 1, 2, 3],
     units: {                   // section 3
-      // two tiles a turn on foot, with nothing to carry: at one, both testers of phase 3 said it dragged,
-      // and somebody sent to found was a quarter of the first forty turns on the road (decision 339)
+      // two tiles a turn on foot, with nothing to carry: at one, both testers of phase 3 said it dragged
+      // (decision 339)
       colonist:  { attack: 0, defence: 1, moves: 2 },
       militia:   { attack: 3, defence: 3, moves: 1, arms: 15 },
       outrider:  { attack: 5, defence: 5, moves: 3, horses: 10 },

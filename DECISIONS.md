@@ -6860,6 +6860,132 @@ nobody is sent out to look from a small island: the goal says the boat could car
 stands still on "somebody is out looking for ground". **Change:** `C.guide.lookFor`.
 **Confidence:** high that the loop is gone, medium on eight turns.
 
+### 336. What the testers of phases 2 and 3 stumbled on
+
+Two people who had never seen the game played the build of decision 335 (`docs/builds/first-forty-turns/
+testers-2-ship-and-finds.md`). Both would have put it down at turn 8 a round before; now one would at 28
+and the other at 33. What each stumbled on is mended here, and in 337 to 339.
+
+**What is on the screen when a turn ends**
+
+- **End turn puts away every sheet but the settlement screen.** Sheets stayed open over the map from one
+  turn to the next, and what the turn brought was under them
+- **A turn says what it finished as well as who came:** "The Landing finished its school. Wei is ashore."
+- **What Word is, once,** on the first turn with nothing else to say after some has come in
+- **The opening lines stand alone.** The strip and the bar come in as the lines go. Held sideways, the
+  first line lay over the goal, and the first tap could end the turn under it. It only takes the lines
+  away now, and "Tap to begin" says so. The ring on the water is brought wholly into view
+
+**Words that said the wrong thing or nothing**
+
+- People by name on every card, button and toast. "A debtor is at school" was somebody they had chosen
+- The price on every button that buys. "Buy 17 tooling" took 159 gold of 165 from somebody who thought
+  it was a gift
+- "Nothing more is needed from you" only where that is true: a goal says what is in its way, by name
+- "What The Landing does by itself", and "Carry on like that", for the card about standing orders
+- The answer to an old place or a first meeting says what came of it, not "Answered", and the story the
+  first ship's people tell is a page to read (`toldSheet`), where it was a line in a list
+- What a line under a settlement's name could not fit wraps to a second
+
+**Advice that was not good advice**
+
+- Nothing is advised that would take more than half the purse (`C.guide.advicePurse`), no second tier
+  school, and nothing but a store or a workshop to a place of fewer than four
+- **A building can be stopped,** and what has gone into it goes back. Any stalled one can be left alone
+  for eight turns (`C.problems.leftFor`), not only one that nothing can help
+- The general surplus rule keeps the timber a building still needs. It sold it from under one
+- A school standing empty is a card, and whoever makes least is first in its list
+- The nine tiles a settlement would work are shown while somebody stands on ground fit for one. Tester 1
+  missed the field he had marked by one square. Ground marked at an old place counts toward a site, and
+  the card says whether it is in reach
+- **With something else's card in the bar, what the orange button is about is said over it.** "Found here"
+  was lit while somebody else was chosen, and he did not dare
+
+**New rungs on the ladder:** four old places seen, twelve people, a crop learned from the Crew. The first
+name behind the cause comes last. The toolmaking rung stands only where there is ore to dig. A save marks
+goals by their place in `MARKS`, never by their order in the ladder, so older saves keep theirs.
+
+**Symptom if wrong:** a sheet that vanishes while it is being read; a player waiting on a stalled building
+they left and forgot. **Change:** `C.problems.leftFor`, `C.guide.advicePurse`.
+**Confidence:** high on the words, medium on the ladder's order.
+
+### 337. Standing orders send ten at a time and keep ten
+
+They kept 20 and sent 25 or more, so a place making three of something a turn was paid once in eight
+turns, and nothing at all in the first fifteen after the ship had gone. Both testers said the money had
+stopped. Now they keep ten and send ten (`C.market.defaultSurplusThreshold`, `C.market.standingLot`).
+
+| Over 100 small worlds, turns 14 to 41 | Before | After |
+|---|---|---|
+| Turns with a payment | 5 of 28 | 13 of 28 |
+| Longest run with nothing paid | 9 (18 at the ninetieth world) | 4 (11) |
+| People at turn 41 | 15 | 17 |
+
+**Symptom if wrong:** prices ground down by dribbles, or the dispatch full of small sales.
+**Change:** those two. **Confidence:** medium. The price table was not touched, and the pace tables hold.
+
+### 338. One settlement makes the frame for another
+
+**What.** Where a building gets no frame and nobody there can make any, another of the player's
+settlements is offered as the one to make it: "Have The Landing make the frame". One tap. It goes before
+what is going up there, is carried over in lots of five or more at the pace goods travel, and ends with the
+building. If its shop stands empty the same tap puts somebody spare in it, sends another for the timber, or
+buys what is lacking, with the price on the button and never past half the purse (`frameHelper` in
+`src/sim/problems.ts`, `askFrame` in `src/sim/actions.ts`, `sendFrame` in `src/sim/orders.ts`).
+
+**Why.** Tester 1's worst eleven turns, and where he would have stopped. He did what the story pointed him
+at: found an old Bloom field, marked it, walked a man there, founded, and ordered a still. The card offered
+only that man, off the Bloom, to make one frame a turn of timber that was not there. He had 132 gold and,
+as he put it, a town full of carpenters two squares away, and he spent six turns looking for the button.
+One debtor alone would have been thirty turns at it.
+
+**It departs from the naming brief,** which has frame "neither shipped nor sold". It is still never sold
+and is not a good. But a building framed in one yard and raised in another place is how such buildings
+were made, and without it a place of one can never build anything.
+
+- **A settlement that can frame for itself still does.** Asked for by every outpost, it left The Landing
+  with two buildings fewer after sixty turns and all of them together with two fewer. So it comes first
+  only where nobody can be spared, there is no timber, or their own hands would be twice as long about it
+- **Ground marked at an old place is what a settlement beside it is for.** It begins with the workshop for
+  that, and whoever founded it goes to work in the field
+- **An inland settlement sends what it can spare to the nearest coast from its first day.** It began with
+  orders it could not follow, and a card asking for that to be put right. One taken from the Crew does
+  not: a hoard waits for the player's word
+- No forest under a settler's feet is said as "no forest to build with", and the question before founding
+  names who would make the frame. It is no longer a dead end
+
+Measured before people walked any faster (339):
+
+| Over 60 small worlds, taking every card's first choice, 60 turns after founding | Before | After |
+|---|---|---|
+| A later settlement's first building | turn 25 of its life (15 to 38) | 18 (12 to 30) |
+| Later settlements with one | 106 of 320 | 154 of 320 |
+| Turns one stood stalled | 106 | 40 |
+| Turns with an order it could not follow | 145 | 0 |
+
+**Symptom if wrong:** The Landing never finishing anything of its own. **Change:**
+`C.orders.frameSooner`, `frameWithin`, `frameLot`. **Confidence:** high that the dead end is gone.
+
+### 339. People on foot walk two tiles a turn
+
+It was one, the source game's figure, which no brief of ours asks for. Both testers said walking dragged.
+In a game filmed to check their round, somebody sent out on turn 11 to look for ground founded on turn 26.
+Militia still march at one, and a rider at three.
+
+| Over 100 small worlds | One | Two | Gate |
+|---|---|---|---|
+| Turns of the first 41 with nothing new | 21 (18 to 24) | 20 (16 to 23) | 20 |
+| Longest wait for something new | 4 (3 to 6) | 3 (2 to 5) | 4, and 6 at the ninetieth |
+| Second settlement | turn 10 (9 to 21) | 9 (8 to 17) | |
+
+It is the first time both gates of the build are met. Two tests of the machine players moved to other
+worlds with it: over ten small worlds the taker still leads the trader at a fifth of the game on seven,
+and of twelve the strong player goes through a whole war on three where it had on five. A walker
+reaches the Crew sooner, and a soldier does not.
+
+**Symptom if wrong:** the map feeling small, or the taker's early lead gone. **Change:**
+`C.military.units.colonist.moves`. **Confidence:** high for the opening, medium for a whole game.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

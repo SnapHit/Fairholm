@@ -67,6 +67,21 @@ people sooner: twenty five people must not come before a quarter of the game.
 | The second settlement comes on top of the sleepers | When it is asked for | `C.guide.secondAfter` | Seven | The hand over, which follows it |
 | The goal says different ground and the mark is next door | How much different ground counts | `C.autopilot.differentBonus`, `differentYield` | Raise | How far the first walk is |
 
+## The second settlement drags, or leans on the first too hard
+
+One settlement making frame for another, and how fast people walk (`DECISIONS.md` 336 to 339). Run
+`npx vite-node scripts/first-forty.ts` before and after. Its rows "turns of the first 41 with nothing
+new" and "longest wait for something new" are the gate, and both sit on it.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| The Landing never finishes anything of its own | Outposts ask it for frame too readily | `C.orders.frameSooner` | Raise | An outpost's first building comes later |
+| An outpost is told to spend one pair of hands for thirty turns | The first settlement is offered too late, or not at all | `C.orders.frameSooner`, `frameWithin` | Lower the first, raise the second | The same |
+| The dispatch fills with little loads of frame | How much is carried at once | `C.orders.frameLot` | Raise | The last of it comes a turn or two later |
+| Money comes in dribbles, or stops once the ship has gone | How much a standing order sends and keeps | `C.market.standingLot`, `defaultSurplusThreshold` | Together | Prices, which small sales press as large ones do |
+| The map feels small, or walking drags | How far people go on foot | `C.military.units.colonist.moves` | One was too slow for both testers | When the second settlement comes; a trader meets the Crew sooner than a taker does |
+| A building left alone comes back too soon, or is forgotten | How long a stalled one stays quiet | `C.problems.leftFor` | Move it | Nothing else |
+
 ## The old places are not worth the walk, or too good to pass
 
 The finds (`DECISIONS.md` 323 to 333). All in `C.finds`. Nothing here has been played at a

@@ -801,7 +801,7 @@ export function frameWords(s: GameState, st: Settlement): string | null {
   const short = frameShort(s, st)
   if (short <= 0) return `The frame for the ${name} is on the road from ${from.name}.`
   const help = frameHelper(s, st, short, from.id)
-  return `${from.name} is making the frame for the ${name}${help ? `: all of it at ${st.name} in about ${plural(help.turns, 'turn')}` : ''}.`
+  return `${from.name} is making the frame for the ${name}${help ? `. The last of it is here in about ${plural(help.turns, 'turn')}` : ''}.`
 }
 
 /** What this settlement's shop is making frame for besides its own building, in a sentence, or null. */

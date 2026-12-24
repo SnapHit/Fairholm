@@ -102,11 +102,16 @@ function startDescent(root: HTMLElement, hooks: DescentHooks): () => void {
 
 export function mountOpening(root: HTMLElement, onDismiss?: () => void, descent?: DescentHooks): Opening {
   const lines = OPENING_LINES.map(text => h('p', { class: 'line' }, text))
-  const el = h('div', { id: 'opening', 'aria-live': 'polite' }, ...lines)
+  // the strip and the bar are not there until the lines have gone: held sideways the first line lay over
+  // the goal, and End turn was the one bright thing to press while the story was being told (decision 336).
+  // What there is to do is said under the last of them
+  const tap = h('p', { class: 'tap' }, 'Tap to begin')
+  const el = h('div', { id: 'opening', 'aria-live': 'polite' }, ...lines, tap)
   root.append(el)
+  root.classList.add('telling')
   const timers: number[] = []
   // the first line a beat after the frame, so it arrives over the picture rather than with it
-  lines.forEach((line, i) => timers.push(window.setTimeout(() => line.classList.add('in'), OPENING_FIRST_MS + i * OPENING_LINE_MS)))
+  ;[...lines, tap].forEach((line, i) => timers.push(window.setTimeout(() => line.classList.add('in'), OPENING_FIRST_MS + i * OPENING_LINE_MS)))
   const endDescent = descent ? startDescent(root, descent) : null
   let showing = true
   const dismiss = () => {
@@ -114,12 +119,23 @@ export function mountOpening(root: HTMLElement, onDismiss?: () => void, descent?
     showing = false
     for (const t of timers) clearTimeout(t)
     el.classList.add('gone')
+    root.classList.remove('telling')
     endDescent?.()
     window.setTimeout(() => el.remove(), OPENING_FADE_MS + 50)
-    document.removeEventListener('pointerdown', dismiss, true)
+    document.removeEventListener('pointerdown', first, true)
     onDismiss?.()
   }
+  // the first tap only takes the lines away. The bar comes in under the finger as it lands, and the tap
+  // went on to press whatever was there: End turn, with the lander still where it came down. Full screen
+  // is there all along, and is pressed by it as anybody would expect
+  const first = (e: Event) => {
+    dismiss()
+    if (e.target instanceof Element && e.target.closest('#fullscreen')) return
+    const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault() }
+    document.addEventListener('click', swallow, { capture: true, once: true })
+    window.setTimeout(() => document.removeEventListener('click', swallow, true), OPENING_FADE_MS)
+  }
   // the first tap anywhere: on the map, on the bar, on anything
-  document.addEventListener('pointerdown', dismiss, { capture: true })
+  document.addEventListener('pointerdown', first, { capture: true })
   return { el, dismiss, get showing() { return showing } }
 }

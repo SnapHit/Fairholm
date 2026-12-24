@@ -154,7 +154,7 @@ body {
 }
 @keyframes splash { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(var(--splash-grow)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .splash { display: none; } }
-#opening .line {
+#opening .line, #opening .tap {
   /* not the list row of the same class: no rule beneath, no row padding */
   display: block; border: none; padding: 0; min-height: 0;
   max-width: var(--opening-width); margin: 0; text-align: center;
@@ -164,10 +164,16 @@ body {
   opacity: 0; transform: translateY(var(--space-3));
   transition: opacity var(--opening-line-fade-ms) var(--ease), transform var(--opening-line-fade-ms) var(--ease);
 }
-#opening .line.in { opacity: 1; transform: none; }
+#opening .line.in, #opening .tap.in { opacity: 1; transform: none; }
+/* where the bar will be, clear of the lander the last of the lines comes down to */
+#opening .tap { position: fixed; left: 0; right: 0; bottom: calc(var(--space-6) + var(--safe-bottom)); max-width: none; font-size: var(--text-body); font-weight: var(--weight-strong); }
+/* while the lines are up there is the sea, the lander coming down and nothing else to read or press; the
+   strip and the bar come in as they go */
+#hud, #queuebar { transition: opacity var(--opening-fade-ms) var(--ease); }
+#app.telling #hud, #app.telling #queuebar { opacity: 0; pointer-events: none; transition: none; }
 /* on a phone held sideways the lines take less of the little height there is */
 #app.landscape #opening { top: var(--space-8); gap: var(--space-2); }
-#app.landscape #opening .line { font-size: var(--text-head); }
+#app.landscape #opening .line { font-size: var(--text-head); max-width: none; }
 
 /* ---- the count on a stacked tile, following the map ------------------------------------------- */
 #stacks { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
