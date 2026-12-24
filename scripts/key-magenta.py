@@ -9,7 +9,11 @@
 # reads as a white halo on the map. --peel N strips it: up to N times, any light or pinkish pixel on
 # the silhouette is cleared. The dark outline stops it, so nothing inside the drawing is touched.
 #
-# Run with:  python3 scripts/key-magenta.py SOURCE OUT.png [--peel N]
+# Thin things, a grass blade or a guy rope, are mixed with the background all the way through and keep
+# a pink cast. --despill takes the magenta out of every pixel that is still pinker than it is green;
+# a red, a crimson or a blue has none to lose and is left as it is.
+#
+# Run with:  python3 scripts/key-magenta.py SOURCE OUT.png [--peel N] [--despill]
 import sys
 import numpy as np
 from PIL import Image
@@ -33,7 +37,16 @@ def peel(rgb, alpha, times):
     return alpha
 
 
-def key(src, out, peel_times=0):
+def despill(rgb):
+    """Take away the red and blue a pixel shares above its green, less a little that shading may have."""
+    extra = np.maximum(np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1] - 6, 0)
+    out = rgb.copy()
+    out[..., 0] -= extra
+    out[..., 2] -= extra
+    return out
+
+
+def key(src, out, peel_times=0, spill=False):
     c = np.asarray(Image.open(src).convert('RGB')).astype(np.float32)
     r, g, b = c[..., 0], c[..., 1], c[..., 2]
     m = (np.minimum(r, b) - g) / 255.0          # 1 for pure magenta, 0 or less for the painting
@@ -48,6 +61,8 @@ def key(src, out, peel_times=0):
     rgb = np.where(band[..., None], np.clip(f, 0, 255), c)
     if peel_times:
         alpha = peel(rgb, alpha, peel_times)
+    if spill:
+        rgb = despill(rgb)
     Image.fromarray(np.dstack([rgb, alpha * 255]).astype(np.uint8), 'RGBA').save(out)
     print(out, 'keyed from', src, f'peeled {peel_times}' if peel_times else '')
 
@@ -59,4 +74,7 @@ if __name__ == '__main__':
         i = args.index('--peel')
         times = int(args[i + 1])
         del args[i:i + 2]
-    key(args[0], args[1], times)
+    spill = '--despill' in args
+    if spill:
+        args.remove('--despill')
+    key(args[0], args[1], times, spill)
