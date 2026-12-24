@@ -7,6 +7,7 @@
 import { C } from '../sim/constants'
 import type { Action } from '../sim/actions'
 import type { BuildingLine, GameState, Payment } from '../sim/state'
+import { firstName } from '../sim/people'
 import type { SoundName } from './sound-voices'
 
 const M = C.feel.moments
@@ -55,8 +56,9 @@ export type Brought =
   | { kind: 'built'; settlement: number; tile: number }
   /** Cargo was sent: up to the ship while it is overhead, or to a freight lander after. */
   | { kind: 'cargo'; settlement: number; tile: number; up: boolean }
-  /** So many came ashore: down from the ship, or by a passage. Not a child of the place. */
-  | { kind: 'arrive'; settlement: number; tile: number; people: number }
+  /** So many came ashore, by their first names: down from the ship, or by a passage. Not a child
+   *  of the place. */
+  | { kind: 'arrive'; settlement: number; tile: number; people: number; names: string[] }
   /** The purse changed. `tile` is the place the coins come from, where they come from one. */
   | { kind: 'purse'; from: number; to: number; tile: number | null }
   /** The ship left. */
@@ -85,15 +87,16 @@ export function brought(mark: Mark, s: GameState, a: Action | null): Brought[] {
   for (const st of s.settlements) {
     if (st.owner !== 0 || !mark.places.has(st.id)) continue
     let people = 0
+    const names: string[] = []
     for (const c of st.colonists) {
       if (mark.places.get(st.id)!.people.has(c.id)) continue
       const down = mark.coming.has(c.id)
       // somebody nobody knew of, who is not a child of the place come of age: a passage. By an
       // action, only the one that pays for it: whoever joins from a camp or a neighbour walked in
       const passage = !mark.known.has(c.id) && !(c.standing === 'free' && !c.trade) && (turn ? c.arrived === s.turn : a.t === 'buyPassage')
-      if (down || passage) people++
+      if (down || passage) { people++; if (c.name) names.push(firstName(c)) }
     }
-    if (people) out.push({ kind: 'arrive', settlement: st.id, tile: st.tile, people })
+    if (people) out.push({ kind: 'arrive', settlement: st.id, tile: st.tile, people, names })
   }
   const sent = s.company.payments.filter(p => !mark.owed.has(p))
   const from = a && a.t === 'consign' ? s.settlements[a.settlement] : null
@@ -134,7 +137,8 @@ export interface Timed { what: Brought; atMs: number; ms: number; coins: boolean
  *
  *  Each begins a little after the one before, and all are over within `withinMs`: a turn that
  *  brought more is played closer together, down to `pressTo` of its length, and past that the last
- *  to begin is left out. The ship's leaving is played alone, with the purse.
+ *  to begin is left out. The ship's leaving is played alone, with the purse, and is the one moment
+ *  let run longer: it happens once in a game.
  *
  *  `hurried` is a turn that ended itself in a run that is going on: only the purse counts, quickly,
  *  and the ship's light crosses. Turns come every 0.8 seconds then, and a picture each would be a
@@ -153,11 +157,12 @@ export function programme(list: Brought[], shown: (b: Brought) => boolean, hurri
       const up = purse.to > purse.from
       out.push({ what: purse, atMs: at, ms: hurried ? Math.min(M.purse.runMs, lengthOf(purse)) : lengthOf(purse, coins), coins: up && coins })
     }
-    const end = out.reduce((n, t) => Math.max(n, t.atMs + t.ms), 0)
+    // the ship's light is let run its own length: it happens once
+    const end = out.reduce((n, t) => t.what.kind === 'light' ? n : Math.max(n, t.atMs + t.ms), 0)
     if (end <= M.withinMs) return out
     const press = Math.max(M.pressTo, M.withinMs / end)
     if (end * press <= M.withinMs + 1 || !rest.length) {
-      return out.map(t => ({ ...t, atMs: Math.round(t.atMs * press), ms: Math.round(t.ms * press) }))
+      return out.map(t => t.what.kind === 'light' ? t : ({ ...t, atMs: Math.round(t.atMs * press), ms: Math.round(t.ms * press) }))
     }
     rest = rest.slice(0, -1)
   }

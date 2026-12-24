@@ -38,7 +38,7 @@ describe('what was brought', () => {
     const mark = markState(s)
     applyAction(s, { t: 'endTurn' })
     const came = brought(mark, s, null).find(b => b.kind === 'arrive')
-    expect(came).toMatchObject({ kind: 'arrive', settlement: home(s).id, tile: home(s).tile, people: 1 })
+    expect(came).toMatchObject({ kind: 'arrive', settlement: home(s).id, tile: home(s).tile, people: 1, names: [who.name!.split(' ')[0]] })
     // a child come of age is in the place already: no walk
     const before = markState(s)
     home(s).colonists.push({ id: s.nextId++, standing: 'free', speciality: null, job: { kind: 'idle' }, arrived: s.turn, trade: null })
@@ -96,7 +96,7 @@ describe('what was brought', () => {
 describe('when each plays', () => {
   const st = { settlement: 0, tile: 5 }
   const built: Brought = { kind: 'built', ...st }
-  const arrive: Brought = { kind: 'arrive', ...st, people: 1 }
+  const arrive: Brought = { kind: 'arrive', ...st, people: 1, names: ['Asha'] }
   const cargo: Brought = { kind: 'cargo', ...st, up: true }
   const paid: Brought = { kind: 'purse', from: 40, to: 90, tile: 5 }
   const spent: Brought = { kind: 'purse', from: 90, to: 30, tile: null }
@@ -115,7 +115,8 @@ describe('when each plays', () => {
       expect(plan.some(t => t.what.kind === 'purse')).toBe(list.some(b => b.kind === 'purse'))
     }
     expect(M.built.ms).toBeLessThanOrEqual(M.withinMs)
-    expect(M.light.ms).toBeLessThanOrEqual(M.withinMs)
+    // but for the ship's leaving, once, which may run to two and a half seconds
+    expect(M.light.ms).toBeLessThanOrEqual(2500)
   })
 
   it('leaves out what cannot be seen, and still counts the purse, without coins', () => {

@@ -5,7 +5,7 @@
 //   cargo        a lander lifts with it to the ship overhead; once the ship has gone, one comes down for it
 //   somebody     comes ashore and walks up to the place, and its board counts them as they get there
 //   the purse    coins go to the count at the top, which runs up to its new figure, and down, quicker
-//   the ship     one light crossing the sky, once, on the turn it leaves
+//   the ship     one light crossing the sky and climbing away to its mark, once, on the turn it leaves
 //
 // The files:
 //
@@ -90,16 +90,23 @@ export class Moments {
   clock: () => number = () => performance.now()
   /** Every moment begun, for the rigs to read. Kept short. */
   played: { kind: Brought['kind']; at: number; ms: number }[] = []
+  /** And every one passed over, with why, for the same. */
+  passed: { kind: Brought['kind']; why: string }[] = []
   private map: MapMoments
   private acts: Act[] = []
   private layer: HTMLElement
   /** The figure the purse shows while it counts, or null when it shows the state's own. */
   private purse: number | null = null
+  /** How much of the ship's mark is left in the top strip while its light crosses, or null. */
+  private leaving: number | null = null
+  /** Under the top strip and over the map: what the ship's light does to the map. */
+  private under: HTMLElement
 
   constructor(private host: MomentsHost) {
     this.map = new MapMoments(host.scene)
     this.layer = h('div', { id: 'moments', 'aria-hidden': 'true' })
-    host.root.append(this.layer)
+    this.under = h('div', { id: 'moments-under', 'aria-hidden': 'true' })
+    host.root.append(this.under, this.layer)
     host.scene.moments = { tick: () => this.tick(), extras: () => this.map.extras(), dress: (mesh) => this.map.dress(mesh) }
     // any touch, key or wheel ends whatever is playing, before anything else hears it
     for (const ev of ['pointerdown', 'keydown', 'wheel'] as const) document.addEventListener(ev, () => this.finish(), { capture: true, passive: true })
@@ -150,16 +157,20 @@ export class Moments {
     if (!list.length) return new Set()
     const s = this.host.state
     const covered = this.host.mapCovered()
+    const pass = (b: Brought, why: string) => { this.passed.push({ kind: b.kind, why }); if (this.passed.length > 32) this.passed.shift(); return false }
     const shown = (b: Brought): boolean => {
-      if (b.kind === 'light') return !covered
-      if (covered || b.tile === null || !this.inView(b.tile)) return false
+      if (covered) return pass(b, 'a sheet is over the map')
+      if (b.kind === 'light') return true
+      if (b.tile === null) return false
+      if (!this.inView(b.tile)) return pass(b, 'its place is not in view')
       const w = s.world.width
-      if (!this.map.canShow(s, (b.tile % w) + 0.5, Math.floor(b.tile / w) + 0.5)) return false
+      if (!this.map.canShow(s, (b.tile % w) + 0.5, Math.floor(b.tile / w) + 0.5)) return pass(b, 'the map is too far out, or being moved')
       if (b.kind === 'built' || b.kind === 'purse') return true
       // a place with no water beside it has no shore to come from, and a lander lies where it can be seen
-      if (b.kind === 'arrive') return this.map.coastal(s, b.tile)
+      if (b.kind === 'arrive') return this.map.coastal(s, b.tile) || pass(b, 'no sea beside the place')
       const at = this.map.offshore(s, b.tile)
-      return at !== null && this.inViewAt(at[0], at[1])
+      if (at === null) return pass(b, 'no open water off the place')
+      return this.inViewAt(at[0], at[1]) || pass(b, 'the water off the place is not in view')
     }
     const played = this.begin(programme(list, shown, hurried), was, was.shipAt, sounds)
     return sounds ? carried(played) : new Set()
@@ -198,19 +209,33 @@ export class Moments {
         case 'arrive': {
           const shore = this.map.offshore(s, b.tile)
           const n = Math.min(b.people, M.walk.most)
-          const walks = Array.from({ length: n }, () => this.map.walk(s, b.tile, shore)).filter((x): x is MapAct => x !== null)
-          // no shore a walk away: they are counted at once, and their boots stay in the turn's phrase
-          if (!walks.length) break
+          const boxes = this.host.scene.settlementPictures.filter(p => p.id === b.settlement).map(p => p.box)
+          const walks = Array.from({ length: n }, () => this.map.walk(s, b.tile, shore, boxes)).filter(x => x !== null)
+          // no open way a walk long: they are counted at once, and their boots stay in the turn's phrase
+          if (!walks.length) { this.passed.push({ kind: b.kind, why: 'no open way up to the place' }); break }
           const places = this.host.places()
           let waiting = b.people
           places.hold(b.tile, waiting)
+          const cam = this.host.scene.cam
           walks.forEach((walk, i) => {
+            // their first name goes with them on a small board, and is gone as they are counted
+            const board = b.names[i] ? h('i', { class: 'walk-name' }, h('span', {}, b.names[i])) : null
+            if (board) { board.style.opacity = '0'; this.layer.append(board) }
             let counted = false
-            // each is counted on the board as they get there; whoever is not shown walking, with the last
+            // each is counted on the place's board as they get there; whoever is not shown walking, with the last
             const count = () => { if (counted) return; counted = true; waiting -= i === walks.length - 1 ? waiting : 1; places.hold(b.tile, waiting) }
             add({
-              draw: (k) => { walk.draw(k); if (k >= M.walk.outFrom) count() },
-              end: () => { walk.end(); count() },
+              draw: (k) => {
+                walk.draw(k)
+                if (board) {
+                  const [wx, wz] = walk.where()
+                  const [x, y] = cam.worldToScreen(wx, wz - M.walk.nameAt)
+                  board.style.opacity = String(clamp(k / M.walk.inTo) * clamp((M.walk.outFrom - k) / 0.06))
+                  board.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+                }
+                if (k >= M.walk.outFrom) count()
+              },
+              end: () => { walk.end(); board?.remove(); count() },
             }, true, t.atMs + i * M.walk.behindMs * press, M.walk.ms * press)
           })
           sound.play('arrive', t.atMs + M.walk.soundMs)
@@ -269,6 +294,7 @@ export class Moments {
   /** After the top strip has been drawn again: a count under way shows where it had got to. */
   dressHud() {
     if (this.purse !== null) this.showPurse(this.purse)
+    if (this.leaving !== null) this.standIn()
   }
 
   private purseEl(): HTMLElement | null { return this.host.hud.querySelector('.purse .fig .u') }
@@ -340,37 +366,69 @@ export class Moments {
 
   // ---- the ship's leaving -------------------------------------------------------------------------
 
-  /** One light crossing the sky (MOMENT-7): from the ship's mark in the top strip, which has just
-   *  gone, across the whole of the map and out, drawing a fine tail that shortens as it goes away. */
+  /** The ship's mark, kept in the top strip while its light is still crossing: the strip is drawn
+   *  from a state in which it has already gone. */
+  private standIn(): HTMLElement | null {
+    const clock = this.host.hud.querySelector('.clock')
+    if (!clock) return null
+    let el = clock.querySelector('.fig.ship') as HTMLElement | null
+    if (!el) {
+      el = h('span', { class: 'fig ship going' }, icon('ship', 'hud'))
+      const turn = clock.querySelector('.fig')
+      if (turn) turn.after(el); else clock.append(el)
+    }
+    el.style.opacity = String(this.leaving ?? 1)
+    return el
+  }
+
+  /** One light crossing the sky (MOMENT-7), the end of the opening. From low on the far side it
+   *  comes over the map and climbs away to the ship's mark in the top strip, smaller and slower as
+   *  it goes, as a thing does that is leaving; and as it reaches the mark both go out. The map goes
+   *  a little darker under it for as long, and the light lies on the map where it passes. All of
+   *  it is four things moved on the page: nothing of the map is drawn again for it. */
   private light(from: [number, number] | null): MapAct {
     const L = M.light
     const W = this.host.root.clientWidth, H = this.host.root.clientHeight
-    const a = from ?? [W * 0.3, H * 0.06]
-    const b: [number, number] = [W * L.toX, H * L.toY]
-    // the way bows toward the bottom of the screen, as a thing going round the world does
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-    const c: [number, number] = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * L.bow, (a[1] + b[1]) / 2 + (b[0] - a[0]) * L.bow]
-    const at = (u: number): [number, number] => [(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * c[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * c[1] + u * u * b[1]]
-    const el = h('i', { class: 'sky-light' }, h('b', {}))
-    el.style.opacity = '0'
-    this.layer.append(el)
+    this.leaving = 1
+    const mark = this.centreOf(this.standIn()) ?? from ?? [W * 0.3, H * 0.1]
+    // from the side of the screen the mark is not on, low over the map
+    const a: [number, number] = [mark[0] < W / 2 ? W * (1 + L.outside) : -W * L.outside, H * L.fromY]
+    const c: [number, number] = [mark[0] + (a[0] - mark[0]) * L.bend, a[1] + (mark[1] - a[1]) * L.lift]
+    const at = (u: number): [number, number] => [(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * c[0] + u * u * mark[0], (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * c[1] + u * u * mark[1]]
+    const len = Math.hypot(mark[0] - a[0], mark[1] - a[1]) || 1
+    const veil = h('i', { class: 'veil' }), pool = h('i', { class: 'pool' })
+    const tail = h('i', { class: 'sky-tail' }), head = h('i', { class: 'sky-light' })
+    for (const el of [veil, pool, tail, head]) el.style.opacity = '0'
+    tail.style.width = `${(len * L.tail).toFixed(0)}px`
+    this.under.append(veil, pool)
+    this.layer.append(tail, head)
     return {
       draw: (k) => {
-        // slow away from its place, then even: a thing with a long way to go
-        const u = k < 0.2 ? (k * k) / 0.4 / 0.9 : (k - 0.1) / 0.9
+        // quick across the near sky and slower as it climbs: it is going away from the eye
+        const u = 1 - Math.pow(1 - k, L.slowing)
         const [x, y] = at(u)
-        const [px, py] = at(Math.max(0, u - 0.02))
+        const [px, py] = at(Math.max(0, u - 0.01))
         const angle = Math.atan2(y - py, x - px)
-        const bright = clamp(k / L.inTo) * (1 - smooth(clamp((k - L.outFrom) / (1 - L.outFrom))))
-        // the tail is as long as it is fast, and it is going away, so it grows less as it goes
-        const tail = len * L.tail * clamp(k / 0.25) * (1 - 0.6 * smooth(clamp((k - 0.3) / 0.7)))
-        el.style.opacity = bright.toFixed(3)
-        el.style.width = `${tail.toFixed(1)}px`
-        // its head is the right hand end of it, which is what the turn is made about
-        el.style.transform = `translate(${(x - tail).toFixed(1)}px, ${y.toFixed(1)}px) rotate(${angle.toFixed(4)}rad)`
-        el.style.setProperty('--far', (1 - 0.5 * smooth(k)).toFixed(3))
+        const bright = clamp(k / L.inTo) * (1 - smooth(clamp((k - L.passAt) / (1 - L.passAt))))
+        const far = 1 - (1 - L.far) * smooth(u)
+        head.style.opacity = bright.toFixed(3)
+        head.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${far.toFixed(3)})`
+        // the tail is as long as the light is fast: long over the map, and drawn in as it climbs
+        tail.style.opacity = (bright * 0.9).toFixed(3)
+        tail.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${angle.toFixed(4)}rad) scale(${(clamp(k / 0.12) * Math.pow(1 - k, L.slowing - 1) * far).toFixed(3)}, ${far.toFixed(3)})`
+        // the map a little darker for as long, and the light lying on it under where it passes
+        veil.style.opacity = (L.dark * smooth(clamp(k / 0.16)) * (1 - smooth(clamp((k - 0.8) / 0.2)))).toFixed(3)
+        pool.style.opacity = (bright * (1 - 0.75 * u)).toFixed(3)
+        pool.style.transform = `translate(${x.toFixed(1)}px, ${(y + L.poolUnder * H * (1 - u)).toFixed(1)}px) scale(${(0.6 + 0.4 * far).toFixed(3)})`
+        // and the mark goes out as the light reaches it
+        const left = 1 - smooth(clamp((k - L.passAt) / (1 - L.passAt) * 1.6))
+        if (left !== this.leaving) { this.leaving = left; this.standIn() }
       },
-      end: () => el.remove(),
+      end: () => {
+        for (const el of [veil, pool, tail, head]) el.remove()
+        this.leaving = null
+        this.host.hud.querySelector('.fig.ship.going')?.remove()
+      },
     }
   }
 

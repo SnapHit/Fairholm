@@ -1692,14 +1692,30 @@ button.term-row.pick:active { filter: brightness(1.1); }
 /* a coin on its way to the purse */
 #moments .coin { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform, opacity; }
 #moments .coin .ic { display: block; width: var(--moment-coin); height: var(--moment-coin); margin: calc(var(--moment-coin) / -2) 0 0 calc(var(--moment-coin) / -2); filter: var(--ic-over-map); }
-/* the ship leaving: a fine tail, and at its right hand end the light itself */
-#moments .sky-light {
-  position: absolute; left: 0; top: 0; height: var(--moment-tail-h); margin-top: calc(var(--moment-tail-h) / -2);
-  transform-origin: 100% 50%; border-radius: var(--moment-tail-h); will-change: transform, opacity, width;
-  background: linear-gradient(to right, transparent, var(--moment-tail) 70%, var(--moment-light));
+/* the ship leaving: the light, its fine tail behind it, the map a little darker, and its light on the map */
+#moments-under { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+#moments-under .veil { position: absolute; inset: 0; background: var(--moment-dark); will-change: opacity; }
+#moments-under .pool {
+  position: absolute; left: 0; top: 0; width: var(--moment-pool); height: var(--moment-pool);
+  margin: calc(var(--moment-pool) / -2) 0 0 calc(var(--moment-pool) / -2); border-radius: 50%;
+  background: radial-gradient(closest-side, var(--moment-pool-light), transparent); will-change: transform, opacity;
 }
-#moments .sky-light b {
-  position: absolute; right: calc(var(--moment-light-w) / -2); top: 50%; width: var(--moment-light-w); height: var(--moment-light-w);
-  margin-top: calc(var(--moment-light-w) / -2); border-radius: 50%; background: var(--moment-light);
-  box-shadow: var(--moment-light-halo); transform: scale(var(--far, 1));
+#moments .sky-light {
+  position: absolute; left: 0; top: 0; width: var(--moment-light-w); height: var(--moment-light-w);
+  margin: calc(var(--moment-light-w) / -2) 0 0 calc(var(--moment-light-w) / -2); border-radius: 50%;
+  background: var(--moment-light); box-shadow: var(--moment-light-halo); will-change: transform, opacity;
+}
+#moments .sky-tail {
+  position: absolute; right: 100%; top: 0; height: var(--moment-tail-h); margin-top: calc(var(--moment-tail-h) / -2);
+  transform-origin: 100% 50%; border-radius: var(--moment-tail-h); will-change: transform, opacity;
+  background: linear-gradient(to right, transparent, var(--moment-tail) 75%, var(--moment-light));
+}
+#hud .fig.ship.going { pointer-events: none; }
+/* somebody walking up from the shore: their first name over their head, a place's board made small */
+#moments .walk-name { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; justify-content: center; align-items: flex-end; will-change: transform, opacity; }
+#moments .walk-name span {
+  flex: none; white-space: nowrap; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+  background: var(--place-mine); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+  font-family: var(--font-display); font-weight: var(--weight-display); font-size: var(--text-micro); line-height: 1.45;
+  letter-spacing: var(--display-tracking);
 }

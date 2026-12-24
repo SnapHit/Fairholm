@@ -11,12 +11,13 @@
 //
 // - **No shader program is compiled for a moment.** The pictures are the billboards' own program
 //   (billboards.ts), and the steam is the lander's plume (units.ts) with a clock and a strength of
-//   its own. The plume's program is otherwise let go whenever no lander is steaming, so one plume is
-//   made here once, before the scene is warmed, and kept for good
+//   its own. The plume's program is otherwise let go whenever no lander is steaming, so a handful of
+//   plumes are made here once, before the scene is warmed, and kept for good
 // - **Nothing is rebuilt while one plays.** A building going up asks for the pictures to be laid once
 //   as it begins, so that its old painting can stand among the others in their order, and from then
 //   on a frame writes a handful of numbers into attributes that already exist
-// - **A frame of a moment is the map's own draw and at most four small quads more**
+// - **A frame of a moment is the map's own draw and at most eight small draw calls more**: the
+//   lander, its shadow and the plumes of its cloud
 //
 // Every number comes from C.feel.moments.
 
@@ -25,9 +26,9 @@ import { C } from '../sim/constants'
 import type { GameState } from '../sim/state'
 import type { Scene } from './scene'
 import type { Billboard } from './billboards'
-import { buildGhost, buildPlume, waterBillboard, drawnSize } from './units'
+import { buildPlume, waterBillboard, drawnSize } from './units'
 import { buildBillboards } from './billboards'
-import { ARRIVAL } from './look'
+import { ARRIVAL, UNIT_SPRITE, LIGHT } from './look'
 
 const M = C.feel.moments
 
@@ -63,12 +64,11 @@ export class MapMoments {
   private ghosts: Billboard[] = []
   private ghostValue = 1
   private mesh: THREE.InstancedMesh | null = null
-  /** The lander's steam: three plumes, off its stacks and off the water either end of its hull,
-   *  kept for good. */
+  /** The lander's steam: a handful of plumes laid out every way from it, kept for good. */
   private steam: THREE.InstancedMesh[] = []
 
   constructor(private scene: Scene) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < M.craft.plumes; i++) {
       const mesh = buildPlume([[0, 0]], scene.light)
       const mat = mesh.material as THREE.ShaderMaterial
       // a clock and a strength of its own, so it rises when its moment says and not with the turn's steam
@@ -168,26 +168,32 @@ export class MapMoments {
 
   // ---- the lander that takes cargo ----------------------------------------------------------------------
 
-  /** A lander on the water at a point, its shadow, and its steam: what both of the next two move. */
+  /** A lander at a point on the water, its shadow, and its steam: what both of the next two move.
+   *  The lander is never see-through (MOMENT-4): it is there or it is not, and it comes and goes
+   *  behind its own steam or past the top of the picture. */
   private craft(x: number, z: number) {
     const sc = this.scene
     const sheet = sc.sheetManifests[1], sizes = sc.sheetManifests.map(m => m.size)
     const piece = sheet.pieces['lander'] ?? null
     // a freight lander is a smaller thing than the one that carried a settlement's people
-    const make = () => piece ? buildBillboards([{ ...waterBillboard(piece, M.craft.scale, x, z, false, 1, new THREE.Color(1, 1, 1)), fade: 0 }], sc.light, sc.sheets, sizes) : null
+    const make = () => piece ? buildBillboards([{ ...waterBillboard(piece, M.craft.scale, x, z, false, 1, new THREE.Color(1, 1, 1)), fade: 0, bob: 0 }], sc.light, sc.sheets, sizes) : null
     const shadow = make(), hull = make()
     if (shadow) { shadow.setColorAt(0, new THREE.Color(0, 0, 0)); shadow.instanceColor!.needsUpdate = true; shadow.renderOrder = -0.5; sc.scene.add(shadow) }
     if (hull) { hull.renderOrder = 0; sc.scene.add(hull) }
     const size = piece ? drawnSize(piece, M.craft.scale) : { width: 1, height: 0.5 }
-    // where the steam comes off: the stacks, and the water at either end of the hot hull
-    const from: [number, number][] = [
-      [x + size.width * ARRIVAL.plume.stacks[0], z - size.height * ARRIVAL.plume.stacks[1]],
-      [x - size.width * 0.3, z - size.height * 0.1], [x + size.width * 0.34, z - size.height * 0.1],
-    ]
-    this.steam.forEach((m, i) => m.scale.set(M.craft.cloud * (i === 1 ? -1 : 1), 1, M.craft.cloud))
+    // The steam is the lander's own plume, a line of puffs that grow as they go, laid out from the
+    // middle of the hull every way at once: a cloud on the water round it
+    const mx = x + size.width * 0.06, mz = z - size.height * 0.12
+    this.steam.forEach((m, i) => {
+      const turn = (i / this.steam.length) * Math.PI * 2 + 0.4
+      m.rotation.set(0, turn, 0)
+      m.scale.set(M.craft.cloud, 1, M.craft.cloud)
+      // set out from round the hull, not from one point under it
+      m.position.set(mx + Math.cos(turn) * size.width * 0.16, 0, mz - Math.sin(turn) * size.height * 0.2)
+    })
     const fade = (m: THREE.InstancedMesh | null, v: number) => {
       const a = m?.geometry.getAttribute('aFade') as THREE.InstancedBufferAttribute | undefined
-      if (a) { (a.array as Float32Array)[0] = v; a.needsUpdate = true }
+      if (a && (a.array as Float32Array)[0] !== v) { (a.array as Float32Array)[0] = v; a.needsUpdate = true }
     }
     /** Stand a picture `size` times as large about the point, moved by (dx, dz) tiles. */
     const place = (m: THREE.InstancedMesh | null, size: number, dx: number, dz: number, flat = 1) => {
@@ -196,26 +202,34 @@ export class MapMoments {
       m.position.set(x * (1 - size) + dx, 0, z * (1 - size * flat) + dz)
     }
     const sun = sc.light.uSunHoriz.value as THREE.Vector3
+    // how far up the screen takes it clean out of the top of the picture, in tiles
+    const out = (sc.cam.worldToScreen(x, z)[1] + size.height * (1 + M.craft.grow) * sc.cam.view.zoom) / sc.cam.view.zoom + 0.3
     return {
-      /** `high` is how far off the water it is, nought to one. */
-      set: (high: number, there: number, steam: number, clock: number, P: { grow: number; drift: number; shadowSlide: number; shadow: number }) => {
-        place(hull, 1 + high * P.grow, 0, -high * P.drift)
-        fade(hull, there)
-        // the shadow lies on the water away from the sun, further off and fainter the higher it is
-        place(shadow, 1 + high * P.grow * 0.35, -sun.x * high * P.shadowSlide, -sun.z * high * P.shadowSlide + 0.05, 0.55)
-        fade(shadow, P.shadow * (1 - 0.7 * high) * Math.min(1, there * 3))
+      /** The lander `high` off the water, nought on it and one gone past the top of the picture;
+       *  `there` is whether it is drawn at all. Its shadow slides off from under it and goes faint. */
+      hull: (high: number, there: boolean) => {
+        // on the water it lies in its steam, and off it, over it
+        if (hull) hull.renderOrder = high > 0.01 ? 2 : 0
+        place(hull, 1 + Math.min(1, high * 2.5) * M.craft.grow, 0, -high * out)
+        fade(hull, there ? 1 : 0)
+        const far = Math.min(1, high * 1.6)
+        place(shadow, 1 + far * 0.3, -sun.x * far * M.craft.shadowSlide, -sun.z * far * M.craft.shadowSlide + 0.05, 0.55)
+        fade(shadow, there || high > 0 ? M.craft.shadow * (1 - far) : 0)
+      },
+      /** The shadow alone, before the lander is in the picture: `v` of it there, `far` from its place. */
+      shadow: (v: number, far: number) => {
+        place(shadow, 1 + far * 0.3, -sun.x * far * M.craft.shadowSlide, -sun.z * far * M.craft.shadowSlide + 0.05, 0.55)
+        fade(shadow, v * M.craft.shadow * (1 - 0.6 * far))
+      },
+      /** The cloud: how thick, and how far its puffs have gone out, nought to one. */
+      steam: (thick: number, spread: number) => {
         this.steam.forEach((m, i) => {
           const u = (m.material as THREE.ShaderMaterial).uniforms
-          m.visible = steam > 0.01
-          // the steam stays on the water where it was made, and the stacks' goes a little way up with them
-          m.position.set(from[i][0], 0, from[i][1] - (i === 0 ? high * P.drift * 0.4 : 0))
-          u.uTime.value = clock + i * 1.3
-          u.uSteam.value = steam * M.craft.steam * (i === 0 ? 1 : 0.8)
+          m.visible = thick > 0.01
+          // each line of puffs a little out of step with the next, so the cloud has no spokes
+          u.uTime.value = (M.craft.spreadFrom + spread * (M.craft.spreadTo - M.craft.spreadFrom) + (i * 0.37) % 1) * ARRIVAL.plume.life
+          u.uSteam.value = thick * M.craft.steam
         })
-      },
-      shadowOnly: (v: number, high: number, P: { grow: number; shadowSlide: number; shadow: number }) => {
-        place(shadow, 1 + high * P.grow * 0.35, -sun.x * high * P.shadowSlide, -sun.z * high * P.shadowSlide + 0.05, 0.55)
-        fade(shadow, v * P.shadow * (1 - 0.7 * high))
       },
       drop: () => {
         for (const m of [shadow, hull]) if (m) { sc.scene.remove(m); m.geometry.dispose(); (m.material as THREE.Material).dispose() }
@@ -224,28 +238,29 @@ export class MapMoments {
     }
   }
 
-  /** Cargo going up to the ship overhead (MOMENT-4): a lander stands off the shore, steams, and
-   *  lifts toward the eye and out of the picture, its shadow sliding away from under it. */
+  /** Cargo going up to the ship overhead (MOMENT-4): steam breaks on the water off the shore and a
+   *  lander is in it; the steam builds to a cloud round it; it lifts out of the cloud, faster and
+   *  faster, up the screen and out past the top, its shadow sliding off and going faint; and the
+   *  cloud stays a moment on the water and thins. */
   lift(x: number, z: number): MapAct {
     const P = M.cargoUp
     let c: ReturnType<MapMoments['craft']> | null = null
     return {
       draw: (k) => {
         if (!c) c = this.craft(x, z)
-        const high = gather(band(k, P.liftFrom, P.goneTo))
-        // it goes into its own steam, and when the steam thins there is only its shadow, leaving
-        const there = band(k, 0, P.inTo) * (1 - band(k, P.goneFrom, P.goneTo))
-        const steam = band(k, 0.03, P.liftFrom + 0.1) * (1 - band(k, P.goneTo - 0.05, 1))
-        c.set(high, there, steam, k * P.ms / 1000 * 1.5, P)
-        if (k > P.goneFrom) c.shadowOnly(1 - band(k, P.goneTo, 1), high, P)
+        const high = gather(band(k, P.liftFrom, P.outBy))
+        // it is on the water from the moment the first steam hides where it came from
+        c.hull(high, k >= P.thereFrom && k < P.outBy)
+        c.steam(band(k, 0, P.cloudBy) * (1 - band(k, P.thinFrom, 1)), k)
       },
       end: () => { c?.drop(); c = null },
     }
   }
 
-  /** A freight lander coming down for cargo, once the ship has gone (MOMENT-5): its shadow comes
-   *  first, the lander down onto it, steam off the hot hull as it sits, and it thins away as the
-   *  cargo is taken. */
+  /** A freight lander coming down for cargo, once the ship has gone (MOMENT-5): its shadow first,
+   *  sliding in over the water; the lander from above the top of the picture, down onto its shadow,
+   *  slower and slower; a burst of steam as the hot hull meets the water; and it goes behind that
+   *  steam, which thins over empty water. */
   land(x: number, z: number): MapAct {
     const P = M.freight
     let c: ReturnType<MapMoments['craft']> | null = null
@@ -253,12 +268,11 @@ export class MapMoments {
       draw: (k) => {
         if (!c) c = this.craft(x, z)
         const high = 1 - settle(band(k, P.downFrom, P.downTo))
-        const away = 1 - band(k, P.awayFrom, 1)
-        const there = band(k, P.downFrom, P.downFrom + (P.downTo - P.downFrom) * 0.4) * away
-        // the hot hull meets the water, and the steam stands until the lander has been taken in hand
-        const steam = band(k, P.downTo - 0.1, P.downTo + 0.06) * (1 - band(k, P.awayFrom + 0.04, 1))
-        if (k < P.downFrom) c.shadowOnly(band(k, 0, P.shadowTo), 1, P)
-        else c.set(high, there, steam, k * P.ms / 1000 * 1.5, P)
+        if (k < P.downFrom) c.shadow(band(k, 0, P.downFrom), 1)
+        else c.hull(high, k < P.goneAt)
+        // nothing until the hull is nearly on the water; then all at once, and slowly away
+        const burst = band(k, P.downTo - 0.07, P.downTo + 0.05)
+        c.steam(burst * (1 - band(k, P.thinFrom, 1) * (k < P.goneAt ? 0.25 : 1)), band(k, P.downTo - 0.07, 1))
       },
       end: () => { c?.drop(); c = null },
     }
@@ -303,54 +317,79 @@ export class MapMoments {
 
   // ---- somebody walking up from the shore -----------------------------------------------------------------
 
-  /** Somebody new comes ashore and walks up to the place (MOMENT-6): from the water's side of it to
-   *  its edge, at a walk, and in among the buildings. `shore` is where off the shore the lander
-   *  lies, where one does. Null where the water is too near all round to walk up from, or too far:
-   *  they are counted on the board at once. */
-  walk(s: GameState, tile: number, shore: [number, number] | null): MapAct | null {
+  /** Somebody new comes ashore and walks up to the place (MOMENT-6): a tile and more over open
+   *  ground, from the water's edge where there is one a fair walk off, to the edge of the place,
+   *  and in among the buildings. Never across the front of a building or under the place's name:
+   *  `boxes` are the place's pictures as they lie on the ground. `shore` is where off the shore the
+   *  lander lies, where one does. `where` says where they are, for the name that goes with them.
+   *  Null where no open way a walk long leads to the place: they are counted on the board at once. */
+  walk(s: GameState, tile: number, shore: [number, number] | null, boxes: [number, number, number, number][]): (MapAct & { where(): [number, number] }) | null {
     const sc = this.scene
     if (!sc.terrain) return null
     const P = M.walk
-    const w = s.world.width
+    const w = s.world.width, h = s.world.height
     const cx = (tile % w) + 0.5, cz = Math.floor(tile / w) + 0.5
     const heightAt = sc.terrain.heightAt
-    const dry = (x: number, z: number) => heightAt(x, z) > P.dry
+    const dry = (x: number, z: number) => x >= 0 && z >= 0 && x < w && z < h && heightAt(x, z) > P.dry
+    const wooded = (x: number, z: number) => s.world.tiles[Math.floor(z) * w + Math.floor(x)]?.forest != null && Math.hypot(x - cx, z - cz) > 0.75
+    // the place's name hangs under it, and nobody walks behind a board
+    const covered = (x: number, z: number) => boxes.some(b => x > b[0] && x < b[2] && z > b[1] && z < b[3])
+      || (Math.abs(x - cx) < 0.7 && z > cz + 0.3 && z < cz + 0.85)
     // The shore is seldom where the tiles say: the coast wanders inside them. So the ground itself
-    // is asked: out from the place every way, to where the water begins. They come up the shore
-    // that is a fair walk off, and of two as fair, the one on the side the lander lies
+    // is asked, out from the place every way: how far it is dry, whether the water ends it, and
+    // what stands in the way
     const toward = shore ? Math.atan2(shore[1] - cz, shore[0] - cx) : Math.PI / 2
-    let best: { a: number; r: number; score: number } | null = null
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2
+    let best: { a: number; r: number; end: number; score: number } | null = null
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2
+      const ux = Math.cos(a), uz = Math.sin(a)
       let r = P.to
-      while (r < P.reach && dry(cx + Math.cos(a) * (r + 0.05), cz + Math.sin(a) * (r + 0.05))) r += 0.05
-      // no water that way, or too near to be a walk
-      if (r >= P.reach || r < P.least) continue
+      while (r < P.far && dry(cx + ux * (r + 0.05), cz + uz * (r + 0.05))) r += 0.05
+      const fromWater = r < P.far
+      // they stop where the place begins: at the first of its buildings on the way in, or its name
+      let end = P.to
+      for (let q = r; q > P.to; q -= 0.05) if (covered(cx + ux * q, cz + uz * q)) { end = q + P.clear; break }
+      const long = r - end
+      if (long < P.least) continue
+      let trees = 0
+      for (let q = end; q <= r; q += 0.1) if (wooded(cx + ux * q, cz + uz * q)) trees++
       const off = Math.abs(Math.atan2(Math.sin(a - toward), Math.cos(a - toward)))
-      const score = Math.abs(r - P.from) + off * 0.12
-      if (!best || score < best.score) best = { a, r, score }
+      // out of the water before anything, then a long open way, then the lander's side
+      const score = trees * 0.5 + (fromWater ? 0 : 1.2) + Math.max(0, P.from - long) * 1.5 + off * 0.1
+      if (!best || score < best.score) best = { a, r, end, score }
     }
     if (!best) return null
     const ax = cx + Math.cos(best.a) * best.r, az = cz + Math.sin(best.a) * best.r
-    const bx = cx + Math.cos(best.a) * P.to, bz = cz + Math.sin(best.a) * P.to
+    const bx = cx + Math.cos(best.a) * best.end, bz = cz + Math.sin(best.a) * best.end
     const steps = Math.max(2, Math.round(Math.hypot(ax - bx, az - bz) * P.stepsATile))
     let mesh: THREE.InstancedMesh | null = null
+    let at: [number, number] = [ax, az]
     const fade = (v: number) => {
       const a = mesh?.geometry.getAttribute('aFade') as THREE.InstancedBufferAttribute | undefined
-      if (a) { (a.array as Float32Array)[0] = v; a.needsUpdate = true }
+      if (a && (a.array as Float32Array)[0] !== v) { (a.array as Float32Array)[0] = v; a.needsUpdate = true }
     }
     return {
+      where: () => at,
       draw: (k) => {
         if (!mesh) {
-          const who = { kind: 'colonist' } as GameState['units'][number]
-          mesh = buildGhost(who, ax, az, bx > ax, heightAt, sc.light, sc.sheetManifests[1], 1, sc.sheets, sc.sheetManifests.map(m => m.size))
+          const sheet = sc.sheetManifests[1]
+          const piece = sheet.pieces['colonist']
+          if (!piece) return
+          // a little larger than those who stand about the map: this one is being looked at
+          const { width, height } = drawnSize(piece, P.figure)
+          mesh = buildBillboards([{
+            sheet: 1, piece, x: ax, z: az, y: heightAt(ax, az), width, height, lift: UNIT_SPRITE.lift, tint: new THREE.Color(1, 1, 1),
+            exposure: UNIT_SPRITE.exposure, sunSide: UNIT_SPRITE.sunSide, probeHeight: Math.min(height, LIGHT.propShadowHeightMax),
+            flip: false, desaturate: 0, tilt: 0, cut: 0, bob: 0, fade: 0,
+          }], sc.light, sc.sheets, sc.sheetManifests.map(m => m.size))
           if (mesh) { mesh.renderOrder = -0.95; sc.scene.add(mesh) }
         }
         if (!mesh) return
         // an even pace with a short ease at either end, and the small rise and fall of a step
-        const p = k < 0.12 ? (k * k) / 0.24 / 0.88 : k > 0.88 ? 1 - ((1 - k) * (1 - k)) / 0.24 / 0.88 : (k - 0.06) / 0.88
-        const x = ax + (bx - ax) * p, z = az + (bz - az) * p
-        mesh.position.set(x - ax, 0, z - az - Math.abs(Math.sin(p * steps * Math.PI)) * P.step)
+        const p = k < 0.1 ? (k * k) / 0.2 / 0.9 : k > 0.9 ? 1 - ((1 - k) * (1 - k)) / 0.2 / 0.9 : (k - 0.05) / 0.9
+        at = [ax + (bx - ax) * p, az + (bz - az) * p]
+        mesh.position.set(at[0] - ax, 0, at[1] - az - Math.abs(Math.sin(p * steps * Math.PI)) * P.step)
+        // they come up out of the water's edge and go in among the buildings: a few steps each, whole between
         fade(band(k, 0, P.inTo) * (1 - band(k, P.outFrom, 1)))
       },
       end: () => {

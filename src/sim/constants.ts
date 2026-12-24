@@ -1309,34 +1309,44 @@ export const C = {
         soundMs: 120, nextMs: 650,
       },
       /** The lander that takes cargo: how large it is drawn against the one that carried the
-       *  settlement's people, how strong and how large its steam is against theirs, and how many
-       *  tiles off the place it lies, at the least and the most. */
-      craft: { scale: 0.72, steam: 1.35, cloud: 1.25, off: [2, 3] as [number, number] },
-      /** Cargo going up to the ship overhead. The lander stands off the shore, steams, and lifts:
-       *  how long; when it has come up on the water; when it begins to lift, and when it goes into its steam and is gone; how much
-       *  larger it is drawn as it nears the eye; how far its shadow slides away from it, in tiles,
-       *  and how dark that is; when the steam is heard; and how soon the next may begin. */
-      cargoUp: { ms: 1400, inTo: 0.08, liftFrom: 0.26, goneFrom: 0.44, goneTo: 0.62, grow: 0.4, drift: 0.45, shadowSlide: 1.6, shadow: 0.34, soundMs: 150, nextMs: 500 },
-      /** A freight lander coming down, once the ship has gone: its shadow first, then the lander
-       *  onto it, its steam, and away as the cargo is taken. The same measures, the other way; and
-       *  how long the steam stands before it thins, as a share. */
-      freight: { ms: 1500, shadowTo: 0.14, downFrom: 0.08, downTo: 0.42, awayFrom: 0.84, grow: 0.5, drift: 0.5, shadowSlide: 1.6, shadow: 0.34, soundMs: 480, nextMs: 500 },
-      /** Somebody walking up from the shore: how long; how far from the middle of the place the
-       *  shore they come up is best, the furthest and the nearest it may be, and where they stop, in
-       *  tiles, and how high over the water ground is dry; when
-       *  they have come up out of the water and when they go in among the buildings, as shares; the rise and fall of a step, in tiles, and how many steps
-       *  a tile; how far behind the one before each walks, in milliseconds; how many are ever
-       *  shown walking at once; when their boots are heard; and how soon the next may begin. */
-      walk: { ms: 1100, from: 1, reach: 1.7, least: 0.7, to: 0.3, dry: 0.012, inTo: 0.14, outFrom: 0.86, step: 0.012, stepsATile: 5, behindMs: 240, most: 3, soundMs: 0, nextMs: 450 },
+       *  settlement's people, and how much larger as it nears the eye; how many tiles off the place
+       *  it lies, at the least and the most; how far its shadow slides from under it, in tiles, and
+       *  how dark that is. And its steam, which is the picture: how many plumes are laid out round
+       *  it, how large and how strong against the first lander's, and how far along their way the
+       *  puffs stand as the cloud begins and as it ends, as shares of a puff's life. */
+      craft: { scale: 0.72, grow: 0.35, off: [2, 3] as [number, number], shadowSlide: 1.5, shadow: 0.36, plumes: 6, cloud: 1.15, steam: 1.39, spreadFrom: 0.02, spreadTo: 0.3 },
+      /** Cargo going up to the ship overhead. How long; when the steam is a cloud; when the lander
+       *  is there in it; when it begins to lift and when it is out past the top of the picture;
+       *  when the cloud left on the water begins to thin; when the steam is heard, in
+       *  milliseconds; and how soon the next moment may begin. */
+      cargoUp: { ms: 1500, cloudBy: 0.3, thereFrom: 0.1, liftFrom: 0.34, outBy: 0.74, thinFrom: 0.6, soundMs: 100, nextMs: 500 },
+      /** A freight lander coming down, once the ship has gone. How long; when its shadow has come
+       *  and the lander enters at the top; when it is on the water, where the steam bursts; when
+       *  the steam begins to thin; when the lander has gone behind it; when it is heard; and how
+       *  soon the next may begin. */
+      freight: { ms: 1500, downFrom: 0.12, downTo: 0.5, thinFrom: 0.72, goneAt: 0.8, soundMs: 560, nextMs: 500 },
+      /** Somebody walking up from the shore. How long; how long a walk is wanted, the furthest
+       *  off the place a shore is looked for, the least walk worth showing and where they stop, in
+       *  tiles from the middle of the place; how high over the water ground is dry, and how far
+       *  clear of a building they keep; how large the figure is drawn against those who stand about
+       *  the map, and how far over their feet their name goes, in tiles; when they have come up out of the water and when they go in among the
+       *  buildings, as shares; the rise and fall of a step, in tiles, and how many steps a tile;
+       *  how far behind the one before each walks, in milliseconds; how many are ever shown
+       *  walking at once; when their boots are heard; and how soon the next moment may begin. */
+      walk: { ms: 1300, from: 1.2, far: 1.9, least: 0.6, to: 0.36, dry: 0.012, clear: 0.06, figure: 1.3, nameAt: 0.78, inTo: 0.1, outFrom: 0.9, step: 0.014, stepsATile: 4, behindMs: 260, most: 3, soundMs: 0, nextMs: 450 },
       /** The purse. How long the count runs up and down, in milliseconds, and in a run of turns;
        *  the least it must change to run at all; how many coins go to it and from how much gold,
        *  how long each is on its way, how far apart they set out, how high their way bows as a
        *  share of its length, and the gold from which the purse is heard. */
       purse: { upMs: 700, downMs: 300, runMs: 320, from: 2, coins: 4, coinsFrom: 10, coinMs: 520, coinGapMs: 80, bow: 0.16, soundFrom: 20 },
-      /** The ship leaving: one light across the sky. How long; where it ends, as shares of the
-       *  screen; how far its way bows; when it has come up to its brightest and when it begins to
-       *  go out, as shares; and how long its tail is at its longest, as a share of the way. */
-      light: { ms: 1500, toX: 1.04, toY: 0.5, bow: 0.22, inTo: 0.12, outFrom: 0.62, tail: 0.3 },
+      /** The ship leaving: one light across the sky, and the one moment let run past `withinMs`.
+       *  How long; how far outside the screen it sets out, and how low, as shares of the screen;
+       *  how far along its way it turns upward, and how much it has risen by then; how much it
+       *  slows as it goes away (one is an even pace); when it has come up to its brightest, and
+       *  when it reaches the ship's mark and both go out, as shares; how long its tail is, as a
+       *  share of its way; how small it is by the end; how much darker the map goes under it; and
+       *  how far under the light its pool lies on the map, as a share of the screen's height. */
+      light: { ms: 2400, outside: 0.06, fromY: 0.7, bend: 0.3, lift: 0.1, slowing: 1.7, inTo: 0.08, passAt: 0.9, tail: 0.3, far: 0.4, dark: 0.24, poolUnder: 0.05 },
     },
   },
 

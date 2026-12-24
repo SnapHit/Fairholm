@@ -316,8 +316,11 @@ export const TOKENS: Record<string, string> = {
   '--moment-light': '#fff6dc',
   '--moment-tail': 'rgba(255,236,190,0.55)',
   '--moment-tail-h': '2px',
-  '--moment-light-w': '7px',
-  '--moment-light-halo': '0 0 6px 2px rgba(255,240,205,0.55), 0 0 1px 0 rgba(60,40,10,0.5)',
+  '--moment-light-w': '8px',
+  '--moment-light-halo': '0 0 6px 2px rgba(255,240,205,0.6), 0 0 18px 6px rgba(255,236,190,0.22)',
+  '--moment-dark': '#0b1220',
+  '--moment-pool': '15rem',
+  '--moment-pool-light': 'rgba(255,240,205,0.34)',
 
   // Sizes
   '--tap-min': `${TAP_MIN_PX}px`,

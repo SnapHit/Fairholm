@@ -26,7 +26,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { boot } from './first-forty-rig.mjs'
+import { boot, fresh } from './first-forty-rig.mjs'
 
 const PORT = 5650
 const OUT = 'shots/moments'
@@ -61,6 +61,8 @@ await page.evaluate(() => {
   a.scene.moments.tick = () => { const t0 = performance.now(); const r = tick(); const d = performance.now() - t0; if (r) { const k = window.__film.tick; k.n++; k.ms += d; k.worst = Math.max(k.worst, d) } return r }
 })
 
+// the same game every time: the world from the seed, and the play's own dice from a fixed number
+await fresh(page, SEED)
 await page.evaluate(() => window.fairholm.autoplayOpening())
 await rig.settle(800)
 // a rig may hear: the sounds a moment asks for are read back and laid under the film
@@ -87,7 +89,9 @@ const home = () => page.evaluate((zoom) => {
 }, ZOOM)
 
 const programs = () => page.evaluate(() => window.fairholm.scene.renderer.info.programs.length)
-const programsAtStart = await programs()
+/** Programs compiled while a moment was playing. Play itself compiles one now and then, the first
+ *  time a unit stands behind a building, say; what is counted is what a moment made. */
+let compiled = 0
 
 /** Whether the loop is at rest: nothing playing, and no frame drawn over most of a second. */
 async function atRest(name) {
@@ -121,9 +125,12 @@ async function film(name, caption, act, arg) {
     a.moments.clock = () => window.__film.t
     a.moments.allowInRigs = true
     a.moments.played.length = 0
+    a.moments.passed.length = 0
     window.__film.heard = a.sound.played.length
     window.__film.t0 = performance.now()
   }, caption)
+  // (a turn filmed has been played once already without pictures, so what play compiles is not laid at theirs)
+  const had = await programs()
   await page.evaluate(act, arg)
   // a move a turn began is drawn to its end: the film is of the moment, and the clock here is not the move's
   const got = await page.evaluate(() => {
@@ -134,6 +141,7 @@ async function film(name, caption, act, arg) {
       played: a.moments.played.map(p => ({ kind: p.kind, at: Math.round(p.at - window.__film.t), ms: Math.round(p.ms) })),
       heard: a.sound.played.slice(window.__film.heard).map(e => ({ name: e.name, at: Math.max(0, (e.at - t0) / 1000) })),
       calls: a.scene.renderer.info.render.calls,
+      passed: a.moments.passed.map(p => `${p.kind}: ${p.why}`),
     }
   })
   const ms = got.played.reduce((n, p) => Math.max(n, p.at + p.ms), 0)
@@ -149,9 +157,12 @@ async function film(name, caption, act, arg) {
     calls = Math.max(calls, await page.evaluate(() => window.fairholm.scene.renderer.info.render.calls))
   }
   const rest = await atRest(name)
+  const made = await programs() - had
   await page.evaluate(() => { const a = window.fairholm; a.moments.allowInRigs = false; document.getElementById('film-cap').style.display = 'none' })
   const stillCalls = await page.evaluate(() => { const a = window.fairholm; a.scene.draw(false); return a.scene.renderer.info.render.calls })
-  say(`${name}: ${got.played.map(p => `${p.kind} ${p.at} to ${p.at + p.ms} ms`).join(', ') || 'nothing played'}; heard ${got.heard.map(e => `${e.name} at ${Math.round(e.at * 1000)}`).join(', ') || 'nothing'}; ${calls} draw calls a frame against ${stillCalls} at rest; after it ${rest.rest ? 'at rest' : 'NOT at rest'}, ${rest.frames} frames drawn`)
+  if (got.passed.length) say(`${name}, passed over: ${got.passed.join('; ')}`)
+  say(`${name}: ${got.played.map(p => `${p.kind} ${p.at} to ${p.at + p.ms} ms`).join(', ') || 'nothing played'}; heard ${got.heard.map(e => `${e.name} at ${Math.round(e.at * 1000)}`).join(', ') || 'nothing'}; ${calls} draw calls a frame against ${stillCalls} at rest; after it ${rest.rest ? 'at rest' : 'NOT at rest'}, ${rest.frames} frames drawn, ${made} programs compiled`)
+  if (got.played.length) compiled += made
   if (got.played.length) {
     films.push({ name, caption, frames, heard: got.heard, ms })
     // eight frames across it, the part of the screen where it happens
@@ -167,16 +178,17 @@ async function film(name, caption, act, arg) {
 }
 
 // ---- a first game, by the orange button ---------------------------------------------------------------
-const steps = () => page.evaluate(async () => {
+const steps = (keepSend) => page.evaluate(async (keepSend) => {
   const a = window.fairholm
   for (let k = 0; k < 3; k++) {
+    if (keepSend && /^Send \d+/.test(document.querySelector('#queuebar .btn.primary')?.textContent ?? '')) break
     if (a.next.button && a.next.button.does.kind !== 'hold') a.takeStep()
     const b = document.querySelector('#sheet.open .btn.primary, #sheet.open button.answer')
     if (b) b.click()
     await new Promise(r => setTimeout(r, 120))
   }
   a.closeSheet()
-})
+}, keepSend)
 const keep = () => page.evaluate(() => { window.__snap = structuredClone(window.fairholm.state) })
 const back = () => page.evaluate(() => {
   const a = window.fairholm, play = a.state.rng.play
@@ -202,10 +214,16 @@ const NAMES = {
   turn: 'What a turn brought, in order', light: 'The ship leaves', freight: 'A freight lander comes for cargo',
 }
 for (let i = 0; i < 26 && want.size > (want.has('turn') && !ONLY ? 1 : 0); i++) {
-  const now = await page.evaluate(() => { const a = window.fairholm; return { turn: a.state.turn, orange: document.querySelector('#queuebar .btn.primary')?.textContent ?? '', up: !!a.state.ship && a.state.ship.left === undefined } })
-  if (want.has('cargo') && now.up && /^Send \d+/.test(now.orange)) {
-    await film('cargo', NAMES.cargo, () => { window.fairholm.takeStep() })
-    want.delete('cargo')
+  const look = () => page.evaluate(() => { const a = window.fairholm; return { turn: a.state.turn, orange: document.querySelector('#queuebar .btn.primary')?.textContent ?? '', up: !!a.state.ship && a.state.ship.left === undefined } })
+  let now = await look()
+  if (want.has('cargo') && now.up) {
+    // the steps on offer, as far as the one that sends something up
+    await steps(true)
+    now = await look()
+    if (/^Send \d+/.test(now.orange)) {
+      const played = await film('cargo', NAMES.cargo, () => { window.fairholm.takeStep() })
+      if (played.includes('cargo')) want.delete('cargo')
+    }
   }
   if (want.has('freight') && !now.up) {
     // once the ship has gone: whatever the Landing can spare, sent the long way
@@ -238,9 +256,8 @@ if (want.size) say(`not met in this world: ${[...want].join(', ')}`)
 for (const must of ONLY ?? ['cargo', 'purse', 'somebody', 'built', 'light', 'freight']) if (want.has(must)) fails.push(`${must} was never played`)
 
 // ---- no program compiled ---------------------------------------------------------------------------------
-const programsNow = await programs()
-say(`shader programs: ${programsAtStart} before the first moment, ${programsNow} after the last`)
-if (programsNow > programsAtStart) fails.push(`${programsNow - programsAtStart} shader programs were compiled in play`)
+say(`shader programs compiled while a moment played: ${compiled}`)
+if (compiled > 0) fails.push(`${compiled} shader programs were compiled by a moment`)
 
 // ---- what a frame costs -----------------------------------------------------------------------------------
 const cost = await page.evaluate(() => window.__film.tick)
