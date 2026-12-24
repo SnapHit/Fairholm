@@ -1091,6 +1091,8 @@ export const C = {
     rest: 2,
     /** The frame the lander's own decking comes to, which goes into the first building. */
     landerFrame: 12,
+    /** And whoever is woken comes down in a capsule of their own, whose shell is this much frame. */
+    capsuleFrame: 8,
     /** Where the ship's cards stand among the things that are merely possible: the leaving first,
      *  then who to wake, then the hold, then a passage. */
     rank: { leaving: 4, wake: 3, hold: 2, passage: 1 },

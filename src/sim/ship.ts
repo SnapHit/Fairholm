@@ -106,6 +106,10 @@ export function wake(s: GameState, id: number, ctx: TurnContext | null) {
   ship.coming.push(c)
   ship.woke = s.turn
   ship.woken++
+  // somebody woken is a passage the Company has carried, and the next is dearer for it as after any
+  // other: what comes quickly does not come cheaply, and twenty five people come no sooner than
+  // they did (SHIP-9)
+  s.charters[0].passages++
   if (ctx) ctx.log({ kind: 'growth', face: c.face, text: `${nameOf(c)} is being woken aboard the ship, and comes down next turn.`, why: `The ship keeps one cradle warm at a time: the next can be woken in ${C.ship.thaw} turns, while there is food to spare.` })
 }
 
@@ -181,8 +185,10 @@ export const shipSystem: System = {
       c.arrived = s.turn
       c.job = defaultJob(s, st, c)
       st.colonists.push(c)
+      // the capsule they came down in is written off like the lander, and its shell is frame (SHIP-6)
+      st.frame += C.ship.capsuleFrame
       const left = ship.asleep.length
-      ctx.log({ kind: 'growth', face: c.face, settlement: st.id, text: `${nameOf(c)} came down from the ship to ${st.name}.${tradeLine(s, st, c)}${left ? ` ${left} still asleep aboard.` : ' Nobody is left asleep aboard.'}`, why: 'Food to spare lets one more be woken while the ship is overhead.' })
+      ctx.log({ kind: 'growth', face: c.face, settlement: st.id, text: `${nameOf(c)} came down from the ship to ${st.name}.${tradeLine(s, st, c)} The capsule's shell is ${C.ship.capsuleFrame} frame.${left ? ` ${left} still asleep aboard.` : ' Nobody is left asleep aboard.'}`, why: 'Food to spare lets one more be woken while the ship is overhead.' })
     }
     if (s.turn >= ship.until) {
       ship.left = s.turn

@@ -278,7 +278,7 @@ const RUNGS: Rung[] = [
       const p = wakeProblem(s)
       return p?.kind === 'wait' ? `the next can be woken in ${p.turns} turn${p.turns === 1 ? '' : 's'}` : p?.kind === 'food' ? 'food to spare lets one more come down: put one more on food' : null
     },
-    done: s => s.charters[0].passages > 0 || everyone(s) > difficultyOf(s.settings.difficulty).startingColonists,
+    done: s => (s.charters[0].passages > (s.ship?.woken ?? 0)) || everyone(s) > difficultyOf(s.settings.difficulty).startingColonists,
     open: s => { const st = home(s); return !!st && (asleep(s) ? s.turn >= st.founded + C.ship.firstWake : s.telemetry.firstConsignment !== null || s.charters[0].gold >= goldPassageCost(s)) },
     met: () => 'Somebody new has come ashore.',
     step(s) {

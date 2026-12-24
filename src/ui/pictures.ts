@@ -17,6 +17,7 @@ import { STREET_DOORS, STREET_PERSON_DOORS } from './theme'
 import { h, fmt } from './dom'
 import { standingLevel } from './selectors'
 import { icon, isGood, type IconSize, type IconName } from './icons'
+import { facePicture } from './faces'
 
 /** The people's sheet, as the map reads it. */
 export const UNITS_SHEET: AtlasManifest = manifestFrom(UNITS_ATLAS_JSON, 'units.json')
@@ -149,6 +150,13 @@ export function unitPicture(kind: UnitKind, person: string): HTMLElement {
 /** A colonist standing in a box of their own, for a list of people: the figure `height` tall on its
  *  feet at the foot of the box, with its standing as chevrons beside them. */
 export function personPicture(c: Colonist, height: string, cls = ''): HTMLElement {
+  // somebody with a face is shown by it, their standing as chevrons at its foot (SHIP-5)
+  if (c.face !== undefined) {
+    const faced = h('span', { class: 'pic-box person faced' + (cls ? ' ' + cls : '') }, facePicture(c.face, height))
+    const n = standingLevel(c)
+    if (n > 0) faced.append(chevrons(n))
+    return faced
+  }
   const holder = h('span', { class: 'pic-box person' + (cls ? ' ' + cls : '') })
   holder.style.setProperty('--fig-box', height)
   holder.append(standingFigure(c, height))

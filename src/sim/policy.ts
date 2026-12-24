@@ -14,6 +14,7 @@ import type { GameState, Settlement, Colonist, Job, BuildingLine, TileGood, Good
 import type { Action } from './actions'
 import { applyAction } from './actions'
 import { openingAction, playerLander, bestSites, nearbyFrontier } from './autopilot'
+import { overhead, wakeProblem, offered, holdOffer } from './ship'
 import { tileOffers, tileYield, workableTiles, buildingWorkers, workerOutput, clerksRequired, goldPassageCost } from './labour'
 import { foundingProblem, buildable, storageCapacity, isCoastalSettlement } from './settlement'
 import { sellPrice, buyPrice } from './market'
@@ -1157,6 +1158,11 @@ function turnOf(s: GameState, policy: Policy, k: Knobs, opts: { mute?: boolean; 
   if (!playOpening(s)) return
   // a first meeting is answered before anything else, and word that is waiting after it
   answerMeetings(s, policy)
+  // whoever is asleep in the ship is woken as soon as they can be, the first offered: the lazy one
+  // too, since its cards would ask (src/sim/ship.ts)
+  if (overhead(s) && wakeProblem(s) === null) { const who = offered(s)[0]; if (who) tryAction(s, { t: 'wake', sleeper: who.id }) }
+  // and the ship's hold is sent what the Landing can spare, as its card would offer
+  if (overhead(s) && policy !== 'lazy') { const st = mine(s)[0]; const o = st ? holdOffer(s, st) : null; if (st && o && (s.ship!.sent === null || s.turn - s.ship!.sent >= C.ship.rest)) tryAction(s, { t: 'consign', settlement: st.id, good: o.good, amount: o.amount }) }
   if (!opts.mute) answerWord(s, policy)
   keepWord(s, policy)
   if (opts.stance === 'taker') takeFromCrew(s)

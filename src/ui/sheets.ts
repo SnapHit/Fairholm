@@ -6,7 +6,9 @@ import type { GameState, Settlement, Unit, Colonist, GoodId, BuildId, BuildingLi
 import { GOODS, BUILDING_LINES } from '../sim/state'
 import { C } from '../sim/constants'
 import { unitLabel } from '../sim/queue'
-import { workableTiles, tileOffers, tileYield, passageCost, goldPassageCost, buildingWorkers, foodBalance, workerOutput, landingSettlement, clerksRequired } from '../sim/labour'
+import { workableTiles, tileOffers, tileYield, passageCost, goldPassageCost, buildingWorkers, foodBalance, workerOutput, landingSettlement, clerksRequired, addsHere } from '../sim/labour'
+import { tradeWords } from '../sim/people'
+import { facePicture } from './faces'
 import { previewProduction, buildable, buildingName, storageCapacity, isCoastalSettlement, canStart, foundingProblem, surplusRuleFor } from '../sim/settlement'
 import { neighbours8, isLand, dist } from '../sim/worldgen'
 import { turnsToCoast, settlerFrom } from '../sim/autopilot'
@@ -22,7 +24,7 @@ import { h, button, row, muted, fmt, signed, plural } from './dom'
 import { TERRAIN_WORDS, FOREST_WORDS, PRIME_WORDS, tileLook, tileWords } from '../render/tiles'
 import {
   GOOD_WORDS, ringCells, ringPreview, tileCandidates, buildingCandidates, standingWords, jobWords, goodWord,
-  takesWorkers, ruleStarts, catalogue, makesIn, goodsShelf, buildingSlots, personTitle, type Candidate, type CatalogueEntry,
+  takesWorkers, ruleStarts, catalogue, makesIn, goodsShelf, buildingSlots, personTitle, personName, personShort, personUnder, type Candidate, type CatalogueEntry,
 } from './selectors'
 import { settlementScreen, terrainLayers, tileGoodOrder } from './settlement'
 import * as Save from '../io/save'
@@ -223,9 +225,9 @@ function settlementDetailSheet(app: App, s: GameState, st: Settlement): HTMLElem
   // the people, as their figures with what each does now
   panel.append(section('Colonists',
     h('div', { class: 'people' }, st.colonists.map((c, i) => h('button', {
-      class: 'person-tile', type: 'button', 'aria-label': `${standingWords(c)}, ${jobWords(s, st, c)}. Change their work.`,
+      class: 'person-tile', type: 'button', 'aria-label': `${personName(c)}, ${personUnder(c) || standingWords(c)}, ${jobWords(s, st, c)}. Change their work.`,
       onClick: () => app.open({ kind: 'workers', settlement: st.id, colonist: i }),
-    }, personPicture(c, 'var(--tile-figure-h)'), h('span', { class: 'standing' }, standingWords(c)), nowFigure(s, st, c)))),
+    }, personPicture(c, 'var(--tile-figure-h)'), h('span', { class: 'standing' }, personShort(c)), nowFigure(s, st, c)))),
     clerksNeed > 0 ? muted(`${plural(clerksNeed, 'clerk')} needed at this size; ${buildingWorkers(st, 'meeting') + buildingWorkers(st, 'press')} civic workers.`) : null,
     row(button('Assign all', () => app.dispatch({ t: 'autoAssign', settlement: st.id }, 'Assigned'), 'small'),
       button('Equip', () => app.open({ kind: 'equip', settlement: st.id }), 'small'),
@@ -316,7 +318,7 @@ function nowFigure(s: GameState, st: Settlement, c: Colonist): HTMLElement {
 function personRow(s: GameState, st: Settlement, c: Colonist, here: HTMLElement | null, actions: (HTMLElement | null)[], cls = ''): HTMLElement {
   return h('div', { class: 'line person-row' + (cls ? ' ' + cls : '') },
     personPicture(c, 'var(--row-figure-h)'),
-    h('span', { class: 'l who' }, h('b', {}, standingWords(c)), nowFigure(s, st, c)),
+    h('span', { class: 'l who' }, h('b', {}, personName(c)), personUnder(c) ? h('small', { class: 'muted under' }, personUnder(c)) : null, nowFigure(s, st, c)),
     here ? h('span', { class: 'here' }, here) : null,
     h('span', { class: 'acts' }, ...actions),
   )
@@ -356,7 +358,7 @@ function assignTileSheet(app: App, s: GameState, st: Settlement, tile: number, g
       onClick: () => pickGood(g),
     }, goodMark(g, 'pill'), `${GOOD_NAMES[g]} ${tileYield(s, tile, g, holder)}`)))))
   }
-  const holders: { index: number; label: string }[] = holderIdx >= 0 ? [{ index: holderIdx, label: standingWords(st.colonists[holderIdx]) }] : []
+  const holders: { index: number; label: string }[] = holderIdx >= 0 ? [{ index: holderIdx, label: personShort(st.colonists[holderIdx]) }] : []
   if (holderIdx >= 0) {
     panel.append(section('Working it now', personRow(s, st, st.colonists[holderIdx], null,
       [button('Leave it empty', () => { if (app.dispatch({ t: 'assignWorker', settlement: st.id, colonist: holderIdx, job: { kind: 'idle' } }, 'Set idle')) app.back() }, 'tiny ghost')], 'holder')))
@@ -375,7 +377,7 @@ function assignBuildingSheet(app: App, s: GameState, st: Settlement, l: Building
   const def = C.buildings.lines[l]
   const name = buildingName({ line: l, tier: tier as 1 | 2 | 3 })
   const inside: { index: number; label: string }[] = []
-  st.colonists.forEach((c, i) => { if (c.job.kind === 'building' && c.job.line === l) inside.push({ index: i, label: standingWords(c) }) })
+  st.colonists.forEach((c, i) => { if (c.job.kind === 'building' && c.job.line === l) inside.push({ index: i, label: personShort(c) }) })
   const full = inside.length >= C.labour.workersPerBuilding
   const panel = h('div', { class: 'panel' }, heroHeader(app, buildingPicture(l, 'var(--hero-box)', undefined, st.buildings[l]), `Who works the ${name.toLowerCase()}`, doesWhat(l)))
   if (!takesWorkers(l)) { panel.append(h('p', { class: 'muted' }, 'This one needs nobody.')); return panel }
@@ -505,7 +507,9 @@ function workersSheet(app: App, s: GameState, st: Settlement, idx: number): HTML
   const c = st.colonists[idx]
   if (!c) return app.renderQueue()
   const w = s.world.width
-  const panel = h('div', { class: 'panel' }, heroHeader(app, personPicture(c, 'var(--hero-box)'), personTitle(c), h('span', { class: 'figs' }, 'now', nowFigure(s, st, c))))
+  const panel = h('div', { class: 'panel' }, heroHeader(app, personPicture(c, 'var(--hero-face)'), c.name ?? personTitle(c), h('span', { class: 'figs' }, 'now', nowFigure(s, st, c))))
+  // who they are: their standing, and what they did before with what it adds here (SHIP-4)
+  if (c.name) panel.append(h('p', { class: 'muted who-is' }, `${personTitle(c)}.${c.trade ? ` ${c.name.split(' ')[0]} ${tradeWords(c)}: ${addsHere(s, st, c).words}.` : ' Grew up here, and has no trade from before.'}`))
   const assign = (job: Colonist['job'], label: string) => { if (app.dispatch({ t: 'assignWorker', settlement: st.id, colonist: idx, job }, label)) app.back() }
   const options: { tile: number; good: TileGood; y: number; blocked: boolean; where: string }[] = []
   for (const t of workableTiles(s, st)) {
@@ -782,8 +786,8 @@ function equipSheet(app: App, s: GameState, st: Settlement): HTMLElement {
   const who = h('div', { class: 'people' })
   const renderWho = () => who.replaceChildren(...st.colonists.map((c, i) => h('button', {
     class: 'person-tile' + (i === chosen ? ' on' : ''), type: 'button', 'aria-pressed': i === chosen ? 'true' : 'false',
-    'aria-label': `${standingWords(c)}, ${jobWords(s, st, c)}`, onClick: () => { chosen = i; renderWho() },
-  }, personPicture(c, 'var(--tile-figure-h)'), h('span', { class: 'standing' }, standingWords(c)), nowFigure(s, st, c))))
+    'aria-label': `${personName(c)}, ${standingWords(c)}, ${jobWords(s, st, c)}`, onClick: () => { chosen = i; renderWho() },
+  }, personPicture(c, 'var(--tile-figure-h)'), h('span', { class: 'standing' }, personShort(c)), nowFigure(s, st, c))))
   renderWho()
   panel.append(section('Who', who))
   panel.append(section('As what', h('div', { class: 'board catalogue' }, kinds.map(k => {
@@ -829,7 +833,7 @@ function educateSheet(app: App, s: GameState, st: Settlement): HTMLElement {
     const done = Math.max(0, cycle - st.education.turnsLeft)
     panel.append(section('Being taught', h('div', { class: 'line person-row' },
       personPicture(student, 'var(--row-figure-h)'),
-      h('span', { class: 'l who' }, h('b', {}, standingWords(student)), h('span', { class: 'now' }, `to ${taughtTo(student)}`)),
+      h('span', { class: 'l who' }, h('b', {}, personName(student)), h('span', { class: 'now' }, `to ${taughtTo(student)}`)),
       h('span', { class: 'r schooling' }, fillBar(cycle ? done / cycle : 0, 'plain', null, 'progress'), `${plural(st.education.turnsLeft, 'turn')} left`),
     )))
     return panel
@@ -884,7 +888,7 @@ function unitSheet(app: App, s: GameState, u: Unit): HTMLElement {
   // each part is an item of its own: two bare words side by side ran together as one
   const sub = h('span', { class: 'figs' }, h('span', {}, whose),
     lander ? h('span', {}, `${plural(u.aboard.length, 'colonist')} aboard`) : h('span', {}, T(app, 'quality', u.quality)),
-    !lander && u.colonist ? h('span', {}, standingWords(u.colonist)) : null,
+    !lander && u.colonist ? h('span', {}, u.colonist.name ? `${u.colonist.name}, ${standingWords(u.colonist)}` : standingWords(u.colonist)) : null,
     h('span', { class: 'moves' }, pips(u.moves, maxMoves(u), 'moves'), h('small', { 'aria-hidden': 'true' }, 'moves'), h('span', { class: 'sr' }, `${u.moves} of ${maxMoves(u)} moves left`)))
   const panel = h('div', { class: 'panel' }, heroHeader(app, unitPicture(u.kind, isHull(u.kind) || lander ? 'var(--hull-person)' : 'var(--hero-person)'), [T(app, u.kind, unitLabel(u.kind))], sub))
   if (!mine && isPledgedShip(u)) { panel.append(h('p', { class: 'muted' }, `Here under ${whose}'s pledge, between you and the Company. It neither raids nor trades, and goes home when the war is over.`)); return panel }
@@ -1068,7 +1072,7 @@ function aboardSection(app: App, s: GameState, u: Unit): HTMLElement | null {
   return section(`Aboard, ${n}`,
     ...u.aboard.map((c, k) => ({ c, k })).reverse().map(({ c, k }) => h('div', { class: 'line person-row' },
       personPicture(c, 'var(--row-figure-h)'),
-      h('span', { class: 'l who' }, h('b', {}, standingWords(c)), k === n - 1 && n > 1 ? h('span', { class: 'now' }, 'next off') : null),
+      h('span', { class: 'l who' }, h('b', {}, personName(c)), personUnder(c) ? h('small', { class: 'muted under' }, personUnder(c)) : null, k === n - 1 && n > 1 ? h('span', { class: 'now' }, 'next off') : null),
       shore ? h('span', { class: 'acts' }, button('Choose', () => app.choosePassenger(u.id, k), 'tiny')) : null)),
     muted(shore ? 'Choose one, and send them onto the shore marked on the map. The last one aboard has to stay for the lander to found.' : 'Beside a shore, any of them can be sent ashore to look about.'),
   )
@@ -1252,7 +1256,8 @@ function dispatchSheet(app: App, s: GameState): HTMLElement {
       // a line that is somebody's doing is led by their face: the assessor's on the Company's cut
       // and its bounty, a director's on ships sent, a speaker's on wardens fielded
       const face = faceOf(s, d.party)
-      const lead = face ? partyBadge(s, face) : dispatchIcon(s, d.kind, d.text)
+      // and a line about one of the player's own people is led by theirs (SHIP-5)
+      const lead = face ? partyBadge(s, face) : d.face !== undefined ? facePicture(d.face, 'var(--row-figure-h)') : dispatchIcon(s, d.kind, d.text)
       const el = h('div', { class: 'card small-card ' + d.kind + (lead ? ' led' : '') + (face ? ' faced' : '') })
       const main = h('div', { class: 'card-main' })
       if (lead) el.append(h('span', { class: 'card-lead' }, lead))
@@ -1552,7 +1557,8 @@ function intentSheet(app: App, s: GameState): HTMLElement {
     const card = next.card && next.card.key.startsWith('goal:') ? next.card : null
     if (card) panel.append(h('p', {}, app.withTerms(card.body)))
     if (card && card.step) panel.append(row(button(card.step.label, () => { app.closeSheet(); app.takeStep() }, 'primary')))
-    else if (goal.waiting) panel.append(h('p', { class: 'muted' }, 'It is under way. Nothing more is needed from you for it this turn.'))
+    else if (goal.waiting) panel.append(h('p', { class: 'muted' }, goal.how ? `Nothing to tap for it this turn: ${goal.how}.` : 'It is under way. Nothing more is needed from you for it this turn.'))
+    if (goal.ship) panel.append(h('p', { class: 'warn' }, `${goal.ship}.`))
   }
   const rungs = ladder(s).filter(r => r.state !== 'later')
   if (rungs.length) panel.append(section('So far', ...rungs.map(r => h('div', { class: 'line led goal-rung ' + r.state },
@@ -1569,7 +1575,9 @@ function stepSheet(app: App, key: string): HTMLElement {
   if (!it) return app.renderQueue()
   const panel = h('div', { class: 'panel step-sheet' }, header(app, it.title), h('p', { class: 'lead' }, app.withTerms(it.body)))
   const answers = h('div', { class: 'card-actions answers' })
-  for (const c of it.choices) answers.append(h('button', { class: 'answer', type: 'button', onClick: () => { if (app.dispatch(c.action as Action, c.label)) app.closeSheet() } }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
+  for (const c of it.choices) answers.append(h('button', { class: 'answer' + (c.face !== undefined ? ' faced' : ''), type: 'button', onClick: () => { if (app.dispatch(c.action as Action, c.label)) app.closeSheet() } },
+    c.face !== undefined ? facePicture(c.face, 'var(--choice-face)') : null,
+    h('span', { class: 'answer-words' }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null)))
   panel.append(answers)
   if (it.opens === 'build' && it.settlement !== undefined) panel.append(row(button('See everything it could build', () => app.open({ kind: 'build', settlement: it.settlement! }), 'small ghost')))
   return panel
