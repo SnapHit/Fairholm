@@ -128,11 +128,19 @@ export const RUN_SUMMARY_LINES = 4
 export const RUN_SUMMARY_MS = 7000
 /** A phone narrower than this is a narrow one: a card's two actions and End turn sit closer on it. */
 export const NARROW_PX = 360
+/** The goal line at the top is three lines at the most: about this many letters on the narrowest phone
+ *  the game is laid out for, which is this wide, and more in step on a wider one (decision 314). */
+export const GOAL_LINE_CHARS = 78
+export const NARROWEST_PX = 320
 /** How long a goal met stays in the toast's place, with its tick. */
 export const GOAL_TOAST_MS = 6000
 /** The longest title the queue bar shows whole on a phone; a problem past it shows its short form
  *  and its settlement, or the short form alone (decision 196). */
 export const BAR_TITLE_CHARS = 30
+/** Where the board with a place's name hangs, in tiles from the top of the place's own tile: just under
+ *  its buildings (src/ui/places.ts). */
+export const PLACE_BOARD_Z = 0.94
+
 /** How far the toast keeps from the sheet it sits above, and from the edges of the map beside a
  *  sheet with the phone held sideways (decision 273). */
 export const TOAST_GAP_PX = 8
@@ -244,14 +252,14 @@ export const TOKENS: Record<string, string> = {
 
   // Type. In rem, so the whole interface follows the reader's own font size rather than ignoring
   // it. The numbers in brackets are what each comes to at the usual 16px root.
-  // Two faces and two jobs (DECISIONS.md 288). Titles and names are cut like a painted sign: Sansita
-  // (Omnibus-Type), a sans whose strokes swell at their ends. Everything read is plain and open:
-  // Figtree (Erik Kennedy). Self hosted, OFL. A face that sits large or small on its body is brought
-  // level by the two scales, so nothing else in the interface knows which face is in use.
-  '--font': '"Figtree", system-ui, sans-serif',
-  '--font-display': '"Sansita", "Figtree", system-ui, sans-serif',
-  '--type-scale': '1',
-  '--title-scale': '1.2',
+  // One face, Jost (Owen Earl), the owner's own choice from five he tried on his phone (DECISIONS.md
+  // 288): medium and semibold for titles and names, regular for everything read. Self hosted, OFL. It
+  // sits a little small on its body, and is brought level by the scales, so nothing else in the
+  // interface knows which face is in use.
+  '--font': '"Jost", system-ui, sans-serif',
+  '--font-display': '"Jost", system-ui, sans-serif',
+  '--type-scale': '1.06',
+  '--title-scale': '1.14',
   '--plate-scale': '1.04',
   '--text-micro': 'calc(0.6875rem * var(--type-scale))',   // 11
   '--text-tiny': 'calc(0.75rem * var(--type-scale))',      // 12
@@ -276,10 +284,10 @@ export const TOKENS: Record<string, string> = {
   '--text-opening': '1.375rem',  // 22
   '--weight-normal': '400',
   /** The title face's weight, and the air between its letters. */
-  '--weight-display': '700',
+  '--weight-display': '600',
   '--display-tracking': '0',
   '--weight-medium': '500',
-  '--weight-strong': '700',
+  '--weight-strong': '600',
   '--leading': '1.35',
   '--leading-tight': '1.1',
 
@@ -339,7 +347,7 @@ export const TOKENS: Record<string, string> = {
   '--vw': '1vw',
   '--vh': '1vh',
   '--sheet-max-h': 'calc(var(--vh) * 72)',
-  '--sheet-tall-h': 'calc(var(--vh) * 78)',        // a first meeting: the speaker, their words and three answers over the bar
+  '--sheet-tall-h': 'calc(var(--vh) * 82)',        // a first meeting: the speaker, their words and three answers over the bar
   '--sheet-taller-h': 'calc(var(--vh) * 87)',      // the assessor's demand: the same, and four answers; no place on the map to show above it
   '--runsum-max-h': 'calc(var(--vh) * 50)',       // what the turns that ran on brought, at most half the screen
   // the full screen button (DECISIONS.md 282): a pill in the accent that breathes, and a ring that
@@ -442,6 +450,10 @@ export const TOKENS: Record<string, string> = {
   '--board-gap': '8px',
   /** A sheet led by a picture: the box the picture stands in at the sheet's head. */
   '--hero-box': '4rem',
+  /** A face (src/ui/faces.ts): at the head of somebody's own sheet, and beside a choice that is a person. */
+  '--hero-face': '5.5rem',
+  '--choice-face': '4.5rem',
+  '--toast-face': '3.25rem',
   /** Pictures in sheets, build brief phase 3. Buildings stand in boxes this tall at one scale: on a
    *  catalogue card, under way, queued, and in a row of a list. People are drawn this tall: in a row
    *  of a list and on a tile of a grid of people. A unit is drawn at its own size against a person
@@ -502,7 +514,7 @@ export const TOKENS: Record<string, string> = {
   '--portrait-w': '10.25rem',
   // an old place's painting at the head of its sheet (src/ui/find.ts): as tall as this share of the
   // window at most, so its words and its first choice are on the screen with it
-  '--find-pic-h': 'calc(var(--vh) * 27)',
+  '--find-pic-h': 'calc(var(--vh) * 21)',         // so the second choice is seen under the first on a phone held upright
   '--find-pic-h-wide': 'calc(var(--vh) * 40)',
   '--find-thumb-w': '4.5rem',      // 72: a find's painting beside its words in the list of them
   '--badge': '3rem',               // 48
@@ -527,6 +539,9 @@ export const TOKENS: Record<string, string> = {
    *  or held, bitter people. */
   '--badge-huge': '6.25rem',       // 100
   '--war-track': 'linear-gradient(90deg, var(--loss) 0%, #8b7d6a 50%, var(--chance) 100%)',
+  /** The board a place's name is on: dark for the player's own, the owner's colour for anyone else's. */
+  '--place-mine': 'rgba(23,24,26,0.78)',
+  '--place-edge': 'rgba(255,248,230,0.55)',
   '--siege-mark-lift': '0.25rem',
   '--siege-hold-w': '3rem',
   '--siege-hold-h': '3px',
@@ -610,38 +625,6 @@ export const TOKENS: Record<string, string> = {
  *  phase 2). A width a container query asks about cannot be a custom property, so this one rule is
  *  written by installTheme rather than the stylesheet. */
 export const BOARD_THREE_ACROSS_PX = 600
-
-/** One face for titles and one for reading, with what brings them level. `files` is what is fetched. */
-export interface TypeSet { name: string; tokens: Record<string, string>; files: { family: string; weight: string; file: string }[] }
-
-/** Four more pairs on trial beside the one the stylesheet carries, each reached by address (`?type=2`
- *  to `?type=5`) so the owner can play with each on his own phone and choose. Once he has, the chosen
- *  one's tokens go above, and this, src/ui/type.ts and public/fonts/trial go (DECISIONS.md 288). */
-export const TYPE_TRIALS: Record<string, TypeSet> = {
-  2: {
-    name: 'Barlow',
-    tokens: { '--font': '"Barlow", system-ui, sans-serif', '--font-display': '"Barlow Condensed", "Barlow", system-ui, sans-serif', '--type-scale': '1.03', '--title-scale': '1.36', '--plate-scale': '1.2', '--display-tracking': '0.005em' },
-    files: [
-      { family: 'Barlow', weight: '400', file: 'barlow-latin-400-normal' }, { family: 'Barlow', weight: '500', file: 'barlow-latin-500-normal' }, { family: 'Barlow', weight: '700', file: 'barlow-latin-700-normal' },
-      { family: 'Barlow Condensed', weight: '700', file: 'barlow-condensed-latin-700-normal' },
-    ],
-  },
-  3: {
-    name: 'Jost',
-    tokens: { '--font': '"Jost", system-ui, sans-serif', '--font-display': '"Jost", system-ui, sans-serif', '--type-scale': '1.06', '--title-scale': '1.14', '--plate-scale': '1.04', '--weight-display': '600', '--weight-strong': '600' },
-    files: [{ family: 'Jost', weight: '400', file: 'jost-latin-400-normal' }, { family: 'Jost', weight: '500', file: 'jost-latin-500-normal' }, { family: 'Jost', weight: '600', file: 'jost-latin-600-normal' }],
-  },
-  4: {
-    name: 'Proza',
-    tokens: { '--font': '"Proza Libre", system-ui, sans-serif', '--font-display': '"Proza Libre", system-ui, sans-serif', '--type-scale': '0.94', '--title-scale': '1.08', '--plate-scale': '0.94', '--weight-display': '800', '--weight-strong': '800', '--display-tracking': '-0.005em' },
-    files: [{ family: 'Proza Libre', weight: '400', file: 'proza-libre-latin-400-normal' }, { family: 'Proza Libre', weight: '500', file: 'proza-libre-latin-500-normal' }, { family: 'Proza Libre', weight: '800', file: 'proza-libre-latin-800-normal' }],
-  },
-  5: {
-    name: 'Rubik',
-    tokens: { '--font': '"Rubik", system-ui, sans-serif', '--font-display': '"Rubik", system-ui, sans-serif', '--type-scale': '0.97', '--title-scale': '1.06', '--plate-scale': '0.95', '--weight-display': '600', '--weight-strong': '600', '--display-tracking': '-0.005em' },
-    files: [{ family: 'Rubik', weight: '400', file: 'rubik-latin-400-normal' }, { family: 'Rubik', weight: '500', file: 'rubik-latin-500-normal' }, { family: 'Rubik', weight: '600', file: 'rubik-latin-600-normal' }],
-  },
-}
 
 /** Write the tokens onto the document root, and the one rule that needs a number of its own. Called
  *  once, before anything renders. */

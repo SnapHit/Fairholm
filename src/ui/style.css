@@ -5,11 +5,10 @@
    Every colour, size, radius, weight, border and duration in this file comes from src/ui/theme.ts.
    Nothing here is a literal. If a value looks like dress and is written out below, it is a bug. */
 
-/* the faces: Sansita for titles and names, Figtree for everything read (decision 288) */
-@font-face { font-family: "Figtree"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/figtree-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Figtree"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/figtree-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "Figtree"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/figtree-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Sansita"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/sansita-latin-700-normal.woff2") format("woff2"); }
+/* the one face, in three weights: Jost (decision 288) */
+@font-face { font-family: "Jost"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/jost-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/jost-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/jost-latin-600-normal.woff2") format("woff2"); }
 /* every title and name, in the title face; each sets its own size from the --head tokens below */
 h1, h2, .sheet-title .h, .st-head .who .name, .card-title, #queuebar .uc-title .t, #hud .intent,
 .lot .plate .n, .mt-who .name, .known .kn-name, .word-title, .fall-who .name, .road-name {
@@ -93,7 +92,10 @@ body {
 /* the clock gives up the end of its words before the purse is pushed onto a line of its own: with
    "the turn of the leaf" the purse wrapped onto the map on a phone held upright */
 #hud .status .clock { display: flex; align-items: center; gap: var(--space-5); flex: 1 1 7rem; min-width: 0; }
-#hud .status .when { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the season and the year, each whole or not there: what does not fit goes to a second row that the
+   height of one row hides, and the empty first thing on the row lets the season go too */
+#hud .status .when { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; height: 1.35em; line-height: 1.35; overflow: hidden; white-space: pre; }
+#hud .status .when i { height: 1.35em; }
 #hud .status .purse { display: flex; gap: var(--space-6); }
 #hud .status .term { color: var(--ink); }
 /* a figure in the top strip: its icon and its number, the number underlined as a term is */
@@ -108,23 +110,27 @@ body {
 #audio {
   position: absolute; z-index: 4;
   right: calc(var(--space-4) + var(--safe-right)); top: calc(var(--space-3) + var(--safe-top));
-  display: flex; align-items: center; gap: var(--space-3);
+  /* the note stays in its corner whatever opens beside it, and the strip has only the room that is
+     left: on a phone it was wider than the screen and pushed the note, which closes it, off the edge */
+  display: flex; flex-direction: row-reverse; align-items: center; gap: var(--space-3);
+  max-width: calc(100% - var(--space-4) * 2 - var(--safe-left) - var(--safe-right));
 }
 #audio .speaker {
-  width: var(--speaker); height: var(--speaker); border-radius: var(--radius-pill);
+  flex: 0 0 auto; width: var(--speaker); height: var(--speaker); border-radius: var(--radius-pill);
   border: var(--line-hair) solid var(--ink-faint); background: var(--surface-bar); color: var(--ink);
   font-size: var(--text-head); line-height: 1; display: flex; align-items: center; justify-content: center;
 }
 #audio .speaker.off { color: var(--ink-dim); text-decoration: line-through; }
 #audio .strip {
-  display: none; align-items: center; gap: var(--space-3);
+  display: none; align-items: center; gap: var(--space-3); min-width: 0;
   background: var(--surface-bar); border: var(--line-hair) solid var(--line);
   border-radius: var(--radius-pill); padding: var(--space-2) var(--space-4);
 }
 #audio.open .strip { display: flex; }
-#audio .strip input[type=range] { width: calc(var(--speaker) * 2); margin: 0; }
+#audio .strip .btn { flex: 0 0 auto; }
+#audio .strip input[type=range] { flex: 1 1 calc(var(--speaker) * 2); width: calc(var(--speaker) * 2); min-width: var(--speaker); margin: 0; }
 #audio .strip .track {
-  font-size: var(--text-micro); max-width: calc(var(--speaker) * 3);
+  flex: 0 1 auto; min-width: 0; font-size: var(--text-micro); max-width: calc(var(--speaker) * 3);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
@@ -165,6 +171,20 @@ body {
 
 /* ---- the count on a stacked tile, following the map ------------------------------------------- */
 #stacks { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+/* the names of places: a small board under each, dark under the player's own and in the owner's
+   colour under anyone else's, so whose a place is reads at a glance (src/ui/places.ts) */
+#map-names { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.map-name { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; justify-content: center; align-items: flex-start; will-change: transform; }
+.map-name .mn-board {
+  flex: none; display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap;
+  padding: 0 var(--space-3); border-radius: var(--radius-sm);
+  background: var(--place-mine); color: var(--ink); border: var(--line-hair) solid transparent;
+  font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking);
+  font-size: var(--head-plate); line-height: 1.45;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+}
+.map-name .mn-board b { font-family: var(--font); font-weight: var(--weight-strong); font-size: var(--text-micro); font-variant-numeric: lining-nums; color: var(--ink-dim); }
+.map-name.theirs .mn-board, .map-name.crew .mn-board { background: var(--owner); border-color: var(--place-edge); }
 /* the plotted route: over the map and its fog, under everything else, never in the way of a touch */
 #route { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 #route .leg { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -294,7 +314,7 @@ body {
 #queuebar .btn.end.plain { background: transparent; color: var(--ink); }
 #queuebar .uc-actions .btn.step { flex: none; }
 #queuebar .top .mark.goal { background: var(--accent); }
-#hud .intent .prog { color: var(--ink-dim); white-space: nowrap; }
+#hud .intent .prog { color: var(--ink-dim); display: inline-block; max-width: 100%; }
 /* a goal met, in the toast's place: its line and a tick */
 #toast.goal { border-color: var(--chance); border-radius: var(--radius-lg); align-items: center; }
 #toast.goal .ic { flex: none; }
@@ -519,8 +539,8 @@ p { margin: var(--space-3) 0; }
 .deal { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); flex-wrap: wrap; margin-bottom: var(--space-5); }
 .deal .side { display: inline-flex; align-items: center; gap: var(--space-2); }
 .deal .side b { font-size: var(--text-display); line-height: var(--leading-tight); font-weight: var(--weight-strong); font-variant-numeric: lining-nums tabular-nums; }
-.deal .side.gold { display: grid; grid-template-columns: auto auto; justify-items: end; align-items: center; column-gap: var(--space-2); text-align: right; }
-.deal .side.gold small { grid-column: 1 / -1; font-size: var(--text-tiny); color: var(--ink-dim); }
+/* what the gold is, on a line of its own under both figures, so the two always stand side by side */
+.deal small { flex: 1 0 100%; text-align: right; font-size: var(--text-tiny); color: var(--ink-dim); margin-top: calc(-1 * var(--space-4)); }
 .small-print { font-size: var(--text-small); margin-top: var(--space-3); }
 
 /* ---- pictures in sheets: buildings, units and people from the map's own drawings ------------- */
@@ -1326,6 +1346,9 @@ input[type=text] {
 }
 .mt-who .where { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .mt-words { font-size: var(--text-lead); line-height: 1.4; margin: var(--space-5) 0 var(--space-5); }
+/* who they are to the player, before they say a word */
+.mt-about { color: var(--ink-dim); font-size: var(--text-small); line-height: 1.4; margin: var(--space-4) 0 0; }
+.mt-about + .mt-words { margin-top: var(--space-3); }
 .mt-answers, .card-actions.answers { display: flex; flex-direction: column; gap: var(--space-3); }
 .answer {
   display: flex; flex-direction: column; gap: var(--space-1); width: 100%; text-align: left;
@@ -1610,6 +1633,33 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .stands-row .kn-name { font-weight: var(--weight-strong); }
 .stands-row .kn-sub { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .stands-row.warn .kn-name { color: var(--warn); }
+
+/* ---- the ship overhead, and people's faces (docs/builds/first-forty-turns.md section 6) --------- */
+/* the ship's mark by the turn: its icon and the turns it has left, warm in its last few */
+#hud .fig.ship.leaving .u { color: var(--warn); border-bottom-color: var(--warn); }
+/* what brings the goal about, where there is nothing to tap for it, and the ship's leaving */
+#hud .intent .how { color: var(--ink-dim); }
+#hud .intent .leaving { color: var(--warn); display: inline-block; max-width: 100%; }
+.ship-note { display: flex; align-items: flex-start; gap: var(--space-3); }
+.ship-note .ic { flex: none; }
+/* a face: the painting in a square, the settler's figure standing in until it has come */
+.face { position: relative; display: inline-block; flex: none; width: var(--face); height: var(--face); }
+.face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+.face.come img { opacity: 1; }
+.face .stand-in { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; }
+.face.come .stand-in { display: none; }
+.pic-box.person.faced { width: auto; height: auto; align-items: center; }
+.pic-box.person.faced .chevrons { position: absolute; right: -2px; bottom: 0; }
+.person-row .who .under { font-size: var(--text-small); }
+.who-is { margin: var(--space-2) 0 var(--space-4); }
+/* a choice that is a person: their face beside their name and what they would add */
+.answer.faced { flex-direction: row; align-items: center; gap: var(--space-5); }
+.answer .answer-words { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; color: var(--ink); font-size: inherit; }
+.answer .answer-words b { color: var(--ink); }
+.answer .answer-words span { color: var(--ink-dim); font-size: var(--text-small); }
+.card-lead .face { display: block; }
+#toast.news { align-items: center; gap: var(--space-4); text-align: left; }
+#toast.news .face { flex: none; }
 
 /* ---- an old place's sheet (src/ui/find.ts): the painting large at its head on a pool of light, its
    name, where it is, a few sentences, and its choices as a first meeting's answers ---- */

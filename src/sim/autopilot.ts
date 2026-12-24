@@ -106,6 +106,8 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
   const tiles = s.world.tiles
   const r = C.autopilot.settleRange
   const found: { i: number; score: number }[] = []
+  const own = opts.seen ? s.settlements.filter(st => st.owner === 0) : []
+  const second = own.length === 1 ? own[0].tile : null
   for (let dz = -r.max; dz <= r.max; dz++) for (let dx = -r.max; dx <= r.max; dx++) {
     const x = (from.tile % w) + dx, z = Math.floor(from.tile / w) + dz
     if (x < 0 || z < 0 || x >= w || z >= h) continue
@@ -123,7 +125,10 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
     // nor inside a line agreed with a charter, where founding would break it (DECISIONS.md 215)
     if (lineCrossedAt(s, i)) continue
     // ground nobody has seen is a guess; a settler walking to it sees it on the way
-    const score = siteScore(s, i) + (isCoastal(w, h, tiles, i) ? C.autopilot.coastalSiteBonus : 0) - d - (t.explored ? 0 : C.autopilot.unseenSitePenalty)
+    // for the player's second settlement, ground of another kind than the first's counts for more:
+    // the goal asks for different ground, and the place marked used to be next door (decision 319)
+    const other = second !== null && differs(s, second, i) ? C.autopilot.differentBonus : 0
+    const score = siteScore(s, i) + (isCoastal(w, h, tiles, i) ? C.autopilot.coastalSiteBonus : 0) - d - (t.explored ? 0 : C.autopilot.unseenSitePenalty) + other
     found.push({ i, score })
   }
   // best first; equal scores keep the order of the scan, which is the order the settlers always took
@@ -145,6 +150,26 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
     out.push(f.i)
   }
   return out
+}
+
+/** What the ground round a tile gives besides food and timber, from what the player has seen: the
+ *  crops, the ore, the pasture. */
+function kinds(s: GameState, tile: number): Set<TileGood> {
+  const out = new Set<TileGood>()
+  for (const i of [tile, ...neighbours8(s.world.width, s.world.height, tile)]) {
+    const t = s.world.tiles[i]
+    if (!t.explored || t.terrain === 'water') continue
+    for (const g of tileOffers(t) as TileGood[]) if (g !== 'food' && g !== 'timber' && tileYield(s, i, g, null) >= C.autopilot.differentYield) out.add(g)
+  }
+  return out
+}
+
+/** Whether ground at `site` is of another kind than a settlement's at `homeTile`: it gives
+ *  something worth working that the other does not. */
+export function differs(s: GameState, homeTile: number, site: number): boolean {
+  const here = kinds(s, homeTile)
+  for (const g of kinds(s, site)) if (!here.has(g)) return true
+  return false
 }
 
 /** Who a settlement could send out to found: someone idle past the clerks the ledger needs, else the

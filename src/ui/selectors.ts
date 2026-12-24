@@ -7,6 +7,7 @@ import type {
 } from '../sim/state'
 import { GOODS, BUILDING_LINES } from '../sim/state'
 import { C } from '../sim/constants'
+import { tradeWords } from '../sim/people'
 import {
   workableTiles, tileOffers, tileYield, workerOutput, buildingWorkers, foodBalance,
 } from '../sim/labour'
@@ -398,6 +399,21 @@ export function personTitle(c: Colonist): string {
 
 /** How many chevrons a colonist's standing is drawn with: none for a debtor, one contracted, two
  *  free, three a master. */
+/** What to call somebody in a list: their name, or their standing where they have none. */
+export function personName(c: Colonist): string {
+  return c.name ?? standingWords(c)
+}
+
+/** Their first name, for a tile too narrow for both. */
+export function personShort(c: Colonist): string {
+  return c.name ? c.name.split(' ')[0] : standingWords(c)
+}
+
+/** Their standing and what they did before, under their name: "debtor, was a weaver". */
+export function personUnder(c: Colonist): string {
+  return c.name ? `${standingWords(c)}${c.trade ? `, ${tradeWords(c)}` : ''}` : ''
+}
+
 export function standingLevel(c: Colonist): 0 | 1 | 2 | 3 {
   return c.standing === 'master' ? 3 : c.standing === 'free' ? 2 : c.standing === 'contracted' ? 1 : 0
 }

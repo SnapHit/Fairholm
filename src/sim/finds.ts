@@ -36,7 +36,8 @@ import type { System } from './turn'
 import { seedRng, next } from './rng'
 import { neighbours8, isLand, dist } from './worldgen'
 import { findPath, advance, isHull, maxMoves } from './units'
-import { makeColonist, defaultJob } from './labour'
+import { makeColonist, defaultJob, tradeLine } from './labour'
+import { nameOf } from './people'
 import { bestSites, compass, nearbyFrontier, bestLanding } from './autopilot'
 import { COMPANY, charterParty, crewParty, diplomacyOf, remember } from './ledger'
 
@@ -373,15 +374,13 @@ export function findScript(s: GameState, f: Find): FindScript {
           effect: `They walk to ${home} and work there, a free settler who owes you nothing. ${name} will know where its debtor went: ${points(K.taken)} for ${turns} turns${tense ? ', which by itself turns them tense' : ''}.`,
           apply: (s, _by, ctx) => {
             const st = nearestOwn(s, f.tile)
-            if (st) {
-              // whoever joins is made by the one function that makes any colonist
-              const col = makeColonist(s, 'free')
-              col.job = defaultJob(s, st)
-              st.colonists.push(col)
-            }
+            // whoever joins is made by the one function that makes any colonist, so they have a name,
+            // a face and a trade like anybody else, and are put to what they know
+            const col = st ? makeColonist(s, 'free') : null
+            if (st && col) { col.job = defaultJob(s, st, col); st.colonists.push(col) }
             if (C.flags.diplomacy && harrow) remember(s, charterParty(harrow.id), `find:${f.id}`, 'You took in a debtor who walked out on them', K.taken, turns, 'word')
             finish('take')
-            ctx.log({ kind: 'growth', text: `The walker from ${name} has come in to ${home}, free of what they owed there.`, why: `${name} will know where its debtor went.`, tile: f.tile, settlement: st?.id })
+            ctx.log({ kind: 'growth', face: col?.face, text: `${col ? nameOf(col) : 'The walker'} has walked in from ${name} to ${home}, free of what they owed there.${st && col ? tradeLine(s, st, col) : ''}`, why: `${name} will know where its debtor went.`, tile: f.tile, settlement: st?.id })
           },
         },
         {

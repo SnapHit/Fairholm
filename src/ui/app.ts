@@ -17,6 +17,8 @@ import { neighbours8, isLand } from '../sim/worldgen'
 import { foundingProblem } from '../sim/settlement'
 import { openingAction, homeScore, bestSites, siteReport } from '../sim/autopilot'
 import { nextStep, type NextStep } from '../sim/guide'
+import { overhead, turnsLeft } from '../sim/ship'
+import { facePicture } from './faces'
 import { planRoute, type RoutePlan, type Route } from '../sim/route'
 import type { HaulStop, UnitOrder } from '../sim/state'
 import { authoringCard } from './card'
@@ -36,17 +38,17 @@ import { Input } from './input'
 import { MusicPlayer } from './audio'
 import { Sound } from './sound'
 import { mountStackCounts, type StackCounts } from './stacks'
+import { mountPlaceNames, type PlaceNames } from './places'
 import { mountSiegeMarks, type SiegeMarks } from './war'
 import { mountRouteLayer, type RouteLayer } from './route'
-import { unitCard, passengerCard, tileCard, type Card } from './card'
+import { called, unitCard, passengerCard, tileCard, type Card } from './card'
 import { h, clear, append, button, row, muted, fmt, plural } from './dom'
-import { renderSheet, type SheetSpec } from './sheets'
+import { renderSheet, taughtTo, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
-import { installType } from './type'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
 import { goodMark, queueIcon, dispatchIcon, UNITS_SHEET, unitPiece } from './pictures'
 import { drawnSize } from '../render/units'
@@ -83,7 +85,7 @@ export class App {
   queue: DerivedQueue = { shown: [], folded: [], crisis: false }
   /** The one next step, worked out with the queue (src/sim/guide.ts): the goal line at the top, the
    *  card the bar leads with and the orange button all read this, so they cannot disagree. */
-  next: NextStep = { goal: { id: 'charter', words: '', why: '', progress: null, waiting: false }, led: false, card: null, button: null }
+  next: NextStep = { goal: { id: 'charter', words: '', why: '', progress: null, waiting: false, how: null, ship: null }, led: false, card: null, button: null }
   /** Where the map stood before a sheet lifted a place into the strip above itself: when the sheet
    *  goes the map goes back there, unless the player has moved it since. A first meeting took the
    *  map to the stranger's shore and left it there, and a sheet over the new settlement left it under
@@ -139,6 +141,7 @@ export class App {
   /** Turns that run on by themselves while nothing new needs the player (src/ui/turns.ts). */
   turns: TurnRunner
   private stacks: StackCounts
+  private places: PlaceNames
   /** The marks over settlements besieged, fallen, held or bitter (src/ui/war.ts). */
   private sieges: SiegeMarks
   private routeLayer: RouteLayer
@@ -156,7 +159,6 @@ export class App {
 
   constructor(root: HTMLElement, state: GameState, resumed: boolean, notice: string | null = null) {
     installTheme()
-    installType()
     // laid out at the window's own size when the browser lays the page out wider (decision 281)
     refit()
     // the icons' one sprite, before anything that draws an icon renders
@@ -193,10 +195,11 @@ export class App {
     // a focused field, can still scroll it, and then every tap lands a little off the map it meant
     root.addEventListener('scroll', () => { if (root.scrollTop || root.scrollLeft) { root.scrollTop = 0; root.scrollLeft = 0 } })
     this.scene = new Scene(this.canvas)
+    this.places = mountPlaceNames(root, this.scene)
     this.stacks = mountStackCounts(root, this.scene)
     this.sieges = mountSiegeMarks(root, this.scene)
     this.routeLayer = mountRouteLayer(root, this.scene)
-    this.scene.onFrame = () => { this.stacks.place(); this.sieges.place(); this.routeLayer.place(); this.placeCoach(); this.placeShore() }
+    this.scene.onFrame = () => { this.places.place(); this.stacks.place(); this.sieges.place(); this.routeLayer.place(); this.placeCoach(); this.placeShore() }
     this.music = new MusicPlayer(state.settings.audio)
     this.music.onChange = (a) => { this.state.settings.audio = { ...this.state.settings.audio, ...a }; this.renderAudio() }
     this.input = new Input(this.canvas, this.scene.cam, {
@@ -212,6 +215,8 @@ export class App {
     })
     // the first tap anywhere starts the music; every tap after it quietly rescues a refused start
     document.addEventListener('pointerdown', () => this.music.unlock(), { capture: true })
+    // the music's strip lies over the goal line, so a touch anywhere else puts it away
+    document.addEventListener('pointerdown', (e) => { if (!this.audioStrip.contains(e.target as Node)) this.audioStrip.classList.remove('open') }, { capture: true, passive: true })
     // the sounds of things happening wake at the same tap, and wait for nothing (src/ui/sound.ts)
     this.sound = new Sound(() => this.state.settings.sound)
     document.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true, passive: true })
@@ -422,6 +427,16 @@ export class App {
   }
 
   // ---- state changes -----------------------------------------------------------------------------
+  /** What an action has set going, where its button's own words do not say it: who is at school, what
+   *  for and how long. Null where the button said it all. */
+  private doneWords(a: Action): string | null {
+    if (a.t !== 'educate') return null
+    const st = this.state.settlements[a.settlement], c = st?.colonists[a.colonist]
+    if (!st?.education || !c) return null
+    const now = c.standing === 'contracted' ? 'Somebody under contract' : c.standing === 'free' ? 'Somebody free' : 'A debtor'
+    return `${now} is at school: ${taughtTo(c)} in ${plural(st.education.turnsLeft, 'turn')}, and working meanwhile.`
+  }
+
   /** Apply an action. Throws are swallowed into a toast; nothing happened. Returns success. */
   dispatch(a: Action, undoLabel?: string): boolean {
     // a move still being drawn is drawn to its end before anything else happens
@@ -444,7 +459,7 @@ export class App {
     if (snapshot && !revealed) {
       this.undoStack.push({ snapshot, label: undoLabel! })
       if (this.undoStack.length > 8) this.undoStack.shift()
-      this.toast(undoLabel!, () => this.undo())
+      this.toast(this.doneWords(a) ?? undoLabel!, () => this.undo())
     } else if (revealed) {
       // and nothing before it can be undone either, or undoing that would take the new ground with it
       this.undoStack = []
@@ -550,6 +565,27 @@ export class App {
     else if (this.state.declaration?.lost) this.showEnd(false)
     else if (this.state.turn >= this.state.settings.turns) this.showEnd(null)
     if (by === 'player') this.turns.ended(seen)
+    this.tellTurn()
+  }
+
+  /** What a turn brought that is worth a moment of its own, where the toast stands (decision 316): what
+   *  the Company's cut is all for, the first time it is taken; the ship's leaving; or somebody who
+   *  arrived, with their face and what they did before. One at most, the first of those. */
+  private tellTurn() {
+    const fresh = this.state.dispatch.filter(d => d.turn === this.state.turn)
+    const owed = fresh.find(d => d.kind === 'company' && d.text.includes('you owe it for your passage'))
+    const left = fresh.find(d => d.kind === 'event' && d.text.startsWith('The ship has left'))
+    const came = fresh.find(d => d.kind === 'growth' && d.face !== undefined && !d.text.includes('is being woken'))
+    const d = owed ?? left ?? came
+    if (!d) return
+    // a toast is two sentences at the most: the rest is in the dispatch
+    const words = d.text.split(/(?<=\.) /).slice(0, 2).join(' ')
+    this.toast(words)
+    this.toastEl.classList.add('goal', 'news')
+    if (d.face !== undefined) this.toastEl.prepend(facePicture(d.face, 'var(--toast-face)'))
+    else this.toastEl.prepend(icon(owed ? 'coin' : 'ship', 'pill'))
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer)
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), GOAL_TOAST_MS)
   }
 
   // ---- first meetings ----------------------------------------------------------------------------
@@ -729,6 +765,9 @@ export class App {
     const s = this.state
     const v = this.scene.cam.view
     const p = pick(s, this.scene.cam, px, py, this.scene.unitPositions, this.picturesForPicking(), TAP_MIN_PX)
+    // a tap on the board a place's name is on is a tap on the place (src/ui/places.ts)
+    const named = this.places.at(px, py)
+    if (named !== null) Object.assign(p, { unit: null, tile: named, settlement: s.settlements.find(x => x.tile === named)?.id ?? null, predecessor: s.predecessors.find(x => !x.gone && x.tile === named)?.id ?? null })
     if (p.unit !== null || p.settlement !== null || p.predecessor !== null || p.tile !== null) this.sound.play('choose')
     this.aimNotice = null
     // planning a circuit or a patrol: every tap on the map is a stop, and nothing else happens
@@ -1037,9 +1076,11 @@ export class App {
         // a cargo says what it will fetch and when: there was nothing to watch otherwise
         const p = this.state.company.payments[paid]
         if (a.t === 'consign' && p && this.undoStack.length) {
-          const words = `${Math.round(p.gold)} gold when it lands, in ${plural(p.due - this.state.turn, 'turn')}.`
-          if (this.toastEl.classList.contains('goal')) this.toastGoal(`Your first cargo is on its way: ${words}`, () => this.undo())
-          else this.toast(`Sent. ${words}`, () => this.undo())
+          // (the ship overhead pays at the end of the turn, and freight when it lands)
+          const up = overhead(this.state) !== null, gold = Math.round(p.gold)
+          const words = up ? `${gold} gold at the end of this turn.` : `${gold} gold when it lands, in ${plural(p.due - this.state.turn, 'turn')}.`
+          if (this.toastEl.classList.contains('goal')) this.toastGoal(up ? `Your first cargo is up in the ship: ${words}` : `Your first cargo is on its way: ${words}`, () => this.undo())
+          else this.toast(up ? `The ship has it: ${words}` : `Sent. ${words}`, () => this.undo())
         }
         // what the step was about is brought into view, where it is on the map
         if (a.t === 'setUnitOrder') { const u = this.state.units.find(x => x.id === a.unit); if (u && !this.sheetShowing()) this.keepInView(u.tile) }
@@ -1552,7 +1593,7 @@ export class App {
     this.scene.prepareMove(this.state, [unitId])
     this.holdUi(unitId)
     // a unit with no moves left is given the way to go next turn, and the toast says so
-    const ok = this.dispatch({ t: 'moveUnit', unit: unitId, path: planned }, u.moves > 0 ? `${unitLabel(u.kind)} moved` : `${unitLabel(u.kind)} will go next turn`)
+    const ok = this.dispatch({ t: 'moveUnit', unit: unitId, path: planned }, u.moves > 0 ? `${called(u)} is on the way` : `${called(u)} will go next turn`)
     const nu = this.state.units.find(x => x.id === unitId)
     // the unit stays chosen through its move, and its card catches up when the drawing is done
     if (!ok || !nu || nu.tile === start) { this.scene.cancelMove(); this.releaseUi(); if (ok && nu) { this.scene.cam.view.activeUnit = unitId; this.renderQueueBar(); this.afterSelect() } return Promise.resolve(ok) }
@@ -1853,6 +1894,7 @@ export class App {
     this.paintRoute()
     this.queue = deriveQueue(this.state, SYSTEMS)
     this.next = nextStep(this.state, this.queue)
+    this.places.rebuild(this.state)
     this.stacks.rebuild(this.state)
     this.sieges.rebuild(this.state)
     this.renderHud()
@@ -1871,20 +1913,39 @@ export class App {
     const s = this.state
     clear(this.hud)
     const ch = s.charters[0]
+    const ship = overhead(s)
+    const shipLeft = turnsLeft(s)
+    const goal = this.next.goal
+    const room = Math.floor(GOAL_LINE_CHARS * Math.max(1, this.root.clientWidth / NARROWEST_PX))
+    const fits = (more: string) => goal.words.length + (goal.progress ? goal.progress.length + 3 : 0) + more.length + 3 <= room
+    const pieces: [string, string][] = [['words', goal.words]]
+    if (goal.progress) pieces.push(['prog', goal.progress])
+    if (goal.waiting && goal.how && !goal.ship && fits(goal.how)) pieces.push(['how', goal.how])
+    if (goal.ship) { if (fits(goal.ship)) pieces.push(['leaving', goal.ship]); else pieces.unshift(['leaving', goal.ship]) }
     // each figure is its icon and its number, and opens its glossary entry; the word is said to a
     // screen reader and is one tap away for everyone else (art direction brief section 11a)
     const figure = (key: string, name: IconName, value: string, word: string) =>
       h('span', { class: 'term fig', role: 'button', 'aria-label': word, onClick: () => this.open({ kind: 'glossary', key }) }, icon(name, 'hud'), h('span', { class: 'u' }, value))
     this.hud.append(
       // the goal the player is on, and how far along it is where that helps (src/sim/guide.ts)
-      h('div', { class: 'intent', role: 'button', onClick: () => this.open({ kind: 'intent' }) }, this.next.goal.words, this.next.goal.progress ? h('span', { class: 'prog' }, ` · ${this.next.goal.progress}`) : null),
+      // where there is nothing to tap for it this turn it says what brings it about, so a goal that
+      // stands still is never a line with a number and no way to it (decision 314)
+      // (the line is three lines at the most, about `GOAL_LINE_CHARS` letters on the narrowest phone
+      // and more on a wider one: the way is said where it fits, and is on the goal's sheet where it
+      // does not; and the ship's leaving, which cannot wait, goes first where it would be cut off)
+      h('div', { class: 'intent', role: 'button', onClick: () => this.open({ kind: 'intent' }) },
+        // (the dot between two of them is held inside the first, so a line never begins with one)
+        pieces.map(([cls, words], i) => [i ? ' ' : null, h('span', { class: cls }, words, i < pieces.length - 1 ? '\u00a0·' : null)])),
       // the clock keeps to one line and gives up the end of its words before it wraps; the purse
       // takes the far end of that line, or the start of one of its own when there is no room
       h('div', { class: 'status' },
         h('span', { class: 'clock' },
           h('button', { class: 'menu', type: 'button', 'aria-label': 'menu', onClick: () => this.open({ kind: 'menu' }) }, '⋯'),
           figure('turn', SEASON_ICONS[season(s.turn)], `Turn ${s.turn}`, `Turn ${s.turn}, ${SEASON_NAMES[season(s.turn)]}`),
-          h('span', { class: 'when muted' }, `year ${year(s.turn)}, ${SEASON_NAMES[season(s.turn)]}`),
+          // the ship overhead and the turns it has left, by the turn: a tap says what it means (decision 312)
+          ship ? h('span', { class: 'term fig ship' + (shipLeft <= C.ship.warns ? ' leaving' : ''), role: 'button', 'aria-label': `The ship overhead leaves in ${plural(shipLeft, 'turn')}, with ${ship.asleep.length} asleep aboard`, onClick: () => this.open({ kind: 'glossary', key: 'ship' }) }, icon('ship', 'hud'), h('span', { class: 'u' }, String(shipLeft))) : null,
+          // whole or not at all: the year goes first, then the season, where there is no room for them
+          h('span', { class: 'when muted' }, h('i', {}), h('span', {}, SEASON_NAMES[season(s.turn)]), h('span', {}, `, year ${year(s.turn)}`)),
         ),
         h('span', { class: 'purse' },
           figure('gold', 'coin', fmt(ch.gold), `${fmt(ch.gold)} gold`),
@@ -1911,8 +1972,9 @@ export class App {
     // the next step, while the opening is led and there is one: the orange button, in words that say
     // what will happen. End turn stands beside it, plain, always there (DECISIONS.md 291)
     const offered = !ended && !running && !this.opening?.showing ? this.next.button : null
-    // with the step's own sheet up, the choices or the meeting, the bar does not say it a second time
-    const own = offered !== null && this.sheetShowing() && ((offered.does.kind === 'choose' && this.sheet.kind === 'step') || (offered.does.kind === 'meet' && this.sheet.kind === 'meeting') || (offered.does.kind === 'card' && this.sheet.kind === 'find'))
+    // with the step's own sheet up, the choices or the meeting, the bar does not say it a second time;
+    // nor over a sheet with an amount being chosen, where its orange button would be the wrong amount
+    const own = offered !== null && this.sheetShowing() && ((offered.does.kind === 'choose' && this.sheet.kind === 'step') || (offered.does.kind === 'meet' && this.sheet.kind === 'meeting') || (offered.does.kind === 'card' && this.sheet.kind === 'find') || this.sheet.kind === 'consign' || this.sheet.kind === 'buy')
     const step = own ? null : offered
     let turn: HTMLElement
     if (ended) turn = button('Over', () => this.showEnd(s.declaration?.won ? true : s.declaration?.lost ? false : null), 'primary end')
@@ -2264,7 +2326,7 @@ export class App {
 
   toast(text: string, undo?: () => void) {
     clear(this.toastEl)
-    this.toastEl.classList.remove('goal')
+    this.toastEl.classList.remove('goal', 'news')
     this.toastEl.append(h('span', {}, text))
     if (undo) this.toastEl.append(button('Undo', () => { undo(); }, 'small'))
     this.toastEl.classList.add('show')

@@ -58,7 +58,9 @@ describe('the pace of a whole game', () => {
       const turns = C.session.sizes.small.turns
       const founded = c.founded!
       expect(founded).not.toBeNull()
-      expect(c.firstConsignment! - founded).toBeGreaterThanOrEqual(4)
+      // (not before the fourth turn until 24 December 2026: while the ship is overhead its hold takes
+      // what can be spared from the first turn, DECISIONS.md 313)
+      expect(c.firstConsignment! - founded).toBeGreaterThanOrEqual(0)
       expect(c.firstConsignment! - founded).toBeLessThanOrEqual(20)
       expect(c.firstColonist! - founded).toBeLessThanOrEqual(30)
       expect(c.firstPriceFall! - founded).toBeLessThanOrEqual(40)

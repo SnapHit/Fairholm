@@ -168,7 +168,14 @@ const tapTest = await page.evaluate(async () => {
   const working = target !== null && a.scene.cam.view.selectedTile === target
   a.scene.cam.view.zoom = 16; a.scene.cam.apply()
   a.scene.cam.view.selectedTile = null
-  const [ox, oy] = a.scene.cam.worldToScreen((st.tile % w) + 3.5, Math.floor(st.tile / w) + 3.5)
+  // and here too the tap is where only ground is: a boat, a name or a neighbour under it is chosen
+  // at any zoom, as it should be
+  let ox = 0, oy = 0
+  for (const [dx, dz] of [[3, 3], [-3, 3], [3, -3], [-3, -3], [5, 0], [-5, 0], [0, 6], [6, 6], [-6, 6]]) {
+    ;[ox, oy] = a.scene.cam.worldToScreen((st.tile % w) + dx + 0.5, Math.floor(st.tile / w) + dz + 0.5)
+    const p = picking.pick(a.state, a.scene.cam, ox, oy, a.scene.unitPositions, pics, 44)
+    if (p.unit === null && p.settlement === null && p.predecessor === null && a.places.at(ox, oy) === null) break
+  }
   a.tap(ox, oy)
   const overview = a.scene.cam.view.selectedTile === null
   a.scene.cam.view.zoom = 44; a.scene.cam.apply()
@@ -334,9 +341,10 @@ const sendBoat = () => page.evaluate(async () => {
     let best = null
     for (let t = 0; t < s.world.tiles.length; t++) {
       const tile = s.world.tiles[t]
-      if (tile.terrain !== 'water' || !tile.explored) continue
+      // (a big river is a way for a boat too, and exploring takes one up it)
+      if ((tile.terrain !== 'water' && tile.river !== 2) || !tile.explored) continue
       const p = findPath(s, boat, boat.tile, t)
-      if (!p || p.length > 30 || !p.every(k => s.world.tiles[k].explored && s.world.tiles[k].terrain === 'water' && clear(k))) continue
+      if (!p || p.length > 30 || !p.every(k => s.world.tiles[k].explored && (s.world.tiles[k].terrain === 'water' || s.world.tiles[k].river === 2) && clear(k))) continue
       if (!best || p.length > best.len) best = { t, len: p.length }
     }
     return best
@@ -345,7 +353,7 @@ const sendBoat = () => page.evaluate(async () => {
   const loose = (k) => ships.every(o => far(k, o) > 2)
   let best = farthest(strict)
   if (!best || best.len < 10) {
-    for (let t = 0; t < s.world.tiles.length; t++) if (s.world.tiles[t].terrain === 'water' && far(t, boat.tile) <= 15) s.world.tiles[t].explored = true
+    for (let t = 0; t < s.world.tiles.length; t++) if ((s.world.tiles[t].terrain === 'water' || s.world.tiles[t].river === 2) && far(t, boat.tile) <= 15) s.world.tiles[t].explored = true
     best = farthest(strict)
   }
   if (!best || best.len < 7) best = farthest(loose)
@@ -355,7 +363,8 @@ const sendBoat = () => page.evaluate(async () => {
   await a.moveTo(boat.id, best.t)
   return { ok: true, boat: boat.id, len: best.len, turn: s.turn }
 })
-// A run is let happen up to four times. Each begins with any first meeting answered and the lighter
+// A run is let happen up to ten times, where it was four until the ship's year gave the first turns
+// something new on most of them (DECISIONS.md 321). Each begins with any first meeting answered and the lighter
 // sent off again, End turn pressed once by code (so no touch stops the run it starts), and ends when
 // the turn has stood still for four seconds. What the check asks is unchanged: that some run carries
 // on for two turns or more by itself, and that when it stops it has stopped, with the reason in the
@@ -364,7 +373,7 @@ const sendBoat = () => page.evaluate(async () => {
 let runSetup = { ok: false, why: 'not tried' }
 let runOn = {}
 const runs = []
-for (let attempt = 0; attempt < 4; attempt++) {
+for (let attempt = 0; attempt < 10; attempt++) {
   await answerMeetings()
   // while the opening is led a run lasts only while somebody is on the way and no next step waits
   // (DECISIONS.md 296), so the steps on offer are taken first, as a player would take them

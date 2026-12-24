@@ -11,6 +11,7 @@ import { findPath, advance, maxMoves, cargoCapacity, isArmed, isHull, enterCost 
 import { neighbours8, isLand, dist } from './worldgen'
 import { isHostileTo } from './military'
 import { surplusRuleFor } from './settlement'
+import { defaultJob } from './labour'
 import { pick } from './rng'
 import { unitLabel } from './queue'
 import { bestSites, nearbyFrontier, exploreWay } from './autopilot'
@@ -173,6 +174,19 @@ function runHaul(s: GameState, u: Unit, ctx: TurnContext) {
   delete u.since['contact']
 }
 
+/** Somebody sent on foot to one of the player's settlements joins it when they get there, as one
+ *  walked there by hand does. Until 24 December 2026 one sent by a standing order, a child of age
+ *  sent on under a growth rule or somebody sent away from a crowded place, stood outside it and
+ *  waited for orders (decision 318). */
+function comeHome(s: GameState, u: Unit) {
+  if (u.kind !== 'colonist' || !u.colonist) return
+  const st = s.settlements.find(x => x.tile === u.tile && x.owner === 0 && !x.occupied)
+  if (!st) return
+  u.colonist.job = defaultJob(s, st, u.colonist)
+  st.colonists.push(u.colonist)
+  s.units = s.units.filter(x => x !== u)
+}
+
 export const ordersSystem: System = {
   id: 'orders',
   enabled: () => C.flags.orders,
@@ -193,13 +207,13 @@ export const ordersSystem: System = {
         case 'improve': runImprover(s, u, ctx); break
         case 'explore': runExplore(s, u, ctx); break
         case 'goto': {
-          if (u.tile === u.order.tile) { u.order = null; break }
+          if (u.tile === u.order.tile) { u.order = null; comeHome(s, u); break }
           if (!u.path.length) u.path = findPath(s, u, u.tile, u.order.tile) ?? []
           if (!u.path.length) { u.order = null; u.since['contact'] = s.turn; break }
           if (hostileNear(s, u.path[0], 1) && !isArmed(u.kind)) { u.since['contact'] = u.since['contact'] ?? s.turn; break }
           const plan = [...u.path]
           advance(s, u)
-          if (u.tile === u.order.tile) { u.order = null; break }
+          if (u.tile === u.order.tile) { u.order = null; comeHome(s, u); break }
           // a way planned through ground nobody had seen that turned out to be impassable: the unit
           // stops where it met it, for a lander the coast, and waits to be told where next rather
           // than finding its own way round (the same as a move made by hand)

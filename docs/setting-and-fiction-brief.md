@@ -198,6 +198,13 @@ Company's freight monopoly and its tooling trade, already documented.
 
 ## 7. How anything gets here: the lander
 
+**Changed 24 December 2026, for the first forty turns** (`docs/builds/first-forty-turns.md`, phase 2,
+`DECISIONS.md` 312 and 313): the crossing vessel still holds off the planet and nobody sees it
+land, but it does not leave at once. It stays a year after the first founding, provisioning for the
+crossing home. Until it goes its hold takes what a settlement can spare, food and timber as well,
+and pays the same turn; and those of the player's people the lander did not carry are asleep aboard,
+and go home with it if they are not woken.
+
 **Settled 22 August 2026.** This was previously left vague and the vagueness was causing problems, most
 visibly the question of why ships approach the coast at all on a world reached by spacecraft.
 

@@ -33,7 +33,11 @@ const at = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(x
 const spread = (xs: number[]) => `${at(xs, 0.5)} (${at(xs, 0.1)} to ${at(xs, 0.9)})`
 const queue = (s: GameState) => deriveQueue(s, SYSTEMS)
 /** Everything a press could change, to tell a press that changed nothing. */
-const snapshot = (s: GameState) => JSON.stringify([s.settlements, s.units, s.charters, s.company, s.diplomacy, s.opportunitiesShown, s.goals, s.finds, s.world.tiles.reduce((n, t) => n + (t.explored ? 1 : 0), 0)])
+const snapshot = (s: GameState) => JSON.stringify([s.settlements, s.units, s.charters, s.company, s.diplomacy, s.opportunitiesShown, s.goals, s.ship, s.finds, s.world.tiles.reduce((n, t) => n + (t.explored ? 1 : 0), 0)])
+/** A card's kind, for counting what is new: each goal's card is a kind of its own, since they are
+ *  different things to learn, and the ship's card that asks who to wake or what to send is the same
+ *  thing as the goal that first asked it. */
+const kindOf = (g: { group: string; items: QueueItem[] }) => g.group === 'goal' ? g.items[0].key : g.group === 'wake' ? 'goal:newcomer' : g.group === 'hold' ? 'goal:cargo' : g.group
 /** The old places somebody of the player's has reached (src/sim/finds.ts). */
 const reached = (s: GameState) => (s.finds?.places ?? []).filter(f => f.opened !== undefined).length
 
@@ -62,9 +66,19 @@ function tap(s: GameState): QueueItem | null {
   return null
 }
 
+/** The actions that are the player deciding something, for the count of decisions in turns 2 to 9. */
+const DECISIONS = new Set(['wake', 'consign', 'setBuildOrder', 'assignWorker', 'equip', 'buyPassage', 'found', 'setUnitOrder'])
+/** Gold enough to buy something with: held this long unspent, it is a purse nobody told the player to open. */
+const HOARD = 100
+
 export interface Row {
   poor: boolean; crops: number; start: number; crossed: boolean; kindsBy5: number; quiet: number; longest: number; lastGoal: number; goalsLeft: boolean
-  first: Record<'building' | 'person' | 'consignment' | 'priceFall' | 'second' | 'meeting' | 'find', number>
+  first: Record<'building' | 'person' | 'consignment' | 'priceFall' | 'second' | 'meeting' | 'payment' | 'find', number>
+  /** What the player decided between turn 2 and turn 9: a choice among several taken (a building,
+   *  who to wake), a cargo sent, or somebody put to other work or sent out. */
+  decided: number
+  /** The most gold held at once, and the most turns running with fifty or more held and unspent. */
+  hoard: number
   /** The turn the boat was first sent exploring, and how many turns after it the first old place was
    *  reached by anybody: the gate of phase 3. */
   explored: number; sought: number
@@ -78,25 +92,25 @@ function cardsPlayer(seed: string, turns: number): Row | null {
   const start = home.colonists.length
   const crops = home.colonists.filter(c => c.job.kind === 'tile' && c.job.good !== 'food' && c.job.good !== 'timber').length
   const never = turns + 1
-  const row: Row = { poor, crops, start, crossed: false, kindsBy5: 0, quiet: 0, longest: 0, lastGoal: 0, goalsLeft: false, first: { building: never, person: never, consignment: never, priceFall: never, second: never, meeting: never, find: never }, explored: never, sought: never }
+  const row: Row = { poor, crops, start, crossed: false, kindsBy5: 0, quiet: 0, longest: 0, lastGoal: 0, goalsLeft: false, first: { building: never, person: never, consignment: never, priceFall: never, second: never, meeting: never, payment: never, find: never }, explored: never, sought: never, decided: 0, hoard: 0 }
   const first = (k: keyof Row['first'], t: number) => { if (row.first[k] === never) row.first[k] = t }
   const kinds = new Set<string>(), goals = new Set([goalOf(s).id]), seen = new Set(s.dispatch)
   const bought: Record<string, number> = {}
-  let before = { people: people(s), standing: standing(s), settlements: mine(s).length, finds: reached(s) }, last = 0
+  let before = { people: people(s), standing: standing(s), settlements: mine(s).length, finds: reached(s) }, last = 0, held = 0
   for (let t = 0; t <= turns; t++) {
     const q = queue(s)
-    // each goal's card is a kind of its own: they are different things to learn
-    for (const g of [...q.shown, ...q.folded]) kinds.add(g.group === 'goal' ? g.items[0].key : g.group)
-    if (t === 5) row.kindsBy5 = kinds.size
+    for (const g of [...q.shown, ...q.folded]) kinds.add(kindOf(g))
+    if (t === 5) { row.kindsBy5 = kinds.size; if (env?.KINDS) console.log(seed, [...kinds].join(' ')) }
     let fresh = diplomacyOf(s).meeting !== null
     if (fresh) first('meeting', t)
     for (let k = 0; k < 8; k++) {
       const took = tap(s)
       if (!took) break
       const a = took.choices[0]?.action as Action | undefined
+      if (t >= 2 && t <= 9 && a && DECISIONS.has(a.t)) row.decided++
       if (a?.t === 'buy') bought[a.good] = t
       if (a?.t === 'consign' && bought[a.good] !== undefined && t - bought[a.good] <= 5) row.crossed = true
-      for (const g of [...queue(s).shown]) kinds.add(g.group === 'goal' ? g.items[0].key : g.group)
+      for (const g of [...queue(s).shown]) kinds.add(kindOf(g))
     }
     for (const u of s.units.filter(x => x.owner === 0 && x.kind === 'colonist' && !x.order)) {
       const site = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
@@ -106,8 +120,9 @@ function cardsPlayer(seed: string, turns: number): Row | null {
     applyAction(s, { t: 'endTurn' })
     for (const d of s.dispatch) if (!seen.has(d)) {
       seen.add(d)
-      if (/ consigned /.test(d.text) || d.text.startsWith('Your first cargo')) first('consignment', t)
+      if (/ consigned | sent \d+ \w+ up to the ship/.test(d.text) || d.text.startsWith('Your first cargo')) first('consignment', t)
       if (/falling to/.test(d.text)) first('priceFall', t)
+      if (/^(The ship paid|Payment landed)/.test(d.text)) first('payment', t)
     }
     const goal = goalOf(s).id
     if (!goals.has(goal)) { goals.add(goal); row.lastGoal = t + 1 }
@@ -117,6 +132,8 @@ function cardsPlayer(seed: string, turns: number): Row | null {
     if (now.settlements > before.settlements) { fresh = true; first('second', t) }
     if (now.finds > before.finds) { fresh = true; first('find', t); if (row.sought === never && row.explored !== never) row.sought = t - row.explored + 1 }
     before = now
+    held = s.charters[0].gold >= HOARD ? held + 1 : 0
+    row.hoard = Math.max(row.hoard, held)
     if (fresh) { row.longest = Math.max(row.longest, t - last - 1); last = t } else row.quiet++
   }
   row.goalsLeft = goalOf(s).id !== 'charter'
@@ -189,6 +206,12 @@ export function table(m: Measured, worlds: number, turns: number): [string, stri
     ['first building', spread(rows.map(r => r.first.building))],
     ['first new person', spread(rows.map(r => r.first.person))],
     ['first consignment', spread(rows.map(r => r.first.consignment))],
+    ['first cargo sent by turn 8', count(r => r.first.consignment <= 8)],
+    ['first payment landed by turn 10', count(r => r.first.payment <= 10)],
+    ['worlds that have sold something by turns 8, 15 and 25', [8, 15, 25].map(t => rows.filter(r => r.first.consignment <= t).length).join(', ') + ` of ${rows.length}`],
+    ['decisions taken in turns 2 to 9', spread(rows.map(r => r.decided))],
+    ['worlds with two or more decisions in turns 2 to 9', count(r => r.decided >= 2)],
+    [`longest run of turns holding ${HOARD} gold or more`, spread(rows.map(r => r.hoard))],
     ['first price fall', spread(rows.map(r => r.first.priceFall))],
     ['second settlement', spread(rows.map(r => r.first.second))],
     ['first meeting', spread(rows.map(r => r.first.meeting))],

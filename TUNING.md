@@ -48,6 +48,25 @@ over twenty worlds.
 | A step's words are cut on the button | Too long for one tap | `buttonChars` | Lower | The button opens the card instead of doing it |
 | The second settlement is asked for before the first can spare anyone | It opens when the first building stands | `secondBy`, `C.founding.fromPeople` | Raise | The hand over comes later |
 
+## The ship's year is too quick, too slow, or too generous
+
+Everything here is in `C.ship` and `C.people` (`DECISIONS.md` 312 to 321). Run
+`npx vite-node scripts/first-forty.ts` before and after, and the pace table for anything that brings
+people sooner: twenty five people must not come before a quarter of the game.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| The sleepers are all down before the ship is half gone, or the last is always lost | The cradle's pace | `ship.thaw`, `ship.firstWake` | Three turns and one put four down at 2, 5, 8 and 11 of twelve | With `stays`, how many can come at all |
+| A place is crowded in the first year | Sleepers and starting people past the threshold | `ship.sleepers`, `C.difficulty.*.unresolvedThreshold` | Fewer sleepers | Generous is five and four against eight, which the second settlement brings back to eight |
+| Twenty five people come too soon | Wakings too cheap | `ship.sleepers`; a waking counts as a passage for Word | Fewer | The pace table's pop25, whose floor is a quarter of the game |
+| The first cargo's price does not fall, or falls to the floor | How hard a hold presses | `ship.holdWeight`, `C.market.goods.food.volumeToShift` | Two shows a fall on ten food or a lot of flax | How long the price takes to mend after the ship goes |
+| The ship is sent timber the build wanted | Too little kept back | `ship.keepTimberTurns`, `ship.keepFood` | Raise | Fewer worlds with a cargo by turn 3 |
+| The hold asks every turn | Its rest | `ship.rest`, `ship.cargo` | Raise | Gold in the first year |
+| The first building is on top of the first arrival | The lander's decking | `ship.landerFrame` | Twelve puts it at turn 5 | At twenty it is turn 2 |
+| A trade decides too much | Its bonus | `people.tradeBonus`, `people.tradeWeights` | One; a debtor joiner makes two frame where a debtor makes one | Every yield in the game a little |
+| The second settlement comes on top of the sleepers | When it is asked for | `C.guide.secondAfter` | Seven | The hand over, which follows it |
+| The goal says different ground and the mark is next door | How much different ground counts | `C.autopilot.differentBonus`, `differentYield` | Raise | How far the first walk is |
+
 ## The old places are not worth the walk, or too good to pass
 
 The finds (`DECISIONS.md` 323 to 333). All in `C.finds`. Nothing here has been played at a

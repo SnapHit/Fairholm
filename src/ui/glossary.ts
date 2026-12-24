@@ -49,6 +49,13 @@ export const GROWN_FOR: Partial<Record<GoodId, string>> = {
 }
 
 export const TERMS: Record<string, Term> = {
+  ship: { title: 'The ship overhead', text: 'The ship that brought you stays a year after you found. Until it leaves, what you send up to its hold is paid at the end of the turn, food and timber as well as crops, and the people still asleep aboard can be woken one at a time, whenever your first settlement grows more food than it eats. Whoever is still asleep when it leaves goes home with it.', state: s => {
+    const ship = s.ship
+    if (!ship) return 'No ship is overhead.'
+    if (ship.left !== undefined) return `It left on turn ${ship.left}${ship.lost ? `, with ${ship.lost} still asleep aboard` : ''}. Freight is paid when it has crossed, and new people come by Word, by gold or by food banked.`
+    const left = Math.max(0, ship.until - s.turn), n = ship.asleep.length
+    return `It leaves in ${left} turn${left === 1 ? '' : 's'}. ${n === 0 ? 'Nobody is left asleep aboard.' : n === 1 ? 'One is still asleep aboard.' : `${n} are still asleep aboard.`}`
+  } },
   turn: { title: 'Turn', text: 'A turn is a month. Twelve make a year and every three the season turns.', state: s => `Turn ${s.turn} of ${s.settings.turns}, year ${year(s.turn)}, ${SEASON_NAMES[season(s.turn)]}.` },
   queue: { title: 'The queue', text: 'The queue is everything that needs a decision this turn, ranked. Losses first, then what the Company wants, then what is stuck, then what is idle, then chances.', state: s => `Pace is ${s.settings.pace}.` },
   fold: { title: 'The fold', text: 'When more needs attention than fits, the rest folds beneath. Losses and Company matters never fold.' },
@@ -61,8 +68,8 @@ export const TERMS: Record<string, Term> = {
   landing: { title: 'The Landing', text: 'Your first settlement, where the lander beached. Freight landers come down offshore of any coastal settlement you own; inland settlements haul to one, or build a consignment office.', state: s => s.settlements.find(x => x.owner === 0) ? `${s.settlements.find(x => x.owner === 0)!.name}.` : 'Not yet ashore.' },
   settlement: { title: 'Settlement', text: 'A settlement works the nine tiles around it and the buildings within. Every colonist in it has one job.', state: s => `${s.settlements.filter(x => x.owner === 0).length} of yours.` },
   colonist: { title: 'Colonist', text: `A person. Each works one tile or one building, or stands idle, and each eats ${C.labour.eats === 1 ? 'one' : 'two'} food a turn.`, state: s => `${s.settlements.filter(x => x.owner === 0).reduce((a, st) => a + population(st), 0)} across your settlements.` },
-  debtor: { title: 'Debtor', text: 'A colonist working off the passage the Company paid. Debtors produce two less in buildings and cannot be taught.', state: s => `${countStanding(s, 'debtor')} at present.` },
-  contracted: { title: 'Contracted', text: 'A colonist under contract, one less in buildings. Contracts run out with time and schooling.', state: s => `${countStanding(s, 'contracted')} at present.` },
+  debtor: { title: 'Debtor', text: 'A colonist working off the passage the Company paid. A debtor makes two less in a building than somebody free. A school raises them.', state: s => `${countStanding(s, 'debtor')} at present.` },
+  contracted: { title: 'Contracted', text: 'A colonist under contract. They make one less in a building than somebody free. A school raises them.', state: s => `${countStanding(s, 'contracted')} at present.` },
   free: { title: 'Free', text: 'A colonist free of obligation, working at full output and able to learn a trade.', state: s => `${countStanding(s, 'free')} at present.` },
   master: { title: 'Master', text: 'A colonist who has mastered a trade, doubling output at it. Only masters can teach masters.', state: s => `${countStanding(s, 'master')} at present.` },
   school: { title: 'School', text: 'Schooling raises a colonist one standing. Tier one takes a long time, tier three much less.' },
@@ -130,6 +137,18 @@ for (const [g, [title, text]] of Object.entries(GOODS) as [GoodId, [string, stri
       return `${held} held. ${traded ? `Sells at ${sellPrice(s, g)}, buys at ${buyPrice(s, g)}.` : 'Not traded with the Company.'}`
     },
   }
+}
+
+// gold is the purse before it is anything dug up: the figure at the top opens this, and so does the word
+// wherever it is written. It opened the good's own entry, "Dug from seams that run out. 0 held", beside
+// forty coins (a tester, 24 December 2026)
+TERMS.gold = {
+  title: 'Gold',
+  text: 'What you have to spend. The Company pays gold for what you send it, and gold buys passages for settlers, tooling and machines. Some ground has a seam of it to dig, until the seam runs out.',
+  state: s => {
+    const due = Math.round(s.company.payments.reduce((n, p) => n + p.gold, 0))
+    return `${fmt(s.charters[0].gold)} gold${due > 0 ? `, and ${fmt(due)} on its way for cargo already sent` : ''}.`
+  },
 }
 
 function countStanding(s: GameState, st: string): number {

@@ -599,7 +599,7 @@ describe('word with a deadline', () => {
     home(s).buildings.storage = 3
     home(s).stock.linen = 120
     home(s).stock.horses = 60
-    // "Let's keep our prices friends": they offer within two turns
+    // "We won't undercut each other": they offer within two turns
     meet(s, VANE, 0)
     expect(ledger(s, VANE).find(l => l.key === 'meeting')?.weight).toBe(1)
     let m = openMessage(s, VANE)
@@ -622,6 +622,19 @@ describe('word with a deadline', () => {
     meet(s, HARROW, 2)
     let h = openMessage(s, HARROW)
     for (let i = 0; i < 3 && !h; i++) { endTurn(s); h = openMessage(s, HARROW) }
+    expect(h?.kind).toBe('offer')
+  })
+
+  it('an offer that was promised waits for something they want, and is not forgotten (DECISIONS.md 310)', () => {
+    const s = ashore('word-promise')
+    const bare = () => { const st = home(s); for (const g of Object.keys(st.stock) as (keyof typeof st.stock)[]) st.stock[g] = 0; home(s).lastProduced = {} }
+    bare()
+    meet(s, HARROW, 2)
+    for (let i = 0; i < 6; i++) { bare(); endTurn(s) }
+    // nothing to offer for: until 24 December 2026 the promise ran out here, without a word
+    expect(openMessage(s, HARROW)).toBeUndefined()
+    let h = openMessage(s, HARROW)
+    for (let i = 0; i < 3 && !h; i++) { home(s).buildings.storage = 3; home(s).stock.linen = 120; home(s).stock.horses = 60; endTurn(s); h = openMessage(s, HARROW) }
     expect(h?.kind).toBe('offer')
   })
 

@@ -23,6 +23,7 @@ const GROUP_TITLES: Record<string, (n: number) => string> = {
   buildBlocked: n => `${n} build orders cannot start`,
   buildEmpty: n => `${n} empty build orders`,
   idle: n => `People idle at ${n} places`,
+  crowded: n => `${n} places are crowded`,
   reviewOrders: n => `${n} sets of orders to review`,
   growthAsk: n => `New colonists at ${n} places`,
   unitIdle: n => `${n} units are awaiting orders`,
@@ -142,12 +143,18 @@ export function bulkFix(g: QueueGroup): { label: string; keys: string[]; same: s
   return { label: same ? `${same}, all ${fixable.length}` : `Fix all ${fixable.length}`, keys: fixable.map(it => it.key), same }
 }
 
+/** Chances that stay for as long as they can be taken, where others lapse after two turns: the
+ *  ship's (who to wake, its hold, its leaving), a passage the purse can pay for, and the card of a
+ *  goal past the opening while there is something to do about it: a goal always has a way to it,
+ *  and "madder 20 of 25" stood in the line for twenty turns after its card had lapsed (decision 314). */
+const STAYS = new Set(['wake', 'hold', 'shipLeaving', 'passage', 'aim'])
+
 export function deriveQueue(s: GameState, systems: System[]): DerivedQueue {
   const items = [...collectQueueItems(s, systems), ...unitItems(s)]
     // opportunities that have appeared twice lapse, section 8
     // (an offer from another charter has its own deadline, and stays until that is up)
     // (nor the card of the goal the player is on, which stays until the goal is met)
-    .filter(it => it.type !== 5 || it.group === 'offer' || it.key.startsWith('word:') || it.group === 'goal' || (s.opportunitiesShown[it.key] ?? 0) <= C.queue.opportunityReturns)
+    .filter(it => it.type !== 5 || it.group === 'offer' || it.key.startsWith('word:') || it.group === 'goal' || STAYS.has(it.group) || (s.opportunitiesShown[it.key] ?? 0) <= C.queue.opportunityReturns)
     // one new thing at a time: what belongs to a later goal waits for it (src/sim/guide.ts)
     .filter(it => !holdsBack(s, it))
   const groups = new Map<string, QueueGroup>()

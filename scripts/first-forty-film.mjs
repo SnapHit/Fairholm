@@ -34,7 +34,7 @@ for (let k = 0; k < Number(steps); k++) {
   if (r.turn >= upTo) break
   // whatever is put up to choose from, somebody new takes the first of
   const answer = page.locator('#overlay.show .btn, #overlay.show button, #sheet.open .answer').first()
-  if ((r.over || r.sheet === 'step' || r.sheet === 'meeting') && await answer.count()) {
+  if ((r.over || r.sheet === 'step' || r.sheet === 'meeting' || r.sheet === 'find') && await answer.count()) {
     const said = (await answer.textContent())?.trim().slice(0, 40)
     await answer.tap(); await page.waitForTimeout(1200); await settle(400)
     await snap(`chose "${said}"`)

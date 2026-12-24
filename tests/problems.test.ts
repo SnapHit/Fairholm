@@ -813,7 +813,7 @@ describe('advice that is still right a few turns later', () => {
     expect(card(s, 'orderUnsat', out.id)).toBeUndefined()
     out.stock.flax = C.orders.surplusMinimum
     const it = card(s, 'orderUnsat', out.id)!
-    expect(it.body).toMatch(/is inland/)
+    expect(it.body).toMatch(/not beside the sea/)
     expect(it.choices[0].label).toBe(`Ship surplus to ${st.name}`)
     applyAction(s, it.choices[0].action as never)
     expect(card(s, 'orderUnsat', out.id)).toBeUndefined()
@@ -841,15 +841,38 @@ describe('advice that is still right a few turns later', () => {
     const lines = () => s.dispatch.filter(d => d.kind === 'loss' && /to spoilage/.test(d.text))
     const cap = storageCapacity(st)
     st.orders = { ...st.orders, surplus: { threshold: cap, destination: { kind: 'hold' } } }
-    for (let t = 0; t < 3; t++) { st.stock.hemp = cap + 5; applyAction(s, { t: 'endTurn' }) }
+    // (nothing else piles up: on this ground horses breed, and held back they would spoil too)
+    const quiet = () => { st.stock.horses = 0 }
+    for (let t = 0; t < 3; t++) { st.stock.hemp = cap + 5; quiet(); applyAction(s, { t: 'endTurn' }) }
     expect(lines().length).toBe(1)
     expect(lines()[0].text).toBe(`${st.name} lost 15 hemp to spoilage over 3 turns.`)
     expect(lines()[0].turn).toBe(s.turn)
-    st.stock.hemp = 0
+    st.stock.hemp = 0; quiet()
     applyAction(s, { t: 'endTurn' })
-    st.stock.hemp = cap + 2
+    st.stock.hemp = cap + 2; quiet()
     applyAction(s, { t: 'endTurn' })
     expect(lines().length).toBe(2)
     expect(lines()[1].text).toBe(`${st.name} lost 2 hemp to spoilage.`)
+  })
+})
+
+// DECISIONS.md 318: past the charter's threshold a place that has gathered no resolve makes one less
+// a head, and with the ship's sleepers that comes in the first year. It was silent
+describe('a place with more people than it holds together', () => {
+  it('says so, by how much, and its fix sends somebody elsewhere or says why nobody can go', () => {
+    const { s, st } = landing('problems-crowded')
+    const limit = C.difficulty.standard.unresolvedThreshold
+    expect(card(s, 'crowded', st.id)).toBeUndefined()
+    while (st.colonists.length <= limit) { const c = makeColonist(s, 'debtor'); c.job = defaultJob(s, st, c); st.colonists.push(c); syncWorkedTiles(s) }
+    const it = card(s, 'crowded', st.id)
+    expect(it).toBeDefined()
+    expect(it!.type).toBe(3)
+    expect(it!.body).toContain(`It has ${st.colonists.length}, and past ${limit} everyone here makes ${C.grievance.unresolvedPenalty} less a turn`)
+    if (it!.choices.length) {
+      const before = st.colonists.length
+      applyAction(s, it!.choices[0].action as never)
+      expect(st.colonists.length).toBe(before - 1)
+      expect(card(s, 'crowded', st.id)).toBeUndefined()
+    } else expect(it!.body).toMatch(/Nowhere to send anybody has been seen yet/)
   })
 })

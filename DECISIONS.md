@@ -5923,38 +5923,32 @@ one button that gets it going. The sheet for a tile says what the chosen crop is
 The text is `goodAbout` and `GROWN_FOR` in `src/ui/glossary.ts`. The prices are the Company's now, not a
 promise. Words like "dye shop" are no longer linked to the good dye.
 
-### 288. Two new faces, and four more to try
+### 288. One face, Jost, chosen by the owner from five he tried in the game
 
-The owner still did not like how the game's type looked, for the fourth time: the phone's own face, then
-205, 206 and 207. What those three shared was a face for reading used for everything, with titles told
-apart by small capitals and spacing. So this time the two jobs are split.
+The owner did not like how the game's type looked for the fourth time: the phone's own face, then 205, 206
+and 207. Choosing by eye from pictures had failed twice, so this time a new pair went live and four more
+could be tried in the real game on his own phone, by address. **He chose Jost** (Owen Earl, SIL Open Font
+License), number 3 of the five, on the evening of 24 December 2026.
 
-- **Titles, names, boards, the goal and the opening's five lines** are Sansita bold (Omnibus-Type, SIL Open
-  Font License), a sans whose strokes swell at their ends, like lettering cut for a sign. It is warm, dark
-  and unlike an app, and it sits well beside the painted buildings. Titles are a step larger than the words
-  under them and set in ordinary sentence case
-- **Everything read** is Figtree (Erik Kennedy, OFL) in 400, 500 and 700: plain, open and clear at twelve
-  points
-- **Labels are no longer in capitals.** Section titles, "wanted", "not yet" and the war's sides read as
-  sentences. The line under a word that can be tapped is thinner and plainer than the dots it had
-- Four files, 57 kB, where the last faces took 103
+- **Jost for everything.** Semibold for titles, names, boards, the goal and what is pressed; medium for
+  emphasis; regular for what is read. It is a geometric face, round and even, close to the signs and
+  timetables of the 1920s, plain beside the painted buildings and not much like an app
+- Three files, 30 kB, where the last faces took 57 and the ones before them 103
+- **Titles are a step larger** than the words under them and set in ordinary sentence case. **Labels are not
+  in capitals.** The line under a word that can be tapped is thin and plain
+- It sits a little small on its body, and `--type-scale`, `--title-scale` and `--plate-scale` bring it level.
+  Titles take their sizes from the `--head` tokens, so nothing else in the stylesheet knows which face is in
+  use, and changing it again is a change to one block of `src/ui/theme.ts`
 
-**On trial.** Choosing by eye from pictures had failed twice, so four more pairs can be tried in the real
-game, on the owner's own phone, by address: `?type=2` Barlow with Barlow Condensed titles, `?type=3` Jost,
-`?type=4` Proza Libre, `?type=5` Rubik. The choice is kept on the device, `?type=1` goes back, and a pair's
-files are fetched only when it is asked for (`src/ui/type.ts`, `TYPE_TRIALS` in `src/ui/theme.ts`,
-`public/fonts/trial`). Once he has chosen, the winner's tokens go into the theme and the rest is removed.
-
-A face that sits large or small on its body is brought level by `--type-scale`, `--title-scale` and
-`--plate-scale`, and titles take their sizes from the `--head` tokens, so nothing else in the stylesheet
-knows which face is in use. Eleven other faces were set in the game and passed over: Bricolage Grotesque,
-Hammersmith One with Cabin, Zilla Slab, Overpass, Overlock, Amaranth, Averia, Secular One, Patua One, Bree
-Serif and Alkatra.
+The four turned down were Sansita with Figtree (live for the afternoon), Barlow, Proza Libre and Rubik. Their files,
+the trial by address and `src/ui/type.ts` are gone. Eleven other faces were set in the game and passed over
+before that: Bricolage Grotesque, Hammersmith One with Cabin, Zilla Slab, Overpass, Overlock, Amaranth,
+Averia, Secular One, Patua One, Bree Serif and Alkatra.
 
 ## The first forty turns, phase 1: lead the player, 24 December 2026
 
 Built from `docs/builds/first-forty-turns.md` sections 1 to 5, and from what two blind testers found
-on the build before it (their notes are with the commissioning session). Number 288 is the new
+on the build before it (their notes are with the commissioning session). Number 288 is the
 typeface, on `main`. The gate's table, before and after, is in 299.
 
 ### 289. The ring leads to the nearest shore that would make a good first home
@@ -6352,6 +6346,263 @@ table. That is a departure from "nothing else holds a number", made knowingly.
 plain functions that need no page, so they are tested there: every voice starts and ends at nothing and
 is never the same twice, the phrase's rules, and the save.
 
+## What the testers showed after phase 1, 24 December 2026
+
+From `docs/builds/first-forty-turns/testers-1-lead.md`. The larger lessons are in phase 2 of the build brief.
+These are the ones mended at once, beside it.
+
+### 309. Every place the player knows of has its name on the map
+
+Both testers took a rival's settlement for one of their own. It is drawn from the same paintings, and what
+told it apart was a ring on the ground and a flag a few pixels high. Each settlement now has a small board
+under it with its name: dark under the player's own, with how many people live there, and filled with the
+owner's colour under anyone else's (`src/ui/places.ts`). A tap on a board is a tap on its place.
+
+- **Why not tint the buildings.** Owner colour is never a tint on a painting (`src/render/settlements.ts`),
+  and a crimson cabin would look like a crimson cabin, not like Harrow's
+- **Why not a bigger flag.** It would say whose and not what, and a new player does not yet know whose
+  crimson is. A name says both, and teaches the names the cards use
+- It is DOM over the map, like the counts on stacks, follows the camera from the frame hook, and goes at the
+  zoom where a settlement becomes one mark. Moving a handful of boards a frame costs nothing that could be
+  measured
+
+### 310. The first meetings say who is speaking, in words somebody new has met
+
+A tester asked whether the Sable Company was the Company that had sent them, was asked to keep raiders they
+did not have at home, and was told that suspicion would count double. The speakers, what they want and what
+each answer does are as they were. What changed is the words:
+
+- One line above the speech says who they are: another charter like yours, and not the Company itself; or the
+  first ship's people, here for generations
+- Harrow says what the debt is, since it is often the first the player hears of one. The Sable Company says
+  its ships carry guns, and a raider is explained where it is first named. Vane and Marlow say what they
+  mean by prices that can be friends
+- Standing is friendly or cool, not warm; what a crop is for is said where it is given
+- **A promised offer stays open.** Harrow and Vane and Marlow promise one within three turns and two, and
+  where the player had nothing they wanted it lapsed without a word. It now waits up to `offerOpen` turns
+
+The sheet a first meeting stands on is a little taller (`--sheet-tall-h`, 82 for 78), so all three answers
+show on a phone of 393 by 742.
+
+### 311. Small things that said nothing, or the wrong thing
+
+- **Food.** Its sheet offered to hold it, consign it or send it on. No order has ever moved food, so none of
+  the three did anything. It now says what happens to it
+- **Orders** say that the rest is sent a lot at a time, so "keeps 20" and "sold from 45" agree
+- **The school.** Whoever is put in is the teacher, and the sheet says so. After Teach someone the toast says
+  who is at school, for what and how long, and the school shows the turns left over its roof
+- **Not beside the sea**, where it said inland, to a player with the sea in the picture
+- **The music's bar** could not be closed on a phone: it was wider than the screen and pushed its own button
+  off the edge. **The coins** at the top open what gold is for. **A debtor** can be taught, and the glossary
+  says so. **A word tapped** shows that word and not the whole list
+
+## The first forty turns, phase 2: quicken it, 24 December 2026
+
+Built from `docs/builds/first-forty-turns.md` section 6, with the three passages added to it that
+day after phase 1's testers (`docs/builds/first-forty-turns/testers-1-lead.md`). The decisions are
+headed 312 to 321 and are numbered when the phase merges. The gate's table is in 321.
+
+### 312. The ship stays a year, with its sleepers
+
+**What.** `src/sim/ship.ts`, behind `C.flags.ship`. The ship is made when the first settlement is
+founded (`raiseShip`) and stays `C.ship.stays` turns, twelve. Asleep aboard are four people on
+generous terms, three on standard, two on hard and one on punitive. One can be woken whenever the
+Landing grows more food than it eats and the cradle is free: the first a turn after founding, then
+one every three turns (`thaw`), so four come down at about turns 2, 5, 8 and 11 where the food holds
+and the last is lost where it does not. The player chooses who from three, each with a face, a name,
+what they did before and what that would add here; they come down at the start of the next turn.
+Three turns ahead the goal line and one card say it is leaving; then a line in the dispatch, and
+whoever is asleep goes home. A mark by the turn, the ship and the turns it has left, opens what it
+means. A game that had founded before this has no ship, and loses nothing.
+
+**Who is asleep is chosen to make a choice.** The sleepers' trades fit the ground they wake on
+(`sleeperTrades`): somebody for its crop, or a forester where it has none; a farmhand; a joiner; and
+one whose trade has no work here yet, a weaver with no linen shop. So the three offered are three
+kinds of help (more food, which brings the next sooner; more frame; more to sell; or somebody for
+the second settlement), never a better and a worse.
+
+**What else was possible.** Waking on banked food, which the sim already turns into children: the
+ship would then have been the same lever as the granary. Or all of them at once, which is four
+arrivals nobody chose. The cradle is the reason a settler would recognise for one at a time.
+
+### 313. The hold pays the same turn, takes food and timber, and its price falls where it is seen
+
+What is consigned while the ship is overhead is paid at the end of that turn (`C.ship.holdPays`), by
+the Company's own market and at its price. Two things the brief did not have:
+
+- **It takes food and timber**, what can be spared of them (`spare`): food past ten kept back, and
+  timber past what the build under way still needs and three turns of the carpenters' work. It is
+  provisioning for a year's crossing. Without it 58 worlds of 100 had nothing to send, since nobody
+  begins on a crop, and both testers held forty gold for thirty turns. `cargoGood` sends whatever is
+  worth most. Decision 292 stands for everything else: never tooling, and never the timber a
+  building needs
+- **A hold is small** (`C.ship.holdWeight`, two): what goes into it presses on the price as twice as
+  much sent the long way. **The brief assumed that filling a hold walks the price down in front of
+  the player. It did not:** a lot of twenty five flax does not move a price of three by a whole
+  point, and the first fall came at turn 34. With the weight, and food's price made to move
+  (`volumeToShift` 125 to 40; nothing else ever sold food), the first cargo shows it: "It pays 2
+  each now and 1 after this much", on the card before the tap, and in the dispatch after, with one
+  plain sentence the first time
+
+The first cargo is what there is to send (`C.ship.cargo`, ten, up to a lot), not a hold of twenty
+five that stood at "flax 10 of 25". After the first, the hold's own card offers again whenever ten
+of something can be spared, and never within two turns of the last.
+
+### 314. A goal always has a way to it, the purse always has an offer, and what it is all for
+
+- **Every goal says what brings it about** (`how` on a rung, shown in the goal line where there is
+  nothing to tap for it, and on its sheet): "the carpenters make 3 frame a turn", "the next can be
+  woken in 2 turns", "60 gold buys a passage, Word brings one at 44, food banked raises one at 100"
+- **A goal that is set aside says so**: once a turn, where the goal the line was on has given way
+  unmet to an earlier one or cannot be gone on with, one line in the dispatch says which, how far
+  it had got, and what comes first
+- **A later goal's card stays** while there is something to do about it. It lapsed after two turns
+  like any chance, which is how "madder 20 of 25" stood in the line for twenty turns
+- **The purse**: a passage is offered whenever it can be paid for and nobody is left to wake for
+  nothing, and stays for as long as it can be paid for (`passage` in `src/sim/ship.ts`)
+- **What it is all for** is said once, the first time the Company takes its cut, on the line that
+  pays the first cargo: "The Company kept 1 of it: you owe it for your passage here, and the game is
+  to grow strong enough, one day, to stop paying." It stands where the toast does that turn
+
+### 315. Names and trades
+
+`src/sim/people.ts`, behind `C.flags.people`. Everybody is made by `makeColonist`, whoever they are
+and however they come, so everybody has a name, a face and a trade; phase 3's cold camp joins here.
+A trade (twelve of them) adds one to what its holder makes at that work, whatever their standing,
+in `tileYield` and `workerOutput`, and a newcomer is put to their trade where there is the work for
+it (`defaultJob`). The game says so on arrival ("Tilda was a weaver: one more linen a turn here"),
+in the choice of who to wake, in a settlement's people and on somebody's own sheet. A child who
+comes of age here has no trade.
+
+All of it is worked out from the seed and the order people came in, and then kept on the person, so
+a game saved before names is given the same ones every time it loads (`namePeople`, by the order of
+their numbers). `SCHEMA_VERSION` and `WORLDGEN_VERSION` have not moved: every new field is optional.
+Neither stream of the game's randomness is drawn from.
+
+### 316. Faces
+
+Twelve, each with eight first names of its own that suit it, and sixty one surnames from everywhere,
+since the ship took anyone who would sign. Each new person has the face used least so far, the order
+among equals shuffled by the seed: no face twice among the first twelve, and after that as far apart
+as can be. A child of the place is one of the three young faces. Nobody living shares a whole name.
+
+The paintings are packed to 240 pixels by `scripts/pack-settlers.py` into `public/settlers` (139 KB
+for the twelve) and fetched when a sheet first shows one, so none is in the first payload. One
+function draws a face, `facePicture` in `src/ui/faces.ts`, with the settler's figure standing in
+until the painting has come and for good if it never does. A face is shown where somebody is chosen
+(who to wake, who to equip, who to put to work), arrives (where the toast stands), in a settlement's
+people, on their own sheet and on their lines in the dispatch. Never on the map.
+
+### 317. The lander's decking is the first frame
+
+A settlement founded from the lander begins with twelve frame (`C.ship.landerFrame`), so the first
+building stands at turn 5 where it stood at 9. Tried and taken out: a capsule's shell of frame with
+each sleeper, which put the first building at turn 2 on top of the first arrival, and a cheaper
+first tier (24 and 20 frame for 30), which changed nothing after the first year.
+
+### 318. A place with more people than it holds together says so
+
+**This is what the brief did not see.** Past the charter's threshold (eight on generous terms, six
+on standard) a settlement that has gathered no resolve makes one less a head, and a debtor in a
+workshop then makes nothing. It used to be reached about turn 40. With four sleepers and a purse
+that fills, it was reached at turn 11, silently: a linen shop took twenty one turns. So:
+
+- a check, `crowded` in `src/sim/problems.ts`, with its fix: somebody sent out to found, or to live
+  at the settlement of the player's with room, and where neither can be it says why
+- a passage paid in gold lands where there is room (`passageSettlement`), and is not offered where
+  it would tip a place over
+- somebody sent on foot to a settlement joins it on arriving (`comeHome` in `src/sim/orders.ts`). A
+  child sent on under a growth rule used to stand outside it and wait for orders
+
+### 319. The second settlement is marked on different ground, or the goal does not say so
+
+For the player's second settlement, ground that gives something the first does not counts for more
+(`C.autopilot.differentBonus`, in `bestSites` where it marks what the player is shown). Where no
+such ground has been seen the goal reads "Found a second settlement", and says why.
+
+### 320. Somebody woken is a passage carried
+
+Each waking counts as a passage, so Word's price for the next rises as after any other (44 for the
+first after three wakings, where it was 20). The price in gold does not count them: the purse buys
+its first passage at 60. **The brief asked for one of two brakes, the lander down with one fewer or
+later passages dearer; this is the second.** Without it twenty five people came at 24 per cent of a
+small game for the competent machine player, under the window's floor of 25; with it, 28. The
+machine players wake the sleepers, feed the Landing to do it, send nobody out to found until the
+last is down, and use the hold (`src/sim/policy.ts`), so the pace table is of the game as it is.
+Their scout stays out until the rivals have a second settlement to find (`conquest.scoutUntil`):
+richer sooner, it had met all three and gone home before any of them had a place it could take.
+
+**Two tests of whole machine games were loosened, and say so.** The machine at war
+(`tests/conquest.test.ts`) is played on up to three named worlds a game and must do all of it on
+one, where it was one world a game; and the take or trade test (`tests/crew.test.ts`) plays
+`roads4` for `roads3`, a thin world where the taker declared on turn 460 of 480 and now would a few
+turns after the end. A whole game is a long chain of chances, and every one of these fell
+differently. The windows of the pace table, which are what the brief holds, held, for the competent
+machine on small: tier two at 17 per cent of the game (25 before; the window is by 45), twenty five
+people at 28 (43; from 25 to 65), the declaration open at 74 (66; from 50 to 80).
+
+### 321. The opening in step with the ship, the gate, and what did not work as the brief assumed
+
+- The second settlement is not asked for before the eighth turn (`C.guide.secondAfter`), the opening
+  stays led while one of its goals is only waiting its turn and while anybody is asleep aboard, and
+  a goal past the opening is never the orange button's
+- The first signatory is a goal once the charter is a dozen strong, not at six people, which the
+  sleepers now make in the first year
+- Reasons that were definitions are reasons: a wharf "because a second boat, built there, carries
+  what one settlement has to another along the coast"
+
+`npx vite-node scripts/first-forty.ts`, a hundred worlds, middle world with the tenth and ninetieth:
+
+| Measure | After phase 1 | After phase 2 | Gate |
+|---|---|---|---|
+| First building finished | 9 (9 to 9) | 5 (4 to 6) | 6 |
+| First new person | 12 (9 to 29) | 1 (1 to 1) | 6 |
+| First price fall | 34 (12 to 41) | 2 (2 to 2) | 15 |
+| First cargo sent by turn 8 | about half | 100 of 100 | 90 |
+| First payment landed by turn 10 | fewer | 100 of 100 | 90 |
+| Worlds that have sold something by turns 8, 15 and 25 | about 50, 60, 79 | 100, 100, 100 | |
+| Decisions taken in turns 2 to 9 | | 9 (7 to 11), two or more in 100 of 100 | |
+| Turns of the first 41 with nothing new | 32 (28 to 34) | 23 (19 to 27) | 20: **not met** |
+| Longest wait for something new | 8 (6 to 10) | 5 (3 to 7) | 4, and 6: **not met, by one** |
+| Kinds of card met by turn 5 (phase 1's) | 3 (2 to 4) | 5 (4 to 7) | 3, and 4: **given up, see below** |
+| Second settlement | 12 (12 to 17) | 10 (9 to 13) | |
+| Only the orange button: presses that changed nothing | 0 of 1200 | 0 of 2109 | none |
+
+**What did not work the way the brief assumed.**
+
+- **Something new every four turns is met in the ship's year and not after it.** Turns 0 to 12 have
+  something new on six or seven of them. From 13 to 40 about three turns in eight do, and nothing
+  honest moved that: cheaper buildings did not (what limits building is a debtor's one frame a
+  turn), dearer or cheaper passages moved it by one. Phase 3's finds count as new and lie on these
+  turns. The row is three short of its gate and the longest wait one over
+- **Three kinds of card by turn five cannot hold with two things added to the first turns.** Who to
+  wake and what to send are those turns' decisions, which is what the testers asked for. One new
+  kind a turn at the most is what the test holds now
+- **A hold of one crop does not walk its price down** (decision 313), and **four more people early reach
+  the place where a settlement works worse** (decision 318)
+- **The hand over is at about turn 11 now**, two turns sooner. From there the orange button is End
+  turn, and a player who presses only that leaves "Nothing in the build order" standing for ten
+  turns. Neither tester minded the moment in phase 1. They should be watched across it again
+
+### 322. What the review of phase 2 changed
+
+- **The top strip says each thing whole or not at all.** The season and the year were cut off mid
+  word beside the ship's mark. The year goes first now, then the season, whose icon stands by the
+  turn in any case. In the goal line each piece stays whole, the dot between two is held to the first,
+  and the frame says its pace in three words, "frame 16 of 30, 4 more a turn", where it took a line
+- **A card that is only to be read is never the orange button.** "Understood" stood there for the ship's
+  leaving with nothing on the screen to say what was understood. The goal line and the bar say it
+- **Over a sheet where an amount is being chosen the bar has End turn and no step.** Under "25 food
+  for the ship" it offered "Send 15 food to the ship"
+- **A slider keeps its place** when its sheet is drawn again (`chosen` in `src/ui/sheets.ts`). The end of
+  a turn's movement redraws the sheet, and put the amount back to where it began
+- **A word in passing says who and when:** "Nadim is on the way", and "The ship has it: 32 gold at the
+  end of this turn" where it said "in 1 turn"
+- **Three smoke checks rested on luck** in the world they were given and failed about one run in two
+  once the first turns had more in them. The tap at overview is made where nothing stands, a boat may
+  be up a river, and a run of turns is tried up to ten times where it was four. What each asks has
+  not changed
+
 ## The first forty turns, phase 3: something to find, 24 December 2026
 
 Built from `docs/builds/first-forty-turns.md` section 7, beside phase 2 and on a branch of its own,
@@ -6562,6 +6813,22 @@ is not among the deltas a save keeps, so `restoreFinds` puts it back on load fro
   to send somebody, and nothing yet tells them to
 - **A find's second answer is below the fold** on a phone held upright: the painting is large, as
   asked, and the sheet scrolls
+
+### 334. The old places and the ship together
+
+Built side by side and joined in review on 24 December 2026.
+
+- **Whoever walks in from the cold camp is somebody:** a name, a face and a trade, put to what they
+  know, and the dispatch says so as it does for anybody who arrives
+- **The painting is a fifth of the screen's height** where it was a quarter, so the second choice is seen
+  under the first on a phone held upright. A choice nobody can see is no choice
+- **A first cargo of what came in** wants ten of it, as any first cargo does since the ship
+  (`C.ship.cargo`), not twenty five
+- **The two phases' gates measured together,** over the same hundred worlds: turns of the first forty
+  one with nothing new 21 (18 to 24) against a gate of 20, the longest wait 4 (3 to 6) against 4 and 6,
+  the first building on turn 4, an old place within six turns of the boat going in 90. Seven kinds of
+  card by turn five, and eight at the ninetieth world: whether that is too many is for the testers to
+  say. More old places, or sooner ones, moved the first figure by one at the most, so none were added
 
 ## Left out of version one
 

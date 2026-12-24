@@ -9,6 +9,7 @@ import { playRng } from '../sim/rng'
 import { defaultJob } from '../sim/labour'
 import { ensureDiplomacy } from '../sim/ledger'
 import { noteGoals } from '../sim/guide'
+import { namePeople } from '../sim/people'
 import { restoreFinds } from '../sim/finds'
 
 export interface SaveState {
@@ -37,6 +38,9 @@ export interface SaveState {
   diplomacy?: GameState['diplomacy']
   /** The goals of the ladder already met. Absent in saves from before 24 December 2026. */
   goals?: GameState['goals']
+  /** The ship overhead, and how many people have each face. Absent in saves from before 24 December 2026. */
+  ship?: GameState['ship']
+  people?: GameState['people']
   /** The old places and what was done at each. Absent in saves from before 24 December 2026, which
    *  are given theirs on ground nobody has seen at the first action after loading. */
   finds?: GameState['finds']
@@ -93,6 +97,8 @@ export function toSave(s: GameState, now = Date.now()): SaveState {
     transits: s.transits ?? [],
     diplomacy: s.diplomacy,
     goals: s.goals,
+    ship: s.ship,
+    people: s.people,
     finds: s.finds,
     savedAt: now,
   }
@@ -138,6 +144,8 @@ export function fromSave(save: SaveState, now = Date.now()): GameState {
     transits: save.transits ?? [],
     diplomacy: save.diplomacy,
     goals: save.goals,
+    ship: save.ship,
+    people: save.people,
     finds: save.finds,
   }
   restoreFinds(s)
@@ -151,6 +159,10 @@ export function fromSave(save: SaveState, now = Date.now()): GameState {
     if (/^(Find a coast|Get .* fed\.|Consign something|Found a second settlement|Build something that refines)/.test(s.intent)) s.intent = C.session.intentDefault
     noteGoals(s, null)
   }
+  // a save from before people had names (24 December 2026): everybody is given a name, a face and a
+  // trade, in the order of their numbers, the same every time it is loaded (src/sim/people.ts). One
+  // that had founded has no ship overhead, and loses nothing by it
+  namePeople(s)
   // a save from before the game had sounds is given them on, at the level a new game has (decision 306)
   s.settings.sound = { on: s.settings.sound?.on !== false, volume: typeof s.settings.sound?.volume === 'number' ? s.settings.sound.volume : C.feel.sound.defaultVolume }
   // a colonist saved working a settlement's own tile, which is worked free and was worked twice,

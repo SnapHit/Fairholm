@@ -143,6 +143,28 @@ These are finished and might be wrong. Unfinished things are in the README and a
 - **The bar is three rows with a unit's card up and a step waiting elsewhere.** It fits at 320 by
   640 with a 20 pixel root font (`scripts/first-forty-layout.mjs`), with little to spare
 
+### The first forty turns, phase 2 (24 December 2026)
+
+- **Something new every four turns is not met after the ship's year.** 23 quiet turns of 41 against
+  a gate of 20, and a longest wait of 5 against 4 (`DECISIONS.md` 321). The ship fills turns 0
+  to 12; nothing in this phase fills 13 to 40, and phase 3's finds are what is expected to
+- **Nobody has chosen who to wake with a finger.** The three offered are three kinds of help by
+  construction (`sleeperTrades`), and no person has said whether it feels like a choice or a quiz.
+  If the farmhand is always taken first, the choice is thin
+- **The hold is a second price rule.** `C.ship.holdWeight` presses twice as hard while the ship is
+  overhead, so a crop sold hard in the first year is cheap for a season after. That is the lesson,
+  and it may also read as being punished for doing what the card said
+- **A crowded place was silent for the whole of the game before this** and is a card now (decision 318).
+  Its fix sends somebody away, which is right and may feel like a rebuke the turn after the game
+  gave them the people. The threshold itself has never been tuned at the table
+- **Trades moved every pin a little.** One more a turn at the work somebody knew is small, and it
+  is everywhere: the turn loop pin was recorded again and two machine games changed their winners'
+  margins. The pace windows held
+- **A face that does not load is a figure, not a gap,** and that has been seen only by blocking the
+  file in a rig. Twelve faces are enough for the ship's year and thin by the fortieth person
+- **The hand over is two turns sooner** and still a cliff: after it "Nothing in the build order"
+  stands unpressed for as long as the player presses only the orange button
+
 ### The first forty turns, phase 3: the old places (24 December 2026)
 
 Added with the finds (`DECISIONS.md` 323 to 333). In the order I would worry:

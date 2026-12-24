@@ -27,18 +27,18 @@
 import type { GameState, Settlement, Colonist, Job, GoodId, TileGood, BuildingLine, BuildId, QueueItem, QueueChoice, Unit } from './state'
 import { GOODS, BUILDING_LINES } from './state'
 import type { System } from './turn'
-import { C } from './constants'
+import { C, difficultyOf } from './constants'
 import { tileYield, workableTiles, workerOutput, buildingWorkers, foodBalance, clerksRequired, defaultJob } from './labour'
 import {
   previewFlows, storageCapacity, surplusRuleFor, canStart, buildingName, effectiveTier, outputModifier,
-  isCoastalSettlement, buildable, type Flows,
+  isCoastalSettlement, buildable, crowded, type Flows,
 } from './settlement'
 import { canConsign, isEmbargoed, heldAbove, dumpedGoods, buyPrice, standingSale, isInputHere, ordersSell } from './market'
 import { shipRuleState, shipsUnder } from './orders'
 import { offerRuleState, MANUFACTURED } from './predecessors'
 import { isLand, dist } from './worldgen'
 import { isHull, isIrregular } from './units'
-import { bestSites, compass, unseenLandNear } from './autopilot'
+import { bestSites, compass, unseenLandNear, settlerFrom } from './autopilot'
 import { diplomacyOf, priceFloor } from './ledger'
 import { partyInfo } from './diplomacy'
 import { makeGoodPlan } from './table'
@@ -63,7 +63,7 @@ export interface Problem extends Omit<QueueItem, 'since'> {
 /** The groups a settlement's problems come in, whose since-when the turn notes in its conditions. */
 export const SETTLEMENT_PROBLEMS = [
   'hunger', 'spoilage', 'buildStalled', 'buildBlocked', 'buildEmpty', 'inputWasted', 'workerWasted',
-  'idle', 'masterMisplaced', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'machineStarved',
+  'idle', 'crowded', 'masterMisplaced', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'machineStarved',
   'purposeLost', 'orderUnsat', 'orderBlocked',
   // war and conquest (build brief "diplomacy and conquest", section 8)
   'garrison', 'empty', 'held',
@@ -958,6 +958,35 @@ function idle(s: GameState, lk: Look, out: Problem[]) {
   })
 }
 
+/** More people than a place holds together (decision 318): past the charter's threshold, until grievance
+ *  gathered there has given it resolve, everyone in it makes one less, and with the ship's sleepers
+ *  and a full purse that comes in the first year, where nothing said so. The fix is somebody sent
+ *  out: to found, where ground fit for it has been seen and nobody is on the way already, else to
+ *  live at the settlement of the player's with the most room. Where neither can be, it says why. */
+function crowding(s: GameState, lk: Look, out: Problem[]) {
+  const st = lk.st
+  if (!crowded(s, st)) return
+  const limit = difficultyOf(s.settings.difficulty).unresolvedThreshold
+  const w = s.world.width
+  // whoever the place can best spare, or else whoever came last and is no master
+  const spare = settlerFrom(s, st)
+  const who = spare >= 0 ? spare : st.colonists.reduce((best, c, i) => c.standing !== 'master' && (best < 0 || c.arrived >= st.colonists[best].arrived) ? i : best, -1)
+  const walking = s.units.some(u => u.owner === 0 && u.kind === 'colonist' && !!u.colonist)
+  const site = who >= 0 && !walking ? bestSites(s, st, 1, { walk: true, seen: true })[0] : undefined
+  const other = s.settlements.filter(x => x.owner === 0 && x !== st && !x.occupied && !crowded(s, x, 1)).sort((a, b) => dist(w, st.tile, a.tile) - dist(w, st.tile, b.tile))[0]
+  const choices: QueueChoice[] = who < 0 ? []
+    : site !== undefined ? [{ label: 'Send someone out to found', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist' } }]
+    : other ? [{ label: `Send someone to ${other.name}`, action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist', order: { kind: 'goto', tile: other.tile } } }]
+    : []
+  const way = site !== undefined ? ` Good ground for a new settlement lies ${dist(w, st.tile, site)} tiles ${compass(w, st.tile, site)}.` : other && who >= 0 ? ` ${other.name} has room.` : ' Nowhere to send anybody has been seen yet: whoever goes exploring may find ground for a second place.'
+  out.push({
+    key: `crowded:${st.id}`, group: 'crowded', type: 3, title: `${st.name} has more people than it holds together`, short: 'Too many people for one place',
+    body: `It has ${st.colonists.length}, and past ${limit} everyone here makes ${C.grievance.unresolvedPenalty} less a turn, until grievance gathered in the meeting house has given the place resolve, which is slow. Somebody sent to live elsewhere mends it at once.${way}`,
+    explain: 'A place grows past what it holds together sooner than it gathers resolve. More settlements, not one great one, is how a charter grows.',
+    settlement: st.id, magnitude: st.colonists.length - limit, opens: 'settlement', choices,
+  })
+}
+
 /** A master working away from their trade while a place at it is open. */
 function masterMisplaced(s: GameState, lk: Look, out: Problem[]) {
   const st = lk.st
@@ -1186,13 +1215,13 @@ function suggestBuild(s: GameState, lk: Look): { id: BuildId; why: string } | nu
   const full = (Object.entries(lk.after) as [GoodId, number][]).find(([g, n]) => g !== 'food' && n >= lk.cap * 0.8)
   if (store && full) return { id: store, why: `the store is nearly full of ${full[0]}, and it holds ${C.buildings.storage[store.tier]} of each good` }
   const school = want('school')
-  if (school && st.colonists.some(c => c.standing === 'debtor' || c.standing === 'contracted')) return { id: school, why: 'a school teaches debtors and those under contract, who make less in a workshop' }
+  if (school && st.colonists.some(c => c.standing === 'debtor' || c.standing === 'contracted')) return { id: school, why: `a debtor makes ${C.labour.baseBuildingOutput - C.labour.standingPenalty.debtor} a turn in a workshop where a free hand makes ${C.labour.baseBuildingOutput}, and a school teaches them out of it one at a time` }
   const wharf = want('wharf')
-  if (wharf && st.buildings.wharf === 0) return { id: wharf, why: 'ships are built and mended at a wharf' }
+  if (wharf && st.buildings.wharf === 0) return { id: wharf, why: 'a second boat, built there, carries what one settlement has to another along the coast' }
   const sawmill = carpenter && carpenter.tier === 2 ? carpenter : null
   if (sawmill) return { id: sawmill, why: 'it makes frame faster than the carpenter\'s shop' }
   const works = want('works')
-  if (works && works.tier === 1) return { id: works, why: 'works are what hold a settlement when the Company comes for it' }
+  if (works && works.tier === 1) return { id: works, why: 'a wall is what turns a raid away, and one day the Company will come for the place' }
   const stable = want('stable')
   if (stable && st.stock.horses >= 2) return { id: stable, why: `it breeds ${C.buildings.stableHorseBonus} more horses a turn from the ${st.stock.horses} held here` }
   const press = want('press')
@@ -1261,7 +1290,7 @@ function school(s: GameState, lk: Look, out: Problem[]) {
   const elsewhere = next < 0 && wouldAssign(s, st, at).some((j, k) => !sameJob(j, st.colonists[at[k]].job))
   out.push({
     key: `schoolIdle:${st.id}`, group: 'schoolIdle', type: 4, title: `The ${bname} at ${st.name} has nobody to teach`,
-    body: next >= 0 ? `${cap(plural(teachers.length, 'teacher'))} and no one being taught. ${cap(person(st.colonists[next]))} ${doing(st, st.colonists[next])} could be.` : `Nobody here can be taught by ${teachers.length === 1 ? 'its teacher' : 'its teachers'}.`,
+    body: next >= 0 ? `${cap(plural(teachers.length, 'teacher'))} and no one being taught. ${cap(person(st.colonists[next]))} ${doing(st, st.colonists[next])} could be: they go on working while they learn, and make one more in any building after.` : `Nobody here can be taught by ${teachers.length === 1 ? 'its teacher' : 'its teachers'}.`,
     settlement: st.id, magnitude: 1, opens: 'school', short: 'Nobody to teach', line: 'school',
     choices: next >= 0 ? [{ label: 'Teach someone', action: { t: 'educate', settlement: st.id, colonist: next } }] : elsewhere ? [{ label: at.length === 1 ? 'Find the teacher other work' : 'Find the teachers other work', action: { t: 'autoAssign', settlement: st.id, only: at } }] : [],
   })
@@ -1344,7 +1373,7 @@ function orders(s: GameState, lk: Look, out: Problem[]) {
   if (inlandGoods.length) {
     const coast = s.settlements.filter(x => x.owner === 0 && x.id !== st.id && isCoastalSettlement(s, x)).sort((a, b) => dist(s.world.width, a.tile, st.tile) - dist(s.world.width, b.tile, st.tile))[0]
     unsat.push({
-      text: `it is inland, so the ${list(inlandGoods)} its orders would consign cannot reach the Company`,
+      text: `it is not beside the sea, so the ${list(inlandGoods)} its orders would consign cannot reach the Company`,
       fix: coast ? { label: `Ship surplus to ${coast.name}`, action: { t: 'setStandingOrder', settlement: st.id, rule: 'surplus', value: { threshold: st.orders.surplus.threshold, destination: { kind: 'ship', settlement: coast.id } } } }
         : { label: 'Hold surplus here', action: { t: 'setStandingOrder', settlement: st.id, rule: 'surplus', value: { threshold: st.orders.surplus.threshold, destination: { kind: 'hold' } } } },
     })
@@ -1469,6 +1498,7 @@ function checks(s: GameState, lk: Look): Problem[] {
   inputWasted(s, lk, out, frameStalled)
   workerWasted(s, lk, out, frameStalled)
   idle(s, lk, out)
+  crowding(s, lk, out)
   masterMisplaced(s, lk, out)
   school(s, lk, out)
   machineStarved(s, lk, out)

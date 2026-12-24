@@ -19,7 +19,7 @@ import { isArmed, isAfloat, isArmedShip } from './units'
 import { neighbours8, dist } from './worldgen'
 import { sellPrice } from './market'
 import { syncWorkedTiles } from './settlement'
-import { defaultJob } from './labour'
+import { defaultJob, makeColonist } from './labour'
 import { ensureDiplomacy, diplomacyOf, charterParty, crewParty, COMPANY, hasMet, remember, record, livesBy, inForce } from './ledger'
 import { crewWalkOut } from './crew'
 
@@ -215,7 +215,7 @@ function walkHome(s: GameState, tile: number) {
 export function becomeYours(s: GameState, st: Settlement, people: number) {
   const from = st.owner
   st.colonists = []
-  for (let i = 0; i < people; i++) st.colonists.push({ id: s.nextId++, standing: 'free', speciality: null, job: { kind: 'idle' }, arrived: s.turn })
+  for (let i = 0; i < people; i++) st.colonists.push(makeColonist(s, 'free'))
   st.abstractPop = 0
   st.seen = null
   st.orders.reviewed = false

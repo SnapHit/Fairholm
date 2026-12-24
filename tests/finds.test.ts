@@ -337,6 +337,10 @@ describe('what each choice does', () => {
     const who = home(a.s).colonists[people]
     expect(who.standing).toBe('free')
     expect(who.job.kind).not.toBe('idle')
+    // somebody with a name, a face and a trade, as everybody has, and the dispatch says who
+    expect(who.name).toBeTruthy()
+    expect(who.face).toBeDefined()
+    expect(a.s.dispatch.some(d => d.face === who.face && d.text.startsWith(`${who.name} has walked in from`))).toBe(true)
     expect(recordOf(a.s, charterParty(1)).lines.find(l => l.key === `find:${a.f.id}`)?.weight).toBe(C.finds.camp.taken)
     const b = at('camp')
     act(b.s, { t: 'find', find: b.f.id, choice: 'home' })

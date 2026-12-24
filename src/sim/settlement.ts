@@ -8,6 +8,7 @@ import { GOODS, emptyStock, emptyBuildings } from './state'
 import type { System } from './turn'
 import { tileYield, tileOffers, workerOutput, workableTiles, clerksRequired, buildingWorkers, defaultJob, makeColonist, foodBalance } from './labour'
 import { chance, next } from './rng'
+import { tradeHelps } from './people'
 import { SETTLEMENT_NAMES, neighbours8, dist } from './worldgen'
 
 export function storageCapacity(st: Settlement): number {
@@ -23,6 +24,23 @@ export function outputModifier(s: GameState, st: Settlement): number {
   const unresolved = st.colonists.length * (1 - Math.min(1, st.resolve))
   if (unresolved > difficultyOf(s.settings.difficulty).unresolvedThreshold) m -= C.grievance.unresolvedPenalty
   return m
+}
+
+/** Whether a settlement has, or with `extra` more people would have, more than it holds together:
+ *  past the charter's threshold, until grievance gathered there has given it resolve, everyone in it
+ *  makes less (`outputModifier`). */
+export function crowded(s: GameState, st: Settlement, extra = 0): boolean {
+  if (st.owner !== 0 || !C.flags.grievance) return false
+  return (st.colonists.length + extra) * (1 - Math.min(1, st.resolve)) > difficultyOf(s.settings.difficulty).unresolvedThreshold
+}
+
+/** Where somebody whose passage is paid in gold comes ashore: the Landing, unless one more there
+ *  would be more than it holds together, and then the settlement on a coast with the fewest people
+ *  that has room. A passage the player pays for never makes a place work worse (decision 318). */
+export function passageSettlement(s: GameState, landing: Settlement | null): Settlement | null {
+  if (!landing || !crowded(s, landing, 1)) return landing
+  const others = s.settlements.filter(st => st.owner === 0 && st !== landing && !st.occupied && isCoastalSettlement(s, st) && !crowded(s, st, 1))
+  return others.sort((a, b) => a.colonists.length - b.colonists.length)[0] ?? landing
 }
 
 /** The share of their output a settlement's people make: half while they are bitter, having been
@@ -169,7 +187,7 @@ export function ordersWords(s: GameState, st: Settlement): string {
   const p = st.orders.purpose
   const d = st.orders.surplus.destination
   const first = p === 'ask' ? 'it asks what each new arrival should do' : p === 'industry' ? 'new arrivals go to its workshops' : p === 'civic' ? 'new arrivals go to its meeting house' : `new arrivals are put on ${p} first`
-  const rest = d.kind === 'consign' ? 'sends the rest to the Company' : d.kind === 'ship' ? `sends the rest to ${s.settlements[d.settlement]?.name ?? 'another settlement'}` : d.kind === 'hold' ? 'holds the rest' : 'offers the rest to a people nearby'
+  const rest = d.kind === 'consign' ? `sends the rest to the Company, ${C.market.lotSize} at a time` : d.kind === 'ship' ? `sends the rest to ${s.settlements[d.settlement]?.name ?? 'another settlement'}` : d.kind === 'hold' ? 'holds the rest' : 'offers the rest to a people nearby'
   return `${first}, and it keeps ${st.orders.surplus.threshold} of each good and ${rest}`
 }
 
@@ -276,7 +294,7 @@ export function foundSettlement(s: GameState, tile: number, owner: number, colon
   // the first of the player's settlements begins as a settlement would: fed, cutting timber and
   // making frame of it, and only those left over on a crop (DECISIONS.md 290)
   if (owner === 0 && C.flags.guide && !s.settlements.some(x => x !== st && x.owner === 0)) openingJobs(s, st)
-  for (const c of colonists) if (c.job.kind === 'idle') c.job = defaultJob(s, st)
+  for (const c of colonists) if (c.job.kind === 'idle') c.job = defaultJob(s, st, c)
   return st
 }
 
@@ -301,17 +319,20 @@ function openingJobs(s: GameState, st: Settlement) {
   }
   // on the land a debtor's hands are as good as anyone's, so the least of them go there and the best
   // are kept for the shop
-  const least = () => idle().sort((a, b) => workerOutput(a, 'carpenter') - workerOutput(b, 'carpenter'))[0]
+  // (and whoever's trade the work was goes to it first: the farmhand to the field, the forester to the forest)
+  // (nobody is taken from a trade there is work for here to do another's)
+  const wanted = (c: Colonist, work?: TileGood) => (work && tradeHelps(c, work) ? 2 : 0) - (tradeHelps(c, 'carpenter') || (work !== 'timber' && tradeHelps(c, 'timber') && freeTile('timber') !== null) || (work !== 'food' && tradeHelps(c, 'food')) ? 1 : 0)
+  const least = (work?: TileGood) => idle().sort((a, b) => wanted(b, work) - wanted(a, work) || workerOutput(a, 'carpenter') - workerOutput(b, 'carpenter'))[0]
   const best = () => idle().sort((a, b) => workerOutput(b, 'carpenter') - workerOutput(a, 'carpenter'))[0]
   while (idle().length > 1 && foodBalance(s, st) < C.guide.foodSpare) {
     const t = freeTile('food')
     if (t === null) break
-    least().job = { kind: 'tile', tile: t, good: 'food' }
+    least('food').job = { kind: 'tile', tile: t, good: 'food' }
   }
   const forest = freeTile('timber')
   const shop = st.buildings.carpenter > 0 && st.stock.timber + (forest !== null ? 1 : 0) > 0
   // with two hands to spare the held timber is worked before any is cut; with three, both
-  if (forest !== null && idle().length > (shop ? 1 : 0)) least().job = { kind: 'tile', tile: forest, good: 'timber' }
+  if (forest !== null && idle().length > (shop ? 1 : 0)) least('timber').job = { kind: 'tile', tile: forest, good: 'timber' }
   if (shop) {
     const cut = st.colonists.some(c => c.job.kind === 'tile' && c.job.good === 'timber')
     // one is kept back for a crop where the ground has one; where it is food or forest, they do more in the shop
@@ -408,7 +429,7 @@ function consume(s: GameState, st: Settlement, food: number, ctx: TurnContext) {
         const lost = st.colonists.sort((a, b) => b.arrived - a.arrived)[0]
         st.colonists = st.colonists.filter(c => c !== lost)
         st.hunger = 0
-        ctx.log({ kind: 'loss', text: `${st.name} lost a colonist to hunger.`, why: 'Food eaten exceeded food grown for three turns and nothing was banked.', settlement: st.id })
+        ctx.log({ kind: 'loss', face: lost.face, text: `${st.name} lost ${lost.name ?? 'a colonist'} to hunger.`, why: 'Food eaten exceeded food grown for three turns and nothing was banked.', settlement: st.id })
       }
     }
   }
@@ -433,16 +454,16 @@ function consume(s: GameState, st: Settlement, food: number, ctx: TurnContext) {
 function grow(s: GameState, st: Settlement, ctx: TurnContext) {
   if (st.foodStore < C.labour.granaryThreshold) return
   st.foodStore -= C.labour.granaryThreshold
-  const born = makeColonist(s, 'free')
+  const born = makeColonist(s, 'free', null, { young: true })
   const rule = st.orders.growth
   if (rule.kind === 'send' && s.settlements[rule.settlement] && s.settlements[rule.settlement].owner === 0) {
     born.job = { kind: 'idle' }
     s.units.push({ id: s.nextId++, owner: 0, kind: 'colonist', tile: st.tile, quality: 'raw', moves: 0, cargo: {}, colonist: born, order: { kind: 'goto', tile: s.settlements[rule.settlement].tile }, path: [], damage: 0, progress: 0, since: {}, flagged: true, aboard: [] })
-    ctx.log({ kind: 'growth', text: `${st.name}: a child came of age and set out for ${s.settlements[rule.settlement].name}.`, settlement: st.id })
+    ctx.log({ kind: 'growth', face: born.face, text: `${st.name}: ${born.name ?? 'a child'} came of age and set out for ${s.settlements[rule.settlement].name}.`, settlement: st.id })
   } else {
-    born.job = defaultJob(s, st)
+    born.job = defaultJob(s, st, born)
     st.colonists.push(born)
-    ctx.log({ kind: 'growth', text: `${st.name}: a child came of age and joined the roster, owing nothing.`, why: 'Banked food reached the granary threshold.', settlement: st.id })
+    ctx.log({ kind: 'growth', face: born.face, text: `${st.name}: ${born.name ? `${born.name}, a child of the place,` : 'a child'} came of age and joined the roster, owing nothing.`, why: 'Banked food reached the granary threshold.', settlement: st.id })
     if (rule.kind === 'ask') st.conditions['growthAsk'] = st.conditions['growthAsk'] ?? s.turn
   }
 }

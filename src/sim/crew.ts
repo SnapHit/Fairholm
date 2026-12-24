@@ -26,7 +26,7 @@ import { dist, isLand } from './worldgen'
 import { sellPrice } from './market'
 import { unitAttack, isArmed, isAfloat } from './units'
 import { foundSettlement, foundingProblem, syncWorkedTiles } from './settlement'
-import { defaultJob } from './labour'
+import { defaultJob, makeColonist } from './labour'
 import { siteScore } from './autopilot'
 import {
   COMPANY, crewParty, charterParty, ensureDiplomacy, diplomacyOf, recordOf, record, hasMet, hasCard, remember, mark, marked, agree, agreementsWith,
@@ -198,7 +198,7 @@ export function strikeAt(s: GameState, p: PredecessorSettlement, what: keyof typ
     delete p.agentSince
     const home = nearestOwn(s, p.tile)
     if (home) {
-      const c: Colonist = { id: s.nextId++, standing: 'free', speciality: null, job: { kind: 'idle' }, arrived: s.turn }
+      const c: Colonist = makeColonist(s, 'free')
       home.colonists.push(c)
       c.job = defaultJob(s, home)
       syncWorkedTiles(s)
@@ -329,7 +329,7 @@ function becomeSettlement(s: GameState, p: PredecessorSettlement, people: Coloni
 
 function newPeople(s: GameState, n: number): Colonist[] {
   const out: Colonist[] = []
-  for (let i = 0; i < n; i++) out.push({ id: s.nextId++, standing: 'free', speciality: null, job: { kind: 'idle' }, arrived: s.turn })
+  for (let i = 0; i < n; i++) out.push(makeColonist(s, 'free'))
   return out
 }
 

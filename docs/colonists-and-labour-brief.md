@@ -48,6 +48,13 @@ haulage, scouting and improvement. Everything in section 3 is tuned to land near
 
 Four sources, three of which are slow. That slowness is the point.
 
+**Added 24 December 2026, for the first forty turns** (`docs/builds/first-forty-turns.md`, phase 2,
+`DECISIONS.md` 312, 315 and 320): a fifth source, for one year only. The lander carried the
+first of the player's people and the rest are asleep in the ship that brought them. One can be woken
+whenever the first settlement grows more food than it eats, the player choosing who, until the ship
+leaves twelve turns after the founding; each counts as a passage carried. And everybody, from any
+source, has a name, a face and a trade: what they did before, which adds one at that work.
+
 ### Birth
 
 A settlement accumulates surplus food. At the threshold it converts to a colonist and resets.
