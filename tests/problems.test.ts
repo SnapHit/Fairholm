@@ -856,7 +856,7 @@ describe('advice that is still right a few turns later', () => {
   })
 })
 
-// DECISIONS.md SHIP-7: past the charter's threshold a place that has gathered no resolve makes one less
+// DECISIONS.md 318: past the charter's threshold a place that has gathered no resolve makes one less
 // a head, and with the ship's sleepers that comes in the first year. It was silent
 describe('a place with more people than it holds together', () => {
   it('says so, by how much, and its fix sends somebody elsewhere or says why nobody can go', () => {

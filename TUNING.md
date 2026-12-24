@@ -50,7 +50,7 @@ over twenty worlds.
 
 ## The ship's year is too quick, too slow, or too generous
 
-Everything here is in `C.ship` and `C.people` (`DECISIONS.md` SHIP-1 to SHIP-10). Run
+Everything here is in `C.ship` and `C.people` (`DECISIONS.md` 312 to 321). Run
 `npx vite-node scripts/first-forty.ts` before and after, and the pace table for anything that brings
 people sooner: twenty five people must not come before a quarter of the game.
 

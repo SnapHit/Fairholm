@@ -509,7 +509,7 @@ function workersSheet(app: App, s: GameState, st: Settlement, idx: number): HTML
   if (!c) return app.renderQueue()
   const w = s.world.width
   const panel = h('div', { class: 'panel' }, heroHeader(app, personPicture(c, 'var(--hero-face)'), c.name ?? personTitle(c), h('span', { class: 'figs' }, 'now', nowFigure(s, st, c))))
-  // who they are: their standing, and what they did before with what it adds here (SHIP-4)
+  // who they are: their standing, and what they did before with what it adds here (decision 315)
   if (c.name) panel.append(h('p', { class: 'muted who-is' }, `${personTitle(c)}.${c.trade ? ` ${c.name.split(' ')[0]} ${tradeWords(c)}: ${addsHere(s, st, c).words}.` : ' Grew up here, and has no trade from before.'}`))
   const assign = (job: Colonist['job'], label: string) => { if (app.dispatch({ t: 'assignWorker', settlement: st.id, colonist: idx, job }, label)) app.back() }
   const options: { tile: number; good: TileGood; y: number; blocked: boolean; where: string }[] = []
@@ -683,7 +683,7 @@ function marketSheet(app: App, s: GameState, st: Settlement): HTMLElement {
     `${st.name}${loss > 0 ? ` · freight takes ${Math.round(loss * 100)}%` : ''}`,
     h('span', { class: 'charge', onClick: () => app.open({ kind: 'glossary', key: 'charge' }) }, h('b', {}, `${charge}%`), h('small', {}, 'charge'))))
   if (!ok.ok) panel.append(h('p', { class: 'warn' }, ok.reason ?? 'Cannot consign from here.'))
-  // while the ship is overhead it is its hold that takes what is sold, food as well (SHIP-2)
+  // while the ship is overhead it is its hold that takes what is sold, food as well (decision 313)
   const ship = overhead(s)
   if (ship && ok.ok) panel.append(h('p', { class: 'muted on-water ship-note' }, icon('ship', 'pill'), h('span', {}, `The ship overhead takes what you sell for the next ${plural(turnsLeft(s), 'turn')}, food as well, and pays at the end of the turn. Its hold is small: its price for a thing falls fast.`)))
   if (s.company.embargoed.length) panel.append(h('p', { class: 'warn' }, `Embargoed: ${s.company.embargoed.map(g => GOOD_NAMES[g].toLowerCase()).join(', ')}.`))
@@ -1261,7 +1261,7 @@ function dispatchSheet(app: App, s: GameState): HTMLElement {
       // a line that is somebody's doing is led by their face: the assessor's on the Company's cut
       // and its bounty, a director's on ships sent, a speaker's on wardens fielded
       const face = faceOf(s, d.party)
-      // and a line about one of the player's own people is led by theirs (SHIP-5)
+      // and a line about one of the player's own people is led by theirs (decision 316)
       const lead = face ? partyBadge(s, face) : d.face !== undefined ? facePicture(d.face, 'var(--row-figure-h)') : dispatchIcon(s, d.kind, d.text)
       const el = h('div', { class: 'card small-card ' + d.kind + (lead ? ' led' : '') + (face ? ' faced' : '') })
       const main = h('div', { class: 'card-main' })

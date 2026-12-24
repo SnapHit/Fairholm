@@ -947,7 +947,7 @@ describe('a machine player at war', () => {
   it('goes to war with an aim, takes a rival settlement by siege, chooses what happens to its people, makes peace, and still wins its own war', () => {
     // Each game is played on up to three worlds, and the machine must do all of it on one of them.
     // Until 24 December 2026 it was one named world a game. A whole game is a long chain of chances:
-    // with the ship's sleepers, trades and the hold (DECISIONS.md SHIP-1 to SHIP-9) the same machine on
+    // with the ship's sleepers, trades and the hold (DECISIONS.md 312 to 320) the same machine on
     // the same world is richer earlier, buys peace with it more often, and goes to war on a different
     // one. What is held is that it can: declare with an aim, take a place by siege, choose for its
     // people, make peace, and still win its own war

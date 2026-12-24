@@ -49,7 +49,7 @@ haulage, scouting and improvement. Everything in section 3 is tuned to land near
 Four sources, three of which are slow. That slowness is the point.
 
 **Added 24 December 2026, for the first forty turns** (`docs/builds/first-forty-turns.md`, phase 2,
-`DECISIONS.md` SHIP-1, SHIP-4 and SHIP-9): a fifth source, for one year only. The lander carried the
+`DECISIONS.md` 312, 315 and 320): a fifth source, for one year only. The lander carried the
 first of the player's people and the rest are asleep in the ship that brought them. One can be woken
 whenever the first settlement grows more food than it eats, the player choosing who, until the ship
 leaves twelve turns after the founding; each counts as a passage carried. And everybody, from any

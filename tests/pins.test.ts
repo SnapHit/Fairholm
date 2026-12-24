@@ -197,7 +197,7 @@ describe('turn loop pin', () => {
     // is sold, and the timber that spoils every turn is now one line that grows, not a line a turn
     // (DECISIONS.md 297). No formula moved. A player who chooses a building on the first turn, as
     // the first card asks, is who this is for: the pace table has the whole game's numbers
-    // Re-recorded on 24 December 2026 for phase 2 of the same build (DECISIONS.md SHIP-1 to SHIP-9): the
+    // Re-recorded on 24 December 2026 for phase 2 of the same build (DECISIONS.md 312 to 320): the
     // lander's decking is 12 frame (frame 100 to 112); everybody has a trade, which adds one to what
     // they make at that work, so the one cutting timber or growing here makes more and the standing
     // orders have a surplus to sell again (gold 40 to 299, word 0 to 6.1, passages 0 to 1, pop 3 to

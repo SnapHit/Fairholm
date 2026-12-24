@@ -71,14 +71,14 @@ interface Rung {
   /** How far along it is, where that helps: "flax 14 of 25". */
   progress?(s: GameState): string | null
   /** What brings it about, or why it stands still and what would move it, in a few words the goal
-   *  line can carry: a goal always has a way to it (SHIP-3). */
+   *  line can carry: a goal always has a way to it (decision 314). */
   how?(s: GameState): string | null
   /** Whether it is met, from the state as it stands. */
   done(s: GameState): boolean
   /** Whether it can be worked toward at all now. A rung that is not is passed over. */
   open(s: GameState): boolean
   /** Whether it is only waiting its turn: not open yet, and going to be. The opening is still led
-   *  while one of its rungs is, or the hand over would come in a quiet turn before it (SHIP-10). */
+   *  while one of its rungs is, or the hand over would come in a quiet turn before it (decision 321). */
   soon?(s: GameState): boolean
   /** What there is for the player to do about it now, or null while it is under way by itself. */
   step(s: GameState): StepSpec | null
@@ -152,7 +152,7 @@ function asleep(s: GameState): number {
 }
 
 /** Whether the ground the second settlement would be sent to is of another kind than the first's,
- *  so that the goal says "different ground" only where the map will mark some (SHIP-8). */
+ *  so that the goal says "different ground" only where the map will mark some (decision 319). */
 function secondDiffers(s: GameState): boolean {
   const st = home(s)
   if (!st) return true
@@ -269,7 +269,7 @@ const RUNGS: Rung[] = [
   },
   {
     // while the ship is overhead somebody new is somebody woken: the first lesson in how people come
-    // (SHIP-1). With no ship, in a game from before it or after it has gone, it is a passage
+    // (decision 312). With no ship, in a game from before it or after it has gone, it is a passage
     id: 'newcomer',
     goal: s => { const n = asleep(s); return n ? `Wake one of the ${n} asleep in the ship` : 'Bring out somebody new' },
     why: s => asleep(s)
@@ -300,7 +300,7 @@ const RUNGS: Rung[] = [
     },
   },
   {
-    // the first cargo is what there is to send (SHIP-2): a hold of twenty five stood at "flax 10 of 25"
+    // the first cargo is what there is to send (decision 313): a hold of twenty five stood at "flax 10 of 25"
     // for turns on end, and on ground with no crop there was no cargo at all. While the ship is
     // overhead it takes food and timber too, and pays at the end of the turn
     id: 'cargo',
@@ -637,7 +637,7 @@ export function ladder(s: GameState): { id: GoalId; words: string; state: 'met' 
 export function led(s: GameState): boolean {
   if (!ladderOn(s)) return false
   // and while anybody is still asleep in the ship: who to wake is the orange button's to offer until
-  // the last of them is down or gone, or somebody who presses only that would leave them aboard (SHIP-10)
+  // the last of them is down or gone, or somebody who presses only that would leave them aboard (decision 321)
   if (asleep(s) > 0) return true
   return RUNGS.slice(0, C.guide.openingRungs).some(r => !reached(s, r.id) && !r.done(s) && (r.open(s) || !!r.soon?.(s)))
 }
@@ -766,7 +766,7 @@ export function noteGoals(s: GameState, ctx: TurnContext | null, turnEnded = fal
   if (!C.flags.guide) return
   const first = s.goals === undefined
   const goals = s.goals ?? (s.goals = {})
-  // a goal that is set aside says so (SHIP-3): once a turn, the goal the line was on is looked at
+  // a goal that is set aside says so (decision 314): once a turn, the goal the line was on is looked at
   // again, and where it has given way unmet to an earlier one, or cannot be gone on with, one line
   // says which and what comes first. Until 24 December 2026 "Grow The Landing to 8 people" vanished
   // at four of eight and nothing said why

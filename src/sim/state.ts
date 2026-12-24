@@ -87,7 +87,7 @@ export interface Colonist {
   speciality: Speciality | null
   job: Job
   arrived: number              // turn
-  /** Who they are (src/sim/people.ts, SHIP-4): a name, the face they are painted with, by its place
+  /** Who they are (src/sim/people.ts, 315): a name, the face they are painted with, by its place
    *  in the table of faces, and what they did before, which adds one to what they make at that work.
    *  All three absent in a game saved before 24 December 2026, and given when it is loaded, worked
    *  out from the seed and the order of their numbers so that they never change. A child who came of
@@ -101,7 +101,7 @@ export interface Colonist {
 export type TradeId = 'farmhand' | 'forester' | 'joiner' | 'grower' | 'weaver' | 'ropemaker' | 'dyer' | 'distiller' | 'stockman' | 'miner' | 'smelter' | 'toolmaker'
 
 /** The ship that brought the player, still overhead for a year after the first founding
- *  (src/sim/ship.ts, SHIP-1). */
+ *  (src/sim/ship.ts, 312). */
 export interface Ship {
   /** The turn it leaves. */
   until: number

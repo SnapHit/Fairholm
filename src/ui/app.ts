@@ -555,7 +555,7 @@ export class App {
     this.tellTurn()
   }
 
-  /** What a turn brought that is worth a moment of its own, where the toast stands (SHIP-5): what
+  /** What a turn brought that is worth a moment of its own, where the toast stands (decision 316): what
    *  the Company's cut is all for, the first time it is taken; the ship's leaving; or somebody who
    *  arrived, with their face and what they did before. One at most, the first of those. */
   private tellTurn() {
@@ -1891,7 +1891,7 @@ export class App {
     this.hud.append(
       // the goal the player is on, and how far along it is where that helps (src/sim/guide.ts)
       // where there is nothing to tap for it this turn it says what brings it about, so a goal that
-      // stands still is never a line with a number and no way to it (SHIP-3)
+      // stands still is never a line with a number and no way to it (decision 314)
       // (the line is three lines at the most, about `GOAL_LINE_CHARS` letters on the narrowest phone
       // and more on a wider one: the way is said where it fits, and is on the goal's sheet where it
       // does not; and the ship's leaving, which cannot wait, goes first where it would be cut off)
@@ -1906,7 +1906,7 @@ export class App {
         h('span', { class: 'clock' },
           h('button', { class: 'menu', type: 'button', 'aria-label': 'menu', onClick: () => this.open({ kind: 'menu' }) }, '⋯'),
           figure('turn', SEASON_ICONS[season(s.turn)], `Turn ${s.turn}`, `Turn ${s.turn}, ${SEASON_NAMES[season(s.turn)]}`),
-          // the ship overhead and the turns it has left, by the turn: a tap says what it means (SHIP-1)
+          // the ship overhead and the turns it has left, by the turn: a tap says what it means (decision 312)
           ship ? h('span', { class: 'term fig ship' + (shipLeft <= C.ship.warns ? ' leaving' : ''), role: 'button', 'aria-label': `The ship overhead leaves in ${plural(shipLeft, 'turn')}, with ${ship.asleep.length} asleep aboard`, onClick: () => this.open({ kind: 'glossary', key: 'ship' }) }, icon('ship', 'hud'), h('span', { class: 'u' }, String(shipLeft))) : null,
           h('span', { class: 'when muted' }, `year ${year(s.turn)}, ${SEASON_NAMES[season(s.turn)]}`),
         ),

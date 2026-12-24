@@ -6356,9 +6356,9 @@ is never the same twice, the phrase's rules, and the save.
 
 Built from `docs/builds/first-forty-turns.md` section 6, with the three passages added to it that
 day after phase 1's testers (`docs/builds/first-forty-turns/testers-1-lead.md`). The decisions are
-headed SHIP-1 to SHIP-10 and are numbered when the phase merges. The gate's table is in SHIP-10.
+headed 312 to 321 and are numbered when the phase merges. The gate's table is in 321.
 
-### SHIP-1. The ship stays a year, with its sleepers
+### 312. The ship stays a year, with its sleepers
 
 **What.** `src/sim/ship.ts`, behind `C.flags.ship`. The ship is made when the first settlement is
 founded (`raiseShip`) and stays `C.ship.stays` turns, twelve. Asleep aboard are four people on
@@ -6381,7 +6381,7 @@ the second settlement), never a better and a worse.
 ship would then have been the same lever as the granary. Or all of them at once, which is four
 arrivals nobody chose. The cradle is the reason a settler would recognise for one at a time.
 
-### SHIP-2. The hold pays the same turn, takes food and timber, and its price falls where it is seen
+### 313. The hold pays the same turn, takes food and timber, and its price falls where it is seen
 
 What is consigned while the ship is overhead is paid at the end of that turn (`C.ship.holdPays`), by
 the Company's own market and at its price. Two things the brief did not have:
@@ -6404,7 +6404,7 @@ The first cargo is what there is to send (`C.ship.cargo`, ten, up to a lot), not
 five that stood at "flax 10 of 25". After the first, the hold's own card offers again whenever ten
 of something can be spared, and never within two turns of the last.
 
-### SHIP-3. A goal always has a way to it, the purse always has an offer, and what it is all for
+### 314. A goal always has a way to it, the purse always has an offer, and what it is all for
 
 - **Every goal says what brings it about** (`how` on a rung, shown in the goal line where there is
   nothing to tap for it, and on its sheet): "the carpenters make 3 frame a turn", "the next can be
@@ -6420,7 +6420,7 @@ of something can be spared, and never within two turns of the last.
   pays the first cargo: "The Company kept 1 of it: you owe it for your passage here, and the game is
   to grow strong enough, one day, to stop paying." It stands where the toast does that turn
 
-### SHIP-4. Names and trades
+### 315. Names and trades
 
 `src/sim/people.ts`, behind `C.flags.people`. Everybody is made by `makeColonist`, whoever they are
 and however they come, so everybody has a name, a face and a trade; phase 3's cold camp joins here.
@@ -6435,7 +6435,7 @@ a game saved before names is given the same ones every time it loads (`namePeopl
 their numbers). `SCHEMA_VERSION` and `WORLDGEN_VERSION` have not moved: every new field is optional.
 Neither stream of the game's randomness is drawn from.
 
-### SHIP-5. Faces
+### 316. Faces
 
 Twelve, each with eight first names of its own that suit it, and sixty one surnames from everywhere,
 since the ship took anyone who would sign. Each new person has the face used least so far, the order
@@ -6449,14 +6449,14 @@ until the painting has come and for good if it never does. A face is shown where
 (who to wake, who to equip, who to put to work), arrives (where the toast stands), in a settlement's
 people, on their own sheet and on their lines in the dispatch. Never on the map.
 
-### SHIP-6. The lander's decking is the first frame
+### 317. The lander's decking is the first frame
 
 A settlement founded from the lander begins with twelve frame (`C.ship.landerFrame`), so the first
 building stands at turn 5 where it stood at 9. Tried and taken out: a capsule's shell of frame with
 each sleeper, which put the first building at turn 2 on top of the first arrival, and a cheaper
 first tier (24 and 20 frame for 30), which changed nothing after the first year.
 
-### SHIP-7. A place with more people than it holds together says so
+### 318. A place with more people than it holds together says so
 
 **This is what the brief did not see.** Past the charter's threshold (eight on generous terms, six
 on standard) a settlement that has gathered no resolve makes one less a head, and a debtor in a
@@ -6470,13 +6470,13 @@ that fills, it was reached at turn 11, silently: a linen shop took twenty one tu
 - somebody sent on foot to a settlement joins it on arriving (`comeHome` in `src/sim/orders.ts`). A
   child sent on under a growth rule used to stand outside it and wait for orders
 
-### SHIP-8. The second settlement is marked on different ground, or the goal does not say so
+### 319. The second settlement is marked on different ground, or the goal does not say so
 
 For the player's second settlement, ground that gives something the first does not counts for more
 (`C.autopilot.differentBonus`, in `bestSites` where it marks what the player is shown). Where no
 such ground has been seen the goal reads "Found a second settlement", and says why.
 
-### SHIP-9. Somebody woken is a passage carried
+### 320. Somebody woken is a passage carried
 
 Each waking counts as a passage, so Word's price for the next rises as after any other (44 for the
 first after three wakings, where it was 20). The price in gold does not count them: the purse buys
@@ -6497,7 +6497,7 @@ differently. The windows of the pace table, which are what the brief holds, held
 machine on small: tier two at 17 per cent of the game (25 before; the window is by 45), twenty five
 people at 28 (43; from 25 to 65), the declaration open at 74 (66; from 50 to 80).
 
-### SHIP-10. The opening in step with the ship, the gate, and what did not work as the brief assumed
+### 321. The opening in step with the ship, the gate, and what did not work as the brief assumed
 
 - The second settlement is not asked for before the eighth turn (`C.guide.secondAfter`), the opening
   stays led while one of its goals is only waiting its turn and while anybody is asleep aboard, and
@@ -6534,8 +6534,8 @@ people at 28 (43; from 25 to 65), the declaration open at 74 (66; from 50 to 80)
 - **Three kinds of card by turn five cannot hold with two things added to the first turns.** Who to
   wake and what to send are those turns' decisions, which is what the testers asked for. One new
   kind a turn at the most is what the test holds now
-- **A hold of one crop does not walk its price down** (SHIP-2), and **four more people early reach
-  the place where a settlement works worse** (SHIP-7)
+- **A hold of one crop does not walk its price down** (decision 313), and **four more people early reach
+  the place where a settlement works worse** (decision 318)
 - **The hand over is at about turn 11 now**, two turns sooner. From there the orange button is End
   turn, and a player who presses only that leaves "Nothing in the build order" standing for ten
   turns. Neither tester minded the moment in phase 1. They should be watched across it again

@@ -146,7 +146,7 @@ These are finished and might be wrong. Unfinished things are in the README and a
 ### The first forty turns, phase 2 (24 December 2026)
 
 - **Something new every four turns is not met after the ship's year.** 23 quiet turns of 41 against
-  a gate of 20, and a longest wait of 5 against 4 (`DECISIONS.md` SHIP-10). The ship fills turns 0
+  a gate of 20, and a longest wait of 5 against 4 (`DECISIONS.md` 321). The ship fills turns 0
   to 12; nothing in this phase fills 13 to 40, and phase 3's finds are what is expected to
 - **Nobody has chosen who to wake with a finger.** The three offered are three kinds of help by
   construction (`sleeperTrades`), and no person has said whether it feels like a choice or a quiz.
@@ -154,7 +154,7 @@ These are finished and might be wrong. Unfinished things are in the README and a
 - **The hold is a second price rule.** `C.ship.holdWeight` presses twice as hard while the ship is
   overhead, so a crop sold hard in the first year is cheap for a season after. That is the lesson,
   and it may also read as being punished for doing what the card said
-- **A crowded place was silent for the whole of the game before this** and is a card now (SHIP-7).
+- **A crowded place was silent for the whole of the game before this** and is a card now (decision 318).
   Its fix sends somebody away, which is right and may feel like a rebuke the turn after the game
   gave them the people. The threshold itself has never been tuned at the table
 - **Trades moved every pin a little.** One more a turn at the work somebody knew is small, and it

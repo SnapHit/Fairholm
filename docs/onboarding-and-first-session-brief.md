@@ -213,7 +213,7 @@ lesson they will not retain past the next screen.
 ## 5. The curriculum
 
 **Changed 24 December 2026, for the first forty turns** (`docs/builds/first-forty-turns.md`, phase 2,
-`DECISIONS.md` SHIP-1 to SHIP-10): dumping is learned by the first cargo, at about turn 2, because the
+`DECISIONS.md` 312 to 321): dumping is learned by the first cargo, at about turn 2, because the
 ship overhead pays the same turn and its hold is small, and a second settlement is founded at about
 turn 10, not by 50 to 90. How people come is taught in the ship's year: there are people asleep
 aboard, food to spare lets one more come down, and the ship leaves.

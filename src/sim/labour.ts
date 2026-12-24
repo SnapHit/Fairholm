@@ -35,7 +35,7 @@ export function tileOffers(t: Tile): TileGood[] {
 }
 
 /** Yield of one tile for one good, with all modifiers. A master of the good doubles it, and somebody
- *  whose trade it was makes one more (SHIP-4). */
+ *  whose trade it was makes one more (decision 315). */
 export function tileYield(s: GameState, tileIdx: number, good: TileGood, worker: Colonist | null): number {
   const t = s.world.tiles[tileIdx]
   const base = C.terrain.yields[t.terrain]
@@ -73,7 +73,7 @@ export function tileYield(s: GameState, tileIdx: number, good: TileGood, worker:
 /** Output of one building worker per turn, before tier multiplier. */
 export function workerOutput(worker: Colonist, line: BuildingLine): number {
   const base = C.labour.baseBuildingOutput
-  // what they did before adds one, whatever their standing (SHIP-4)
+  // what they did before adds one, whatever their standing (decision 315)
   const trade = tradeHelps(worker, line) ? C.people.tradeBonus : 0
   if (worker.standing === 'master') return (worker.speciality === line ? base * C.labour.masterMultiplier : base) + trade
   return Math.max(0, base - C.labour.standingPenalty[worker.standing]) + trade
@@ -103,7 +103,7 @@ export function passageCost(s: GameState): number {
 export function goldPassageCost(s: GameState): number {
   const ch = s.charters[0]
   // (those woken in the ship are passages the Company has carried, and Word is dearer for them, but
-  // the price in gold begins where it always did: the purse buys its first passage at the base, SHIP-9)
+  // the price in gold begins where it always did: the purse buys its first passage at the base, 320)
   let cost = C.labour.goldPassageBase + Math.max(0, ch.passages - (s.ship?.woken ?? 0)) * C.labour.goldPassageStep
   if (ch.signatories.includes(11)) cost = Math.round(cost * C.grievance.signatoryPassageDiscount)
   return cost
@@ -126,7 +126,7 @@ export function landingSettlement(s: GameState): Settlement | null {
 
 /** Everybody is made here, whoever they are and however they come: down in the lander, woken in
  *  the ship, by passage, by coming of age, by joining from the Crew or a rival, or out of a cold
- *  camp. So everybody has a name, a face and a trade (src/sim/people.ts, SHIP-4). `young` is a child
+ *  camp. So everybody has a name, a face and a trade (src/sim/people.ts, 315). `young` is a child
  *  of the place come of age: a young face, and no trade. */
 export function makeColonist(s: GameState, standing: Standing, speciality: Speciality | null = null, opts: { young?: boolean } = {}): Colonist {
   const c: Colonist = { id: s.nextId++, standing, speciality, job: { kind: 'idle' }, arrived: s.turn }
@@ -190,7 +190,7 @@ export function defaultJob(s: GameState, st: Settlement, who?: Colonist): Coloni
   const fed = foodBalance(s, st)
   if (fed < C.labour.eats) { const j = want('food'); if (j) return j }
   // then their own trade, where there is the work for it here: ground that grows what they grew, or
-  // the workshop they worked in with a place free and something to work (SHIP-4)
+  // the workshop they worked in with a place free and something to work (decision 315)
   if (who?.trade && C.flags.people) for (const work of TRADES[who.trade].works) {
     const def = (C.buildings.lines as Record<string, { input: GoodId | null } | undefined>)[work]
     if (!def) { if (work === 'food' && fed >= C.labour.eats * C.people.fedEnough) continue; const j = want(work as TileGood); if (j) return j; continue }
@@ -279,7 +279,7 @@ export const labourSystem: System = {
       s.company.payments = s.company.payments.filter(p => p.due > s.turn)
       const hold = due.every(p => p.hold)
       const cut = Math.round(due.reduce((n, p) => n + (p.cut ?? 0), 0))
-      // what it is all for, said once, the first time the Company takes its cut (SHIP-3)
+      // what it is all for, said once, the first time the Company takes its cut (decision 314)
       const first = C.flags.ship && cut > 0 && !ch.explained['owed']
       if (first) ch.explained['owed'] = true
       if (gold > 0) ctx.log({ kind: 'company', text: `${hold ? `The ship paid ${Math.round(gold)} gold for what you sent up.` : `Payment landed: ${Math.round(gold)} gold for consigned freight.`}${first ? ` The Company kept ${cut} of it: you owe it for your passage here, and the game is to grow strong enough, one day, to stop paying.` : ''}`, why: hold ? 'What goes up to the ship while it is overhead is paid at the end of the turn. After it leaves, freight is paid when it has crossed.' : 'Consignments are paid when the crossing completes.' })

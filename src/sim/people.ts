@@ -1,4 +1,4 @@
-// People, not bodies. docs/builds/first-forty-turns.md section 6, SHIP-4 and SHIP-5 in DECISIONS.md.
+// People, not bodies. docs/builds/first-forty-turns.md section 6, 315 and 316 in DECISIONS.md.
 //
 // Everybody has a name, a face and a trade: what they did before they signed. The ship took anyone
 // who would sign, so a first name and a surname need not come from the same place; but a name has to

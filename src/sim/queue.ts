@@ -146,7 +146,7 @@ export function bulkFix(g: QueueGroup): { label: string; keys: string[]; same: s
 /** Chances that stay for as long as they can be taken, where others lapse after two turns: the
  *  ship's (who to wake, its hold, its leaving), a passage the purse can pay for, and the card of a
  *  goal past the opening while there is something to do about it: a goal always has a way to it,
- *  and "madder 20 of 25" stood in the line for twenty turns after its card had lapsed (SHIP-3). */
+ *  and "madder 20 of 25" stood in the line for twenty turns after its card had lapsed (decision 314). */
 const STAYS = new Set(['wake', 'hold', 'shipLeaving', 'passage', 'aim'])
 
 export function deriveQueue(s: GameState, systems: System[]): DerivedQueue {

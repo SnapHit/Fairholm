@@ -1,5 +1,5 @@
 // The ship overhead and the people in it. docs/builds/first-forty-turns.md section 6, DECISIONS.md
-// SHIP-1 to SHIP-10: the hold that pays the turn it is filled and takes food, the sleepers woken one
+// 312 to 321: the hold that pays the turn it is filled and takes food, the sleepers woken one
 // at a time while there is food to spare, the leaving; names, faces and trades, and a game saved
 // before any of them; and a place with more people than it holds together.
 

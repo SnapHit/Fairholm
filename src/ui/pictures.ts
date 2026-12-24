@@ -150,7 +150,7 @@ export function unitPicture(kind: UnitKind, person: string): HTMLElement {
 /** A colonist standing in a box of their own, for a list of people: the figure `height` tall on its
  *  feet at the foot of the box, with its standing as chevrons beside them. */
 export function personPicture(c: Colonist, height: string, cls = ''): HTMLElement {
-  // somebody with a face is shown by it, their standing as chevrons at its foot (SHIP-5)
+  // somebody with a face is shown by it, their standing as chevrons at its foot (decision 316)
   if (c.face !== undefined) {
     const faced = h('span', { class: 'pic-box person faced' + (cls ? ' ' + cls : '') }, facePicture(c.face, height))
     const n = standingLevel(c)

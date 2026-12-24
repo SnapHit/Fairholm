@@ -126,7 +126,7 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
     if (lineCrossedAt(s, i)) continue
     // ground nobody has seen is a guess; a settler walking to it sees it on the way
     // for the player's second settlement, ground of another kind than the first's counts for more:
-    // the goal asks for different ground, and the place marked used to be next door (SHIP-8)
+    // the goal asks for different ground, and the place marked used to be next door (decision 319)
     const other = second !== null && differs(s, second, i) ? C.autopilot.differentBonus : 0
     const score = siteScore(s, i) + (isCoastal(w, h, tiles, i) ? C.autopilot.coastalSiteBonus : 0) - d - (t.explored ? 0 : C.autopilot.unseenSitePenalty) + other
     found.push({ i, score })

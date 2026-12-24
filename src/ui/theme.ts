@@ -129,7 +129,7 @@ export const RUN_SUMMARY_MS = 7000
 /** A phone narrower than this is a narrow one: a card's two actions and End turn sit closer on it. */
 export const NARROW_PX = 360
 /** The goal line at the top is three lines at the most: about this many letters on the narrowest phone
- *  the game is laid out for, which is this wide, and more in step on a wider one (SHIP-3). */
+ *  the game is laid out for, which is this wide, and more in step on a wider one (decision 314). */
 export const GOAL_LINE_CHARS = 78
 export const NARROWEST_PX = 320
 /** How long a goal met stays in the toast's place, with its tick. */

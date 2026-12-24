@@ -1,4 +1,4 @@
-// The ship overhead. docs/builds/first-forty-turns.md section 6, DECISIONS.md SHIP-1 to SHIP-3.
+// The ship overhead. docs/builds/first-forty-turns.md section 6, DECISIONS.md 312 to 314.
 //
 // The vessel that brought the player holds off the planet, and nobody sees it land (setting brief
 // section 7). For a year after the first founding it is still up there, and three things follow:
@@ -73,7 +73,7 @@ export function raiseShip(s: GameState, st: Settlement, ctx: TurnContext | null)
     asleep.push(c)
   }
   s.ship = { until: s.turn + C.ship.stays, asleep, coming: [], woke: null, woken: 0, sent: null }
-  // the lander's own decking is the first frame the settlement has (SHIP-6)
+  // the lander's own decking is the first frame the settlement has (decision 317)
   st.frame += C.ship.landerFrame
   if (ctx) ctx.log({ kind: 'event', text: `The ship that brought you is still overhead, and will be for ${C.ship.stays} turns. ${n === 1 ? 'One more of your people is' : `${n} more of your people are`} asleep aboard: food to spare at ${st.name} lets one be woken and brought down. Its hold takes what you can spare and pays the same turn.`, why: 'It is provisioning for the crossing home. Whoever is still asleep when it leaves goes home with it.', settlement: st.id })
 }
@@ -111,7 +111,7 @@ export function wake(s: GameState, id: number, ctx: TurnContext | null) {
   ship.woken++
   // somebody woken is a passage the Company has carried, and the next is dearer for it as after any
   // other: what comes quickly does not come cheaply, and twenty five people come no sooner than
-  // they did (SHIP-9)
+  // they did (decision 320)
   s.charters[0].passages++
   if (ctx) ctx.log({ kind: 'growth', face: c.face, text: `${nameOf(c)} is being woken aboard the ship, and comes down next turn.`, why: `The ship keeps one cradle warm at a time: the next can be woken in ${C.ship.thaw} turns, while there is food to spare.` })
 }
@@ -230,7 +230,7 @@ export const shipSystem: System = {
       }
     }
     // the purse pays for something as soon as it is full enough, and the offer stays while it can be
-    // paid for (SHIP-3): a passage, once nobody is left to wake for nothing
+    // paid for (decision 314): a passage, once nobody is left to wake for nothing
     const cost = goldPassageCost(s)
     const dest = passageSettlement(s, landingSettlement(s))
     // (never where one more would be more than the place holds together: its own card says that)

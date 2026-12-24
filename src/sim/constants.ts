@@ -545,7 +545,7 @@ export const C = {
     /** A site nobody has seen yet scores this much less than one in known ground. */
     unseenSitePenalty: 5,
     /** For the player's second settlement, ground that gives something the first does not counts
-     *  this much more, where a good on it gives at least this much a turn (SHIP-8). */
+     *  this much more, where a good on it gives at least this much a turn (decision 319). */
     differentBonus: 8,
     differentYield: 2,
     /** A sally is made at these odds or better: against a siege train, and against anything else. */
@@ -1052,7 +1052,7 @@ export const C = {
     /** The first signatory is a goal once the charter has this many people. */
     causePeople: 12,
     /** And never sooner than this many turns after founding: the ship's sleepers and its hold are
-     *  the news of the first turns, and a second place is the news after them (SHIP-10). */
+     *  the news of the first turns, and a second place is the news after them (decision 321). */
     secondAfter: 7,
     /** Ore worth a goal: a tile that gives this much, which marsh does not. */
     oreWorth: 3,
@@ -1061,7 +1061,7 @@ export const C = {
   },
 
   // -------------------------------------------------------------------------------------------
-  // The ship overhead (docs/builds/first-forty-turns.md section 6, DECISIONS.md SHIP-1 to SHIP-3):
+  // The ship overhead (docs/builds/first-forty-turns.md section 6, DECISIONS.md 312 to 314):
   // the vessel that brought the player stays a year after the first founding, with a hold that pays
   // the turn it is filled and the rest of the passengers asleep aboard
   // -------------------------------------------------------------------------------------------
@@ -1102,7 +1102,7 @@ export const C = {
   },
 
   // -------------------------------------------------------------------------------------------
-  // People (docs/builds/first-forty-turns.md section 6, DECISIONS.md SHIP-4): names, faces, trades
+  // People (docs/builds/first-forty-turns.md section 6, DECISIONS.md 315): names, faces, trades
   // -------------------------------------------------------------------------------------------
   people: {
     /** What a trade adds to what its holder makes at that work, each turn, whatever their standing. */

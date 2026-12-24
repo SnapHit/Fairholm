@@ -190,7 +190,7 @@ export function cargoGood(s: GameState, st: Settlement): { good: GoodId; held: n
   }
   // while the ship is overhead it takes food and timber too, what can be spared of them: so there is
   // always something to send, and a place with no crop has its first cargo as soon as one with a
-  // crop does (SHIP-2). Whatever is worth most is what goes
+  // crop does (decision 313). Whatever is worth most is what goes
   if (overhead(s)) {
     const worth = (c: { good: GoodId; held: number }) => c.held * s.market.tables[0][c.good].price
     for (const g of ['food', 'timber'] as const) {

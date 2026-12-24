@@ -958,7 +958,7 @@ function idle(s: GameState, lk: Look, out: Problem[]) {
   })
 }
 
-/** More people than a place holds together (SHIP-7): past the charter's threshold, until grievance
+/** More people than a place holds together (decision 318): past the charter's threshold, until grievance
  *  gathered there has given it resolve, everyone in it makes one less, and with the ship's sleepers
  *  and a full purse that comes in the first year, where nothing said so. The fix is somebody sent
  *  out: to found, where ground fit for it has been seen and nobody is on the way already, else to

@@ -36,7 +36,7 @@ export function crowded(s: GameState, st: Settlement, extra = 0): boolean {
 
 /** Where somebody whose passage is paid in gold comes ashore: the Landing, unless one more there
  *  would be more than it holds together, and then the settlement on a coast with the fewest people
- *  that has room. A passage the player pays for never makes a place work worse (SHIP-7). */
+ *  that has room. A passage the player pays for never makes a place work worse (decision 318). */
 export function passageSettlement(s: GameState, landing: Settlement | null): Settlement | null {
   if (!landing || !crowded(s, landing, 1)) return landing
   const others = s.settlements.filter(st => st.owner === 0 && st !== landing && !st.occupied && isCoastalSettlement(s, st) && !crowded(s, st, 1))

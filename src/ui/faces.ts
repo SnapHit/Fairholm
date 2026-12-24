@@ -1,4 +1,4 @@
-// The settlers' faces (docs/builds/first-forty-turns.md section 6, SHIP-5): one table from a face's
+// The settlers' faces (docs/builds/first-forty-turns.md section 6, 316): one table from a face's
 // number to its painting, and the one place a face is drawn. The paintings are packed small by
 // scripts/pack-settlers.py into public/settlers and fetched only when a sheet first shows one, so
 // none is in the first payload. Whoever stands in for a face that cannot be loaded, or has not come

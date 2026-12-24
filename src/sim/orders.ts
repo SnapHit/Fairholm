@@ -174,7 +174,7 @@ function runHaul(s: GameState, u: Unit, ctx: TurnContext) {
 /** Somebody sent on foot to one of the player's settlements joins it when they get there, as one
  *  walked there by hand does. Until 24 December 2026 one sent by a standing order, a child of age
  *  sent on under a growth rule or somebody sent away from a crowded place, stood outside it and
- *  waited for orders (SHIP-7). */
+ *  waited for orders (decision 318). */
 function comeHome(s: GameState, u: Unit) {
   if (u.kind !== 'colonist' || !u.colonist) return
   const st = s.settlements.find(x => x.tile === u.tile && x.owner === 0 && !x.occupied)

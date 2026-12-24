@@ -105,7 +105,7 @@ or stuck ever is. A new early card says which goal it belongs to there, and `tes
 ## The ship overhead, and people
 
 The ship that brought the player stays twelve turns after the first founding (`src/sim/ship.ts`,
-`DECISIONS.md` SHIP-1 to SHIP-10). Until it leaves, what is consigned is paid at the end of the turn,
+`DECISIONS.md` 312 to 321). Until it leaves, what is consigned is paid at the end of the turn,
 food and timber as well, and its sleepers can be woken one at a time while the Landing grows food to
 spare: **the player chooses who**. Everybody is made by `makeColonist` in `src/sim/labour.ts`, and
 nowhere else, so everybody has a name, a face and a trade (`src/sim/people.ts`); a trade adds one at

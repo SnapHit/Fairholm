@@ -1039,7 +1039,7 @@ describe('take or trade, by two machine players', () => {
     const env: Record<string, string | undefined> = (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
     const sizes = (env.ROADS_SIZES?.split(',') as MapSize[] | undefined) ?? ['small', 'standard']
     // (roads4 for roads3 since 24 December 2026: on standard the taker declared on turn 460 of 480 in that
-    // thin world, and with the ship's year, DECISIONS.md SHIP-1 to SHIP-9, a few turns after the game ends.
+    // thin world, and with the ship's year, DECISIONS.md 312 to 320, a few turns after the game ends.
     // On the other worlds both declare sooner than they did)
     const seeds = env.ROADS_SEEDS?.split(',') ?? ['roads1', 'roads2', 'roads4']
     const at = [0.2, 0.5, 0.6, 0.7, 0.8, 0.9, 1]

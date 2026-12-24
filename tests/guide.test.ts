@@ -59,7 +59,7 @@ describe('the gates of phase 1, over twenty worlds', () => {
     expect(m.rows.filter(r => r.crossed).length).toBe(0)
   })
 
-  // three and four until phase 2 (DECISIONS.md SHIP-10): the ship adds two things to the first turns by
+  // three and four until phase 2 (DECISIONS.md 321): the ship adds two things to the first turns by
   // design, who to wake and what to send up, so that turns 2 to 9 hold decisions. One new kind a turn
   // at the most is what is held now: the building, the boat, who to wake, the first cargo, and what
   // to build next, with a neighbour met or a workshop on top in some worlds
@@ -191,7 +191,7 @@ describe('one new thing at a time', () => {
   })
 
   // (timber and food only while the ship is overhead, which is provisioning and takes what can be
-  // spared of them: SHIP-2. `spare` keeps back what the build under way needs)
+  // spared of them: 313. `spare` keeps back what the build under way needs)
   it('the first cargo is never tooling, nor timber or food but to the ship, and comes before the workshop for its crop', () => {
     let seen = 0
     for (const seed of ['cargo-a', 'cargo-b', 'cargo-c', 'cargo-d', 'cargo-e', 'cargo-f']) {
