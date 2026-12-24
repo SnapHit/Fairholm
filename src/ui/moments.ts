@@ -155,8 +155,11 @@ export class Moments {
       if (covered || b.tile === null || !this.inView(b.tile)) return false
       const w = s.world.width
       if (!this.map.canShow(s, (b.tile % w) + 0.5, Math.floor(b.tile / w) + 0.5)) return false
-      // a place with no water beside it has no shore to come from
-      return b.kind === 'built' || b.kind === 'purse' || this.map.offshore(s, b.tile) !== null
+      if (b.kind === 'built' || b.kind === 'purse') return true
+      // a place with no water beside it has no shore to come from, and a lander lies where it can be seen
+      if (b.kind === 'arrive') return this.map.coastal(s, b.tile)
+      const at = this.map.offshore(s, b.tile)
+      return at !== null && this.inViewAt(at[0], at[1])
     }
     const played = this.begin(programme(list, shown, hurried), was, was.shipAt, sounds)
     return sounds ? carried(played) : new Set()
@@ -194,22 +197,22 @@ export class Moments {
         }
         case 'arrive': {
           const shore = this.map.offshore(s, b.tile)
-          if (!shore) break
           const n = Math.min(b.people, M.walk.most)
+          const walks = Array.from({ length: n }, () => this.map.walk(s, b.tile, shore)).filter((x): x is MapAct => x !== null)
+          // no shore a walk away: they are counted at once, and their boots stay in the turn's phrase
+          if (!walks.length) break
           const places = this.host.places()
           let waiting = b.people
           places.hold(b.tile, waiting)
-          for (let i = 0; i < n; i++) {
-            const walk = this.map.walk(s, b.tile, shore)
-            if (!walk) continue
+          walks.forEach((walk, i) => {
             let counted = false
             // each is counted on the board as they get there; whoever is not shown walking, with the last
-            const count = () => { if (counted) return; counted = true; waiting -= i === n - 1 ? waiting : 1; places.hold(b.tile, waiting) }
+            const count = () => { if (counted) return; counted = true; waiting -= i === walks.length - 1 ? waiting : 1; places.hold(b.tile, waiting) }
             add({
               draw: (k) => { walk.draw(k); if (k >= M.walk.outFrom) count() },
               end: () => { walk.end(); count() },
             }, true, t.atMs + i * M.walk.behindMs * press, M.walk.ms * press)
-          }
+          })
           sound.play('arrive', t.atMs + M.walk.soundMs)
           break
         }
@@ -373,8 +376,12 @@ export class Moments {
 
   /** Whether a place is in the part of the map free of the bars. */
   private inView(tile: number): boolean {
-    const s = this.host.state, w = s.world.width
-    const [x, y] = this.host.scene.cam.worldToScreen((tile % w) + 0.5, Math.floor(tile / w) + 0.5)
+    const w = this.host.state.world.width
+    return this.inViewAt((tile % w) + 0.5, Math.floor(tile / w) + 0.5)
+  }
+
+  private inViewAt(wx: number, wz: number): boolean {
+    const [x, y] = this.host.scene.cam.worldToScreen(wx, wz)
     const f = this.host.freeArea()
     return x >= f.left + M.inViewPx && x <= f.right - M.inViewPx && y >= f.top + M.inViewPx && y <= f.bottom - M.inViewPx
   }

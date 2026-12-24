@@ -13,3 +13,5 @@ shots-map/
 shots/diplomacy/
 # the owner's film of the sounds, their sheet and their measurements: scripts/sounds.mjs makes them again
 shots/sounds/
+# the moments, filmed: scripts/moments.mjs makes them again
+shots/moments/

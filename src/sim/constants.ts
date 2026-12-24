@@ -1308,21 +1308,26 @@ export const C = {
         ms: 1150, riseFrom: 0.05, riseTo: 0.66, goneFrom: 0.6, goneTo: 0.8, othersFrom: 0.34, othersTo: 0.97, othersLong: 0.4,
         soundMs: 120, nextMs: 650,
       },
+      /** The lander that takes cargo: how large it is drawn against the one that carried the
+       *  settlement's people, how strong and how large its steam is against theirs, and how many
+       *  tiles off the place it lies, at the least and the most. */
+      craft: { scale: 0.72, steam: 1.35, cloud: 1.25, off: [2, 3] as [number, number] },
       /** Cargo going up to the ship overhead. The lander stands off the shore, steams, and lifts:
-       *  how long; when it has come up on the water; when it begins to lift and is gone; how much
+       *  how long; when it has come up on the water; when it begins to lift, and when it goes into its steam and is gone; how much
        *  larger it is drawn as it nears the eye; how far its shadow slides away from it, in tiles,
        *  and how dark that is; when the steam is heard; and how soon the next may begin. */
-      cargoUp: { ms: 1400, inTo: 0.14, liftFrom: 0.3, goneFrom: 0.72, grow: 0.55, drift: 0.5, shadowSlide: 1.5, shadow: 0.3, soundMs: 150, nextMs: 500 },
+      cargoUp: { ms: 1400, inTo: 0.08, liftFrom: 0.26, goneFrom: 0.44, goneTo: 0.62, grow: 0.4, drift: 0.45, shadowSlide: 1.6, shadow: 0.34, soundMs: 150, nextMs: 500 },
       /** A freight lander coming down, once the ship has gone: its shadow first, then the lander
        *  onto it, its steam, and away as the cargo is taken. The same measures, the other way; and
        *  how long the steam stands before it thins, as a share. */
-      freight: { ms: 1500, shadowTo: 0.16, downFrom: 0.08, downTo: 0.46, steamTo: 0.8, grow: 0.6, drift: 0.55, shadowSlide: 1.5, shadow: 0.3, soundMs: 520, nextMs: 500 },
-      /** Somebody walking up from the shore: how long; how far from the middle of the place they
-       *  come ashore and stop, in tiles; when they have come up out of the water and when they go in
-       *  among the buildings, as shares; the rise and fall of a step, in tiles, and how many steps
+      freight: { ms: 1500, shadowTo: 0.14, downFrom: 0.08, downTo: 0.42, awayFrom: 0.84, grow: 0.5, drift: 0.5, shadowSlide: 1.6, shadow: 0.34, soundMs: 480, nextMs: 500 },
+      /** Somebody walking up from the shore: how long; how far from the middle of the place the
+       *  shore they come up is best, the furthest and the nearest it may be, and where they stop, in
+       *  tiles, and how high over the water ground is dry; when
+       *  they have come up out of the water and when they go in among the buildings, as shares; the rise and fall of a step, in tiles, and how many steps
        *  a tile; how far behind the one before each walks, in milliseconds; how many are ever
        *  shown walking at once; when their boots are heard; and how soon the next may begin. */
-      walk: { ms: 1100, from: 1.02, to: 0.34, inTo: 0.14, outFrom: 0.86, step: 0.012, stepsATile: 5, behindMs: 240, most: 3, soundMs: 0, nextMs: 450 },
+      walk: { ms: 1100, from: 1, reach: 1.7, least: 0.7, to: 0.3, dry: 0.012, inTo: 0.14, outFrom: 0.86, step: 0.012, stepsATile: 5, behindMs: 240, most: 3, soundMs: 0, nextMs: 450 },
       /** The purse. How long the count runs up and down, in milliseconds, and in a run of turns;
        *  the least it must change to run at all; how many coins go to it and from how much gold,
        *  how long each is on its way, how far apart they set out, how high their way bows as a
