@@ -1289,6 +1289,50 @@ export const C = {
       /** A price that fell by this fraction or more in a turn is heard. */
       fallFrom: 0.04,
     },
+    // What a turn brought, seen on the map and at the top when it happens, and then still. Build
+    // brief "the first forty turns", section 8. Nothing here has been watched on a phone by its
+    // owner: TUNING.md says what to look for. MOMENT-1 to MOMENT-9 in DECISIONS.md
+    moments: {
+      /** Everything a turn brought has begun and ended within this long, in milliseconds. A turn that
+       *  brought more is played closer together, never longer. */
+      withinMs: 1500,
+      /** The least a moment is ever pressed to, as a share of its own length. */
+      pressTo: 0.6,
+      /** A place this near the edge of the map that is free of the bars, in pixels, is in view. */
+      inViewPx: 24,
+      /** A building going up in its frame's place. How long, in milliseconds; when in that, as
+       *  shares, the walls climb from the ground to the ridge; when the frame behind them goes;
+       *  when anything else new in the place goes up after it, and how long each of those takes;
+       *  when the hammer is heard, in milliseconds; and how soon the next moment may begin. */
+      built: {
+        ms: 1150, riseFrom: 0.05, riseTo: 0.66, goneFrom: 0.6, goneTo: 0.8, othersFrom: 0.34, othersTo: 0.97, othersLong: 0.4,
+        soundMs: 120, nextMs: 650,
+      },
+      /** Cargo going up to the ship overhead. The lander stands off the shore, steams, and lifts:
+       *  how long; when it has come up on the water; when it begins to lift and is gone; how much
+       *  larger it is drawn as it nears the eye; how far its shadow slides away from it, in tiles,
+       *  and how dark that is; when the steam is heard; and how soon the next may begin. */
+      cargoUp: { ms: 1400, inTo: 0.14, liftFrom: 0.3, goneFrom: 0.72, grow: 0.55, drift: 0.5, shadowSlide: 1.5, shadow: 0.3, soundMs: 150, nextMs: 500 },
+      /** A freight lander coming down, once the ship has gone: its shadow first, then the lander
+       *  onto it, its steam, and away as the cargo is taken. The same measures, the other way; and
+       *  how long the steam stands before it thins, as a share. */
+      freight: { ms: 1500, shadowTo: 0.16, downFrom: 0.08, downTo: 0.46, steamTo: 0.8, grow: 0.6, drift: 0.55, shadowSlide: 1.5, shadow: 0.3, soundMs: 520, nextMs: 500 },
+      /** Somebody walking up from the shore: how long; how far from the middle of the place they
+       *  come ashore and stop, in tiles; when they have come up out of the water and when they go in
+       *  among the buildings, as shares; the rise and fall of a step, in tiles, and how many steps
+       *  a tile; how far behind the one before each walks, in milliseconds; how many are ever
+       *  shown walking at once; when their boots are heard; and how soon the next may begin. */
+      walk: { ms: 1100, from: 1.02, to: 0.34, inTo: 0.14, outFrom: 0.86, step: 0.012, stepsATile: 5, behindMs: 240, most: 3, soundMs: 0, nextMs: 450 },
+      /** The purse. How long the count runs up and down, in milliseconds, and in a run of turns;
+       *  the least it must change to run at all; how many coins go to it and from how much gold,
+       *  how long each is on its way, how far apart they set out, how high their way bows as a
+       *  share of its length, and the gold from which the purse is heard. */
+      purse: { upMs: 700, downMs: 300, runMs: 320, from: 2, coins: 4, coinsFrom: 10, coinMs: 520, coinGapMs: 80, bow: 0.16, soundFrom: 20 },
+      /** The ship leaving: one light across the sky. How long; where it ends, as shares of the
+       *  screen; how far its way bows; when it has come up to its brightest and when it begins to
+       *  go out, as shares; and how long its tail is at its longest, as a share of the way. */
+      light: { ms: 1500, toX: 1.04, toY: 0.5, bow: 0.22, inTo: 0.12, outFrom: 0.62, tail: 0.3 },
+    },
   },
 
   // -------------------------------------------------------------------------------------------
@@ -1336,6 +1380,11 @@ export const C = {
     /** The sounds of things happening (src/ui/sound.ts). Off, nothing is loaded, no audio context is
      *  made and every call is a no-op; the music is untouched. */
     sound: true,
+    /** What a turn brought, seen when it happens (src/ui/moments.ts): a building going up, cargo and
+     *  the lander that takes it, somebody walking up from the shore, the purse counting, the ship's
+     *  light. Off, every one is the plain change of picture it was, and the sounds stay in the
+     *  turn's phrase. */
+    moments: true,
     telemetry: true,
     onboarding: true,
     rivalDiplomacyOffers: false,   // no offers arrive; relations move by events only, build specification section 12

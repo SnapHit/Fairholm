@@ -239,8 +239,11 @@ void main() {
   // below the waterline the hull is in the water, and goes: a short fade rather than a cut, so the
   // bow and the stern go under the way a hull does
   texel.a *= smoothstep(vExtra.z - 0.07, vExtra.z, vLocal.y);
-  // a picture appearing or going is simply less there
-  texel.a *= vFade.x;
+  // a picture appearing or going is simply less there. Past one it is a building going up
+  // (MOMENT-3): whole, as far up from the ground as the part past one says, and nothing above that
+  float up = vFade.x - 1.0;
+  float top = mix(-0.06, 1.06, clamp(up, 0.0, 1.0));
+  texel.a *= min(vFade.x, 1.0) * mix(1.0, 1.0 - smoothstep(top - 0.05, top + 0.05, vLocal.y), step(0.0005, up));
   if (texel.a < 0.03) discard;
   // the light at the foot, not per fragment: a picture is not a surface, and one shadow across the
   // whole of it is what a thing in shade looks like. The sample is taken toward the sun by the
@@ -425,6 +428,8 @@ export function buildBillboards(list: Billboard[], light: LightUniforms, sheets:
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   // what each instance belongs to, in the sorted order, so a fade can find it again
   mesh.userData.tags = sorted.map(b => b.tag ?? null)
+  // and the pictures themselves, in that order, so one can be found by where it stands (MOMENT-3)
+  mesh.userData.bills = sorted
   return mesh
 }
 

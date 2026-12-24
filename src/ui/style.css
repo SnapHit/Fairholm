@@ -1686,3 +1686,20 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .find-told .thumb { flex: none; width: var(--find-thumb-w); height: auto; }
 .find-told .tx { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .find-told span { color: var(--ink-dim); font-size: var(--text-small); }
+
+/* ---- moments: what is seen happening, over the map and the top strip (src/ui/moments.ts) --------- */
+#moments { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+/* a coin on its way to the purse */
+#moments .coin { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform, opacity; }
+#moments .coin .ic { display: block; width: var(--moment-coin); height: var(--moment-coin); margin: calc(var(--moment-coin) / -2) 0 0 calc(var(--moment-coin) / -2); filter: var(--ic-over-map); }
+/* the ship leaving: a fine tail, and at its right hand end the light itself */
+#moments .sky-light {
+  position: absolute; left: 0; top: 0; height: var(--moment-tail-h); margin-top: calc(var(--moment-tail-h) / -2);
+  transform-origin: 100% 50%; border-radius: var(--moment-tail-h); will-change: transform, opacity, width;
+  background: linear-gradient(to right, transparent, var(--moment-tail) 70%, var(--moment-light));
+}
+#moments .sky-light b {
+  position: absolute; right: calc(var(--moment-light-w) / -2); top: 50%; width: var(--moment-light-w); height: var(--moment-light-w);
+  margin-top: calc(var(--moment-light-w) / -2); border-radius: 50%; background: var(--moment-light);
+  box-shadow: var(--moment-light-halo); transform: scale(var(--far, 1));
+}

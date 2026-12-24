@@ -38,16 +38,16 @@
 //   sound.mark(state)             before a turn ends, and
 //   sound.turned(mark, ...)       after it: what the turn brought, as one phrase
 //
-// Waiting for a later phase, made and measured but with nothing yet to call them:
+// Three belong to a picture where one is played (src/ui/moments.ts, MOMENT-8), and to the turn's
+// phrase where it is not, so none is heard twice and none is lost:
 //
-//   find      nothing can be found until phase 3. Call `play('find')` where a find is made
-//   arrive    plays in a turn's phrase when the player has more people than before it. When phase 4's settler
-//             walks up from the shore, call `play('arrive')` as they set out and take 'arrive' out
-//             of `turnBrought` in sound-moments.ts
-//   coins     plays in a turn's phrase when the purse grows. When phase 4's freight lander comes
-//             down and the count runs up, call `play('lander')` as it lands and `play('coins')` as
-//             the count starts, and take 'coins' out of `turnBrought`
-//   finished  the same, when the frame on the map becomes the building
+//   finished  with a building seen going up in its frame's place
+//   arrive    as somebody seen walking up from the shore sets out
+//   coins     as the count at the top begins to run up
+//
+// `turned` is told which of them the pictures are carrying this turn, and leaves those out. The
+// lander is heard as it lifts with cargo for the ship, or comes down for it. `find` is played where
+// an old place is reached (src/ui/find.ts).
 //
 // The rules, in order of how easy they are to get wrong:
 //
@@ -167,14 +167,15 @@ export class Sound {
   }
 
   /** After a turn has ended: what it brought, as one small phrase. `seen` is every key the queue
-   *  held when the turn was let go, and `queue` what it holds now. */
-  turned(mark: TurnMark | null, s: GameState, seen: Set<string>, queue: DerivedQueue, by: 'player' | 'runner') {
+   *  held when the turn was let go, and `queue` what it holds now. `shown` is what the turn's
+   *  pictures are playing themselves (src/ui/moments.ts). */
+  turned(mark: TurnMark | null, s: GameState, seen: Set<string>, queue: DerivedQueue, by: 'player' | 'runner', shown: ReadonlySet<SoundName> = new Set()) {
     try {
       if (!mark || !this.door || !this.live) return
       const fresh: { key: string; group: string }[] = []
       for (const g of [...queue.shown, ...queue.folded]) for (const it of g.items) if (!seen.has(it.key)) fresh.push({ key: it.key, group: g.group })
       const now = performance.now()
-      const notes = this.door.turnPhrase(this.door.turnBrought(mark, s, fresh), by, now - this.lastWave)
+      const notes = this.door.turnPhrase(this.door.turnBrought(mark, s, fresh, shown), by, now - this.lastWave, shown.size)
       if (notes.some(n => n.db < 0 || n.name === 'turn')) this.lastWave = now
       for (const n of notes) this.play(n.name, n.atMs, n.db)
     } catch { /* silent */ }

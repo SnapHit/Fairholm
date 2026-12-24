@@ -311,6 +311,14 @@ export const TOKENS: Record<string, string> = {
   '--ic-faint': '0.55',
   /** Over the map an icon carries the same shadow the words there do, so it reads on pale ground. */
   '--ic-over-map': 'drop-shadow(0 1px 1.5px rgba(0,0,0,0.7))',
+  // Moments (src/ui/moments.ts): a coin on its way to the purse, a little smaller than the one it
+  // goes to; and the ship's light, bone white going to warm along a tail a hair thick
+  '--moment-coin': '1rem',
+  '--moment-light': '#fff6dc',
+  '--moment-tail': 'rgba(255,236,190,0.55)',
+  '--moment-tail-h': '2px',
+  '--moment-light-w': '7px',
+  '--moment-light-halo': '0 0 6px 2px rgba(255,240,205,0.55), 0 0 1px 0 rgba(60,40,10,0.5)',
 
   // Sizes
   '--tap-min': `${TAP_MIN_PX}px`,
