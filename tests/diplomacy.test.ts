@@ -145,7 +145,7 @@ describe('contact and first meetings', () => {
     const labels = (id: PartyId) => meetingScript(s, id)!.answers.map(a => a.label)
     expect(C.flags.diplomacyTable).toBe(true)
     expect(labels(charterParty(1))).toContain("Then let's trade.")
-    expect(labels(charterParty(2))).toContain("Let's keep our prices friends.")
+    expect(labels(charterParty(2))).toContain("We won't undercut each other.")
     expect(labels(charterParty(1)).length).toBe(3)
     expect(labels(charterParty(2)).length).toBe(3)
     expect(labels(charterParty(3)).length).toBe(3)
@@ -153,7 +153,7 @@ describe('contact and first meetings', () => {
     flags.diplomacyTable = false
     try {
       expect(labels(charterParty(1))).not.toContain("Then let's trade.")
-      expect(labels(charterParty(2))).not.toContain("Let's keep our prices friends.")
+      expect(labels(charterParty(2))).not.toContain("We won't undercut each other.")
       expect(labels(charterParty(1)).length).toBe(2)
       expect(labels(charterParty(3)).length).toBe(3)
     } finally { flags.diplomacyTable = true }

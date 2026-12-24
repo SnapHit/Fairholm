@@ -377,7 +377,9 @@ function assignBuildingSheet(app: App, s: GameState, st: Settlement, l: Building
   const inside: { index: number; label: string }[] = []
   st.colonists.forEach((c, i) => { if (c.job.kind === 'building' && c.job.line === l) inside.push({ index: i, label: standingWords(c) }) })
   const full = inside.length >= C.labour.workersPerBuilding
-  const panel = h('div', { class: 'panel' }, heroHeader(app, buildingPicture(l, 'var(--hero-box)', undefined, st.buildings[l]), `Who works the ${name.toLowerCase()}`, doesWhat(l)))
+  const panel = h('div', { class: 'panel' }, heroHeader(app, buildingPicture(l, 'var(--hero-box)', undefined, st.buildings[l]), l === 'school' ? `Who teaches at the ${name.toLowerCase()}` : `Who works the ${name.toLowerCase()}`, doesWhat(l)))
+  // the one put in is the teacher, which a tester could not tell from the pupil (24 December 2026)
+  if (l === 'school') panel.append(h('p', { class: 'muted' }, 'Whoever is put here is the teacher. Whoever is taught goes on with their own work.'))
   if (!takesWorkers(l)) { panel.append(h('p', { class: 'muted' }, 'This one needs nobody.')); return panel }
   if (def.input && st.stock[def.input] <= 0) panel.append(h('p', { class: 'warn' }, `No ${GOOD_NAMES[def.input].toLowerCase()} in store, so it makes nothing this turn.`))
   if (inside.length) {
@@ -459,6 +461,13 @@ function goodActionsSheet(app: App, s: GameState, st: Settlement, g: GoodId): HT
   const setRule = (r: GoodRule | null, label: string) => app.dispatch({ t: 'setGoodRule', settlement: st.id, good: g, rule: r }, label)
   const keep = (dest: SurplusDestination) => ({ destination: dest, ...(o.goods?.[g]?.threshold !== undefined ? { threshold: o.goods[g]!.threshold } : {}) })
   const on = (k: boolean) => 'chip' + (k ? ' on' : '')
+  // no order ever moves food: what is not eaten is banked where it was grown. Until 24 December 2026
+  // this offered to hold, consign or send it, and none of the three did anything
+  if (food) {
+    panel.append(section(`What ${st.name} does with its food`,
+      h('p', { class: 'muted' }, `Keeps it. What is left over each turn is banked, and at ${C.labour.granaryThreshold} a child of the settlement comes of age and starts work.`)))
+    return panel
+  }
   panel.append(section(`What ${st.name} does with its ${word}`,
     h('p', { class: 'muted' }, rule.own
       ? `A rule for ${word} alone: ${destinationWords(s, rule.destination)} above ${rule.threshold}.`
@@ -623,7 +632,7 @@ function describeLine(l: BuildingLine): string {
   switch (l) {
     case 'meeting': return 'gathers grievance'
     case 'press': return 'spreads grievance'
-    case 'school': return 'raises standing'
+    case 'school': return 'teaches one person at a time'
     case 'storage': return 'raises the storage cap'
     case 'stable': return 'breeds horses'
     case 'wharf': return 'builds hulls, docks ships'
@@ -813,7 +822,7 @@ function equipSheet(app: App, s: GameState, st: Settlement): HTMLElement {
 }
 
 /** The standing a colonist would be taught to, in a word. */
-function taughtTo(c: Colonist): string {
+export function taughtTo(c: Colonist): string {
   return c.standing === 'debtor' ? 'contracted' : c.standing === 'contracted' ? 'free' : c.standing === 'free' ? 'a master, if a master teaches' : 'already a master'
 }
 

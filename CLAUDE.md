@@ -130,6 +130,7 @@ their own turns; the runner stays off under automation unless a check sets `turn
             sprites and buildings-atlas (every settlement drawn from paintings, the settlers' and the
             Crew's, from one sheet loaded after the first frame)
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
+            places (the names of settlements, on the map),
             sound with sound-engine, sound-voices and sound-moments (the sounds of things happening,
             made in the browser and loaded on the first tap),
             settlement with ring, town and pictures (the settlement screen and its art seams),

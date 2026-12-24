@@ -604,7 +604,7 @@ function answerMeetings(s: GameState, policy: Policy) {
   let choice = 0
   if (policy !== 'lazy') {
     const script = meetingScript(s, id)
-    const want = policy === 'strong' ? ["Then let's trade.", "Let's keep our prices friends."] : ["Let's keep our prices friends."]
+    const want = policy === 'strong' ? ["Then let's trade.", "We won't undercut each other."] : ["We won't undercut each other."]
     // while a charter is still nowhere to be seen, Sable is asked who else is on this water
     if (s.charters.some(c => !c.player && !hasMet(s, charterParty(c.id)) && charterParty(c.id) !== id && !s.settlements.some(x => x.owner === c.id && x.seen))) want.push('Who else is on this water?')
     if (stance === 'trader') want.push("We'd like to trade.")

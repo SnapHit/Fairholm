@@ -112,6 +112,7 @@ export function meetingSheet(app: App, s: GameState, id: PartyId): HTMLElement {
   band.style.setProperty('--party', partyColour(info))
   return h('div', { class: 'panel meeting' },
     band,
+    h('p', { class: 'mt-about' }, script.about),
     h('p', { class: 'mt-words' }, `“${script.words}”`),
     h('div', { class: 'mt-answers' }, script.answers.map((a, i) =>
       h('button', { class: 'answer', type: 'button', onClick: () => app.answerMeeting(i) }, h('b', {}, a.label), h('span', {}, a.effect)))),

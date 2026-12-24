@@ -30,6 +30,9 @@ export interface MeetingScript {
   met: string
   /** "Met at Harrow Landing". */
   where: string
+  /** Who they are to the player, in a sentence, before they say a word: somebody new took the Sable
+   *  Company for the Company that sent them (DECISIONS.md 310). */
+  about: string
   words: string
   answers: MeetingAnswer[]
 }
@@ -127,6 +130,8 @@ function nearestOwn(s: GameState, tile: number) {
 }
 
 const GOOD_WORD: Partial<Record<GoodId, string>> = { bloom: 'Bloom' }
+/** What a crop is, for somebody being given twenty of it who has never heard of it. */
+const CROP_IS: Partial<Record<GoodId, string>> = { flax: 'a plant that makes linen', hemp: 'a plant that makes rope', madder: 'a root that makes red dye', bloom: 'the flower cores are made from' }
 
 /** What a party says at a first meeting, and the answers the player can give. Null for a party with
  *  no meeting of its own: the Company is met at its first demand, and speaks through it. */
@@ -148,49 +153,52 @@ export function meetingScript(s: GameState, id: PartyId): MeetingScript | null {
     const home = s.settlements.find(x => x.owner === 0)
     const place = theirs[0]?.tile ?? at ?? ch.landing
     const direction = home ? bearing(s.world.width, home.tile, place) : 'north'
-    const base = { party: id, speaker, who: `Director, ${ch.name}`, met: `${speaker}, director of ${ch.name}`, where }
+    const base = {
+      party: id, speaker, who: `Director, ${ch.name}`, met: `${speaker}, director of ${ch.name}`, where,
+      about: k === 2 ? 'Another charter like yours, and not the Company itself.' : 'Another charter, sent out by the Company as you were.',
+    }
     if (k === 0) return {
       ...base,
-      words: `Ruth Calder, Harrow Charter. We came down ${direction} of you, on the same terms and the same debt. This coast is big enough if we each keep to our side.`,
+      words: `Ruth Calder, Harrow Charter. We came down ${direction} of you, owing the Company for the crossing as you do. This coast is big enough if we each keep to our side.`,
       answers: usable([
         {
-          label: 'Agreed, each to our side.', effect: `A line for ${C.diplomacy.line.turns} turns: neither founds within ${C.diplomacy.line.radius} tiles of the other. They start warm.`,
+          label: 'Agreed, each to our side.', effect: `For ${C.diplomacy.line.turns} turns neither of you founds within ${C.diplomacy.line.radius} tiles of the other. They start out friendly.`,
           apply: (s) => { agree(s, id, 'line', C.diplomacy.line.turns); remember(s, id, 'meeting', 'You agreed to keep to your side', A.harrowAgreed.weight, A.harrowAgreed.turns) },
         },
         {
-          label: "We'll settle where the ground is good.", effect: `No line. They start cooler, and crowding wears on them faster for ${A.harrowBlunt.turns} turns.`,
+          label: "We'll settle where the ground is good.", effect: `Nothing is agreed. They start out cool, and settling close to them sours them faster for ${A.harrowBlunt.turns} turns.`,
           apply: (s) => { remember(s, id, 'meeting', "You said you'd settle where the ground is good", A.harrowBlunt.weight, A.harrowBlunt.turns); mark(s, id, 'crowdingFaster', A.harrowBlunt.turns) },
         },
         {
-          label: "Then let's trade.", effect: `Their first offer comes within ${A.harrowTrade.within} turns.`, needsTable: true,
-          apply: (s) => { remember(s, id, 'meeting', 'You asked to trade', A.harrowTrade.weight, A.harrowTrade.turns); mark(s, id, 'offerDue', A.harrowTrade.within) },
+          label: "Then let's trade.", effect: `An offer from them within ${A.harrowTrade.within} turns, or once you have something they want.`, needsTable: true,
+          apply: (s) => { remember(s, id, 'meeting', 'You asked to trade', A.harrowTrade.weight, A.harrowTrade.turns); mark(s, id, 'offerDue', A.offerOpen) },
         },
       ]),
     }
     if (k === 1) return {
       ...base,
-      words: 'Tobias Marlow, Vane and Marlow. We buy, we sell, and we keep our books straight. If your prices and ours can be friends, so can we.',
+      words: 'Tobias Marlow, Vane and Marlow. We buy, we sell, and we keep our books straight. Don\'t sell under our prices and we\'ll be friends.',
       answers: usable([
         {
-          label: "Let's keep our prices friends.", effect: `They offer a standing purchase within ${A.vaneFriends.within} turns.`, needsTable: true,
-          apply: (s) => { remember(s, id, 'meeting', 'You said your prices could be friends', A.vaneFriends.weight, A.vaneFriends.turns); mark(s, id, 'offerDue', A.vaneFriends.within) },
+          label: "We won't undercut each other.", effect: `They offer to buy from you every turn, within ${A.vaneFriends.within} turns or once you have what they want.`, needsTable: true,
+          apply: (s) => { remember(s, id, 'meeting', 'You said you would not undercut them', A.vaneFriends.weight, A.vaneFriends.turns); mark(s, id, 'offerDue', A.offerOpen) },
         },
         {
-          label: "We'll sell where it pays.", effect: `Undercutting wears on them faster for ${A.vaneBlunt.turns} turns.`,
+          label: "We'll sell where it pays.", effect: `Selling under their prices sours them faster for ${A.vaneBlunt.turns} turns.`,
           apply: (s) => { mark(s, id, 'undercutFaster', A.vaneBlunt.turns) },
         },
         {
-          label: "Show us your maps and we'll show you ours.", effect: 'Maps exchanged now: their settlements and the ground round them. They start a little warm.',
+          label: "Show us your maps and we'll show you ours.", effect: 'You see their settlements, and the ground round them, now. They start out a little friendly.',
           apply: (s) => { showSettlements(s, n); remember(s, id, 'meeting', 'You shared your maps', A.vaneMaps.weight, A.vaneMaps.turns) },
         },
       ]),
     }
     return {
       ...base,
-      words: "Ines Varga, the Sable Company. Our ships work this water. Keep your raiders off them and we'll keep ours off yours.",
+      words: "Ines Varga, the Sable Company. Our ships work this water, and some of them carry guns. Leave ours alone and we'll leave yours alone.",
       answers: usable([
         {
-          label: "Agreed. No raiders in each other's waters.", effect: `Raiders recalled both ways for ${C.diplomacy.recallTurns} turns. They start warm.`,
+          label: "Agreed. We leave each other's ships alone.", effect: `No raiders, ships that take cargo at sea, against each other for ${C.diplomacy.recallTurns} turns. They start out friendly.`,
           apply: (s) => {
             agree(s, id, 'recall', C.diplomacy.recallTurns)
             remember(s, id, 'meeting', 'You agreed to keep raiders home', A.sableAgreed.weight, A.sableAgreed.turns)
@@ -199,7 +207,7 @@ export function meetingScript(s: GameState, id: PartyId): MeetingScript | null {
           },
         },
         {
-          label: 'Our ships go where they please.', effect: `Suspicion counts double with them for ${A.sableBlunt.turns} turns.`,
+          label: 'Our ships go where they please.', effect: `For ${A.sableBlunt.turns} turns, whatever makes them wary of you counts double.`,
           apply: (s) => { mark(s, id, 'suspicionDouble', A.sableBlunt.turns) },
         },
         {
@@ -224,13 +232,14 @@ export function meetingScript(s: GameState, id: PartyId): MeetingScript | null {
   const to = nearestOwn(s, p.tile)
   return {
     party: id, speaker, who: 'Speaker, the Crew', met: `${speaker}, who speaks for ${p.name}`, where: `Met at ${p.name}`, words: words[p.teaches],
+    about: "The first ship's people, here for generations.",
     answers: [
       {
-        label: "We came on its charter. We're not here for it.", effect: `Their alarm from your ground nearby rises more slowly for ${A.crewCharter.calmTurns} turns. They start a little warm.`,
+        label: "We came on its charter. We're not here for it.", effect: `Settling near them alarms them more slowly for ${A.crewCharter.calmTurns} turns. They start out a little friendly.`,
         apply: (s) => { remember(s, id, 'meeting', 'You said you are not here for the Company', A.crewCharter.weight, A.crewCharter.turns); mark(s, id, 'calm', A.crewCharter.calmTurns) },
       },
       {
-        label: "We'd like to trade.", effect: `They name what they want most, and give a first gift of ${C.predecessors.giftAmount} ${cropWord}${to ? ` to ${to.name}` : ''}.`,
+        label: "We'd like to trade.", effect: `They say what they want most, and send ${to ? `${to.name} ` : 'you '}a first gift of ${C.predecessors.giftAmount} ${cropWord}, ${CROP_IS[crop] ?? 'which they grow'}.`,
         apply: (s, ctx) => {
           const dest = nearestOwn(s, p.tile)
           if (dest) dest.stock[crop] += C.predecessors.giftAmount
@@ -240,7 +249,7 @@ export function meetingScript(s: GameState, id: PartyId): MeetingScript | null {
         },
       },
       {
-        label: 'What happened here?', effect: `Their part of the first ship's story, and the fog lifts ${C.diplomacy.storyFog} tiles around them.`,
+        label: 'What happened here?', effect: `They tell you a part of the first ship's story, and show you the country for ${C.diplomacy.storyFog} tiles around.`,
         apply: (s, ctx) => { tellStory(s, p, ctx); liftFog(s, p.tile, C.diplomacy.storyFog) },
       },
     ],

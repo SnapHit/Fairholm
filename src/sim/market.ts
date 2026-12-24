@@ -74,7 +74,7 @@ export function canConsign(s: GameState, st: Settlement): { ok: boolean; reason?
   if (isBlockaded(s, st)) return { ok: false, reason: 'Blockaded. A hostile armed ship lies off the settlement.' }
   if (st.buildings.consignment > 0) return { ok: true }
   if (isCoastalSettlement(s, st)) return { ok: true }
-  return { ok: false, reason: 'Inland. Haul goods to the coast, or build a consignment office.' }
+  return { ok: false, reason: 'Freight lands only beside the sea, and none of the ground round this settlement touches it. Send goods to one that does, or build a consignment office.' }
 }
 
 export function isEmbargoed(s: GameState, g: GoodId): boolean {

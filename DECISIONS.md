@@ -6352,6 +6352,56 @@ table. That is a departure from "nothing else holds a number", made knowingly.
 plain functions that need no page, so they are tested there: every voice starts and ends at nothing and
 is never the same twice, the phrase's rules, and the save.
 
+## What the testers showed after phase 1, 24 December 2026
+
+From `docs/builds/first-forty-turns/testers-1-lead.md`. The larger lessons are in phase 2 of the build brief.
+These are the ones mended at once, beside it.
+
+### 309. Every place the player knows of has its name on the map
+
+Both testers took a rival's settlement for one of their own. It is drawn from the same paintings, and what
+told it apart was a ring on the ground and a flag a few pixels high. Each settlement now has a small board
+under it with its name: dark under the player's own, with how many people live there, and filled with the
+owner's colour under anyone else's (`src/ui/places.ts`). A tap on a board is a tap on its place.
+
+- **Why not tint the buildings.** Owner colour is never a tint on a painting (`src/render/settlements.ts`),
+  and a crimson cabin would look like a crimson cabin, not like Harrow's
+- **Why not a bigger flag.** It would say whose and not what, and a new player does not yet know whose
+  crimson is. A name says both, and teaches the names the cards use
+- It is DOM over the map, like the counts on stacks, follows the camera from the frame hook, and goes at the
+  zoom where a settlement becomes one mark. Moving a handful of boards a frame costs nothing that could be
+  measured
+
+### 310. The first meetings say who is speaking, in words somebody new has met
+
+A tester asked whether the Sable Company was the Company that had sent them, was asked to keep raiders they
+did not have at home, and was told that suspicion would count double. The speakers, what they want and what
+each answer does are as they were. What changed is the words:
+
+- One line above the speech says who they are: another charter like yours, and not the Company itself; or the
+  first ship's people, here for generations
+- Harrow says what the debt is, since it is often the first the player hears of one. The Sable Company says
+  its ships carry guns, and a raider is explained where it is first named. Vane and Marlow say what they
+  mean by prices that can be friends
+- Standing is friendly or cool, not warm; what a crop is for is said where it is given
+- **A promised offer stays open.** Harrow and Vane and Marlow promise one within three turns and two, and
+  where the player had nothing they wanted it lapsed without a word. It now waits up to `offerOpen` turns
+
+The sheet a first meeting stands on is a little taller (`--sheet-tall-h`, 82 for 78), so all three answers
+show on a phone of 393 by 742.
+
+### 311. Small things that said nothing, or the wrong thing
+
+- **Food.** Its sheet offered to hold it, consign it or send it on. No order has ever moved food, so none of
+  the three did anything. It now says what happens to it
+- **Orders** say that the rest is sent a lot at a time, so "keeps 20" and "sold from 45" agree
+- **The school.** Whoever is put in is the teacher, and the sheet says so. After Teach someone the toast says
+  who is at school, for what and how long, and the school shows the turns left over its roof
+- **Not beside the sea**, where it said inland, to a player with the sea in the picture
+- **The music's bar** could not be closed on a phone: it was wider than the screen and pushed its own button
+  off the edge. **The coins** at the top open what gold is for. **A debtor** can be taught, and the glossary
+  says so. **A word tapped** shows that word and not the whole list
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

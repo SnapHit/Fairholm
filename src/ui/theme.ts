@@ -133,6 +133,10 @@ export const GOAL_TOAST_MS = 6000
 /** The longest title the queue bar shows whole on a phone; a problem past it shows its short form
  *  and its settlement, or the short form alone (decision 196). */
 export const BAR_TITLE_CHARS = 30
+/** Where the board with a place's name hangs, in tiles from the top of the place's own tile: just under
+ *  its buildings (src/ui/places.ts). */
+export const PLACE_BOARD_Z = 0.94
+
 /** How far the toast keeps from the sheet it sits above, and from the edges of the map beside a
  *  sheet with the phone held sideways (decision 273). */
 export const TOAST_GAP_PX = 8
@@ -339,7 +343,7 @@ export const TOKENS: Record<string, string> = {
   '--vw': '1vw',
   '--vh': '1vh',
   '--sheet-max-h': 'calc(var(--vh) * 72)',
-  '--sheet-tall-h': 'calc(var(--vh) * 78)',        // a first meeting: the speaker, their words and three answers over the bar
+  '--sheet-tall-h': 'calc(var(--vh) * 82)',        // a first meeting: the speaker, their words and three answers over the bar
   '--sheet-taller-h': 'calc(var(--vh) * 87)',      // the assessor's demand: the same, and four answers; no place on the map to show above it
   '--runsum-max-h': 'calc(var(--vh) * 50)',       // what the turns that ran on brought, at most half the screen
   // the full screen button (DECISIONS.md 282): a pill in the accent that breathes, and a ring that
@@ -522,6 +526,9 @@ export const TOKENS: Record<string, string> = {
    *  or held, bitter people. */
   '--badge-huge': '6.25rem',       // 100
   '--war-track': 'linear-gradient(90deg, var(--loss) 0%, #8b7d6a 50%, var(--chance) 100%)',
+  /** The board a place's name is on: dark for the player's own, the owner's colour for anyone else's. */
+  '--place-mine': 'rgba(23,24,26,0.78)',
+  '--place-edge': 'rgba(255,248,230,0.55)',
   '--siege-mark-lift': '0.25rem',
   '--siege-hold-w': '3rem',
   '--siege-hold-h': '3px',
