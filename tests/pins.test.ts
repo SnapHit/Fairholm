@@ -72,9 +72,12 @@ describe('market pins', () => {
     // diplomacy build (DECISIONS.md 224): old 9.5650, new 9.4050. A rival now makes up its mind
     // where it will found next while it is still on the way there, so an agent has something to
     // report, and that draw from the play stream comes earlier than it did; no formula moved, and
-    // with the rivals switched off it is still 8
+    // with the rivals switched off it is still 8. Re-recorded on 24 December 2026 for the first forty
+    // turns build (DECISIONS.md 290): old 9.4050, new 0. The first settlement's people now begin on
+    // food, timber and frame, so nobody left alone for sixty turns makes linen to sell, and the 150
+    // consigned here recover to nothing, which is what the comment above first protected
     for (let i = 0; i < 60; i++) applyAction(s, { t: 'endTurn' })
-    expect(s.market.tables[0].linen.pressure).toBeCloseTo(9.4050, 4)
+    expect(s.market.tables[0].linen.pressure).toBeCloseTo(0, 4)
     expect(sellPrice(s, 'linen')).toBeGreaterThanOrEqual(C.market.goods.linen.open - 1)
   })
 
@@ -181,17 +184,26 @@ describe('turn loop pin', () => {
     // Re-recorded on 12 December 2026 for phase 2 of the diplomacy build (DECISIONS.md 224): a rival
     // picks its next site earlier than it founds, so the play stream falls differently from there.
     // No formula moved. Old: prices { linen: 11 }.
+    // Re-recorded on 24 December 2026 for the first forty turns build (DECISIONS.md 290): the first
+    // settlement's three people begin on food, timber and in the carpenter's shop, where until now
+    // two of them cut timber that the standing orders sold. Left alone for fifty turns with nothing
+    // chosen to build, the settlement turns its timber into frame nobody asked for (frame 0 to 100,
+    // and a card says so), sells nothing (gold 639 to 40, word 15.6 to 0, passages 2 to 0, pop 5 to
+    // 3, nextId 11 to 9, timber's price 1 to 2); foodStore 60 to 70. The dispatch is 99 to 10: nothing
+    // is sold, and the timber that spoils every turn is now one line that grows, not a line a turn
+    // (DECISIONS.md 297). No formula moved. A player who chooses a building on the first turn, as
+    // the first card asks, is who this is for: the pace table has the whole game's numbers
     const s = landed('pin-seed')
     expect(s.turn).toBe(1)
     for (let i = 0; i < 50; i++) applyAction(s, { t: 'endTurn' })
     expect(aggregates(s)).toEqual({
-      turn: 51, pop: 5, settlements: 1, rivalSettlements: 3,
-      gold: 639, word: 15.6, passages: 2,
-      foodStore: 60, frame: 0,
+      turn: 51, pop: 3, settlements: 1, rivalSettlements: 3,
+      gold: 40, word: 0, passages: 0,
+      foodStore: 70, frame: 100,
       stock: { timber: 40, tooling: 8 },
-      prices: { timber: 1, tooling: 4, arms: 6, instruments: 14, linen: 10 },
-      charge: 0.08, units: 1, dispatch: 99, grievance: 0, fleet: 4,
-      nextId: 11, demand: null, embargoed: 0,
+      prices: { timber: 2, tooling: 4, arms: 6, instruments: 14, linen: 10 },
+      charge: 0.08, units: 1, dispatch: 10, grievance: 0, fleet: 4,
+      nextId: 9, demand: null, embargoed: 0,
     })
   })
 

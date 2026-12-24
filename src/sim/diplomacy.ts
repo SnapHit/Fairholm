@@ -267,10 +267,19 @@ function openMeeting(s: GameState) {
   if (d.meeting !== null || d.meetingTurn === s.turn) return
   const mine = s.settlements.filter(x => x.owner === 0)
   if (!mine.length) return
+  // a neighbour sighted in the first few turns waits until the first building is chosen, so the
+  // settlement comes first, unless one of theirs stands beside one of the player's (DECISIONS.md 290)
+  const home = mine[0]
+  const unsettled = C.flags.guide && mine.length === 1 && !home.building && !home.buildQueue.length && home.conditions['built'] === undefined && s.turn - home.founded < C.guide.meetingWaits
+  // (theirs: a unit or a ship beside anything of the player's, or a settlement somebody of the player's has walked up to)
+  const close = (a: number, b: number) => dist(s.world.width, a, b) <= 1
+  const beside = (owner: number) => s.units.some(u => u.owner === owner && (s.units.some(m => m.owner === 0 && close(m.tile, u.tile)) || mine.some(m => close(m.tile, u.tile))))
+    || s.settlements.some(x => x.owner === owner && s.units.some(m => m.owner === 0 && close(m.tile, x.tile)))
   let best: PartyId | null = null, near = 1e9
   for (const id of allParties(s)) {
     const r = recordOf(s, id)
     if (r.met !== null || r.sighted === null || r.at === null) continue
+    if (unsettled && !(partyOf(id).kind === 'charter' && beside(partyOf(id).n))) continue
     const at = r.at
     const far = Math.min(...mine.map(m => dist(s.world.width, m.tile, at)))
     if (far < near) { near = far; best = id }

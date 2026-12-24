@@ -2,12 +2,13 @@
 // runs worldgen from the seed, then applies tileDeltas. Saves stay in the low kilobytes.
 // Write on every turn boundary and on visibilitychange. Never beforeunload.
 
-import { SCHEMA_VERSION, WORLDGEN_VERSION } from '../sim/constants'
+import { C, SCHEMA_VERSION, WORLDGEN_VERSION } from '../sim/constants'
 import type { GameState, Settings, Tile, TileDelta, RngState } from '../sim/state'
 import { generateWorld, worldToState } from '../sim/worldgen'
 import { playRng } from '../sim/rng'
 import { defaultJob } from '../sim/labour'
 import { ensureDiplomacy } from '../sim/ledger'
+import { noteGoals } from '../sim/guide'
 
 export interface SaveState {
   schemaVersion: number
@@ -33,6 +34,8 @@ export interface SaveState {
   transits: GameState['transits']
   /** Absent in saves from before diplomacy (the build of 12 December 2026). */
   diplomacy?: GameState['diplomacy']
+  /** The goals of the ladder already met. Absent in saves from before 24 December 2026. */
+  goals?: GameState['goals']
   savedAt: number
 }
 
@@ -85,6 +88,7 @@ export function toSave(s: GameState, now = Date.now()): SaveState {
     opportunitiesShown: s.opportunitiesShown,
     transits: s.transits ?? [],
     diplomacy: s.diplomacy,
+    goals: s.goals,
     savedAt: now,
   }
 }
@@ -128,10 +132,18 @@ export function fromSave(save: SaveState, now = Date.now()): GameState {
     actionsThisTurn: 0,
     transits: save.transits ?? [],
     diplomacy: save.diplomacy,
+    goals: save.goals,
   }
   // a save from before diplomacy has nobody met and nothing remembered: each party already seen is
   // met at its next sighting, with the meeting. Every field a later phase adds is filled the same way
   ensureDiplomacy(s)
+  // a save from before the ladder of goals (24 December 2026): the opening's own lines are no longer
+  // kept in the state, so one saved on one of them goes back to the charter's, and the goals pick up
+  // at the first one not yet met, with nothing already done announced (src/sim/guide.ts)
+  if (save.goals === undefined) {
+    if (/^(Find a coast|Get .* fed\.|Consign something|Found a second settlement|Build something that refines)/.test(s.intent)) s.intent = C.session.intentDefault
+    noteGoals(s, null)
+  }
   // a colonist saved working a settlement's own tile, which is worked free and was worked twice,
   // and drawn nowhere, until 22 November 2026: given the job a new arrival would get (DECISIONS.md 200)
   for (const st of s.settlements) st.colonists.forEach(c => { if (c.job.kind === 'tile' && c.job.tile === st.tile) c.job = defaultJob(s, st) })

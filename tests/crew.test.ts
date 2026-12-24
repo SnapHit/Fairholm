@@ -777,6 +777,8 @@ describe('joining', () => {
     // the other settlements think the better of the player for it
     for (const q of s.predecessors) if (!q.gone) expect(ledger(s, crewParty(q.id)).some(l => l.key === `joined:${p.id}` && l.weight > 0)).toBe(true)
     // its teaching is kept for every colonist the player brings
+    // (a chance said twice lapses, and this one may have been said on the way here)
+    delete s.opportunitiesShown[`learn:${p.id}`]
     for (let k = 0; k < 2; k++) {
       const c = soldier(s, 'colonist', besideLand(s, p.tile)[k])
       expect(cards(s).some(x => x.key === `learn:${p.id}`)).toBe(true)

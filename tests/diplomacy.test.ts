@@ -60,7 +60,7 @@ function meet(s: GameState, id: PartyId, choice = 0) {
 }
 
 describe('contact and first meetings', () => {
-  it('nobody is met at sea, and a party seen at sea is met once the first settlement stands', () => {
+  it('nobody is met at sea, and a party seen at sea is met once the first settlement has chosen its first building', () => {
     const s = createGame('meet-at-sea', { size: 'small' }, 5)
     const lander = s.units.find(u => u.owner === 0 && u.kind === 'lander')!
     // a rival's lander sails into sight
@@ -74,6 +74,11 @@ describe('contact and first meetings', () => {
     other.tile = s.world.splashdowns[1]
     expect(playOpening(s)).toBeGreaterThan(0)
     expect(mine(s).length).toBe(1)
+    // the settlement comes first: whoever was seen on the way in waits until its first building is
+    // chosen (docs/builds/first-forty-turns.md section 5, DECISIONS.md 290)
+    expect(diplomacyOf(s).meeting).toBeNull()
+    expect(deriveQueue(s, SYSTEMS).shown[0].items[0].key).toBe('goal:building')
+    applyAction(s, deriveQueue(s, SYSTEMS).shown[0].items[0].choices[0].action as never)
     // the nearest of those seen on the way in speaks first; the one seen at sea is among them
     expect(diplomacyOf(s).meeting).not.toBeNull()
     expect(recordOf(s, charterParty(1)).sighted).not.toBeNull()

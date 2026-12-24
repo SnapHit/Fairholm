@@ -215,7 +215,7 @@ describe('people doing less than they could', () => {
     while (st.colonists.filter(c => c.job.kind === 'idle').length <= clerksRequired(st.colonists.length)) st.colonists.push({ ...makeColonist(s, 'debtor'), job: { kind: 'idle' } })
     const it = card(s, 'idle', st.id)
     expect(it).toBeDefined()
-    expect(it!.body).toMatch(/No ground is free/)
+    expect(it!.body).toMatch(/No ground is left to work/)
     for (const ch of it!.choices) {
       const copy = structuredClone(s)
       applyAction(copy, ch.action as never)
@@ -520,7 +520,13 @@ describe('a ship exploring nearby', () => {
     const w = s.world.width
     const boat = s.units.find(u => u.owner === 0 && u.kind === 'lighter')!
     expect(boat).toBeDefined()
-    expect(items(s).find(it => it.key === `unitIdle:${boat.id}`)?.choices[0]?.label).toBe('Explore nearby')
+    // the boat waits its turn behind the first building, and then the goal's own card speaks for it
+    // (DECISIONS.md 290): its own card is back once the boat has been given an order and let go again
+    expect(items(s).some(it => it.key === `unitIdle:${boat.id}`)).toBe(false)
+    applyAction(s, items(s).find(it => it.key === 'goal:building')!.choices[0].action as never)
+    const coast = items(s).find(it => it.key === 'goal:coast')!
+    expect(coast.unit).toBe(boat.id)
+    expect(coast.choices[0]).toMatchObject({ label: 'Send the boat exploring', action: { t: 'setUnitOrder', unit: boat.id, order: { kind: 'explore' } } })
     const near = () => s.world.tiles.filter((t, i) => t.explored && dist(w, i, st.tile) <= C.orders.exploreNearRange).length
     const before = near()
     applyAction(s, { t: 'setUnitOrder', unit: boat.id, order: { kind: 'explore' } })

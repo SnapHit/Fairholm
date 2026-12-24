@@ -120,6 +120,8 @@ export function consign(s: GameState, st: Settlement, g: GoodId, amount: number,
   result.due = due
   s.company.payments.push({ due, gold: result.gold, word: result.word })
   if (s.telemetry.firstConsignment === null) s.telemetry.firstConsignment = s.turn
+  // the first cargo of something made from a crop is a goal of its own (src/sim/guide.ts)
+  if (MADE_GOODS.includes(g)) s.charters[0].unlocked.soldMade = true
   if (ctx) {
     const fell = result.first - e.price
     ctx.log({
@@ -149,6 +151,31 @@ export function consignPreview(s: GameState, g: GoodId, amount: number, charter 
     remaining -= lot
   }
   return { first, last, after: e.price, gross }
+}
+
+/** The goods made from a crop: what a workshop turns flax, hemp, madder and Bloom into. */
+export const MADE_GOODS: readonly GoodId[] = ['linen', 'cordage', 'dye', 'attar']
+
+/** What a settlement would send as its first cargo (docs/builds/first-forty-turns.md section 5,
+ *  DECISIONS.md 292): something it does not need. Never timber, tooling, arms, instruments or food,
+ *  which it builds and lives on; never what a workshop here is being worked with; and of horses only
+ *  what is past a herd to breed from. The one held most of. Null where it holds nothing of the kind. */
+export function cargoGood(s: GameState, st: Settlement): { good: GoodId; held: number } | null {
+  let best: { good: GoodId; held: number } | null = null
+  for (const g of GOODS) {
+    if (!C.market.goods[g].traded || isEmbargoed(s, g) || heldAbove(s, g)) continue
+    if (g === 'food' || g === 'timber' || g === 'tooling' || g === 'arms' || g === 'instruments') continue
+    const worked = (Object.keys(C.buildings.lines) as (keyof typeof C.buildings.lines)[]).some(line => {
+      const l = C.buildings.lines[line]
+      return (l.input === g || l.secondInput === g) && st.buildings[line] > 0 && st.colonists.some(c => c.job.kind === 'building' && c.job.line === line)
+    })
+    if (worked) continue
+    const made = st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)
+    const held = g === 'horses' ? st.stock[g] - C.guide.cargoStud : st.stock[g]
+    if (held <= 0 && !made) continue
+    if (!best || held > best.held) best = { good: g, held: Math.max(0, held) }
+  }
+  return best
 }
 
 export function buyFromCompany(s: GameState, st: Settlement, g: GoodId, amount: number): number {
@@ -378,10 +405,11 @@ export const marketSystem: System = {
     // first consignment opportunity
     const ch = s.charters[0]
     if (ch.unlocked.market && s.telemetry.firstConsignment === null) {
-      const st = s.settlements.find(x => x.owner === 0 && canConsign(s, x).ok && GOODS.some(g => C.market.goods[g].traded && x.stock[g] >= 10))
-      // a lot of the good held most of, as the card's one tap (decision 197)
-      const g = st ? GOODS.filter(x => C.market.goods[x].traded && !isEmbargoed(s, x) && x !== 'tooling' && x !== 'arms' && x !== 'instruments' && st.stock[x] >= 10).sort((a, b) => st.stock[b] - st.stock[a])[0] : undefined
-      const n = st && g ? Math.min(st.stock[g], C.market.lotSize) : 0
+      // a lot of something the settlement does not need, as the card's one tap (decisions 197 and 292):
+      // until 24 December 2026 it was whatever was held most, which was the timber the build needed
+      const st = s.settlements.find(x => x.owner === 0 && canConsign(s, x).ok && (cargoGood(s, x)?.held ?? 0) >= 10)
+      const g = st ? cargoGood(s, st)!.good : undefined
+      const n = st && g ? Math.min(cargoGood(s, st)!.held, C.market.lotSize) : 0
       if (st) out.push({
         key: 'firstConsignment', group: 'firstConsignment', type: 5, title: 'Your first consignment',
         body: `${st.name} holds goods the Company will pay for.`, settlement: st.id, magnitude: 3, since: s.turn, opens: 'market',

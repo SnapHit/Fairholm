@@ -12,7 +12,7 @@ import type { GameState, Settings, Job, BuildId, GoodId, UnitOrder, Charter, Sig
 import { GOODS, emptyStock } from './state'
 import { seedRng, playRng, fork, next } from './rng'
 import { generateWorld, worldToState, describeSite, type World } from './worldgen'
-import { foundSettlement, foundingProblem, buildable, canStart, completeBuilding, syncWorkedTiles, isCoastalSettlement, storageCapacity } from './settlement'
+import { foundSettlement, foundingProblem, buildable, canStart, completeBuilding, syncWorkedTiles, isCoastalSettlement, storageCapacity, ordersWords } from './settlement'
 import { consign, buyFromCompany, answerDemand, canConsign, buyPrice } from './market'
 import { makeColonist, defaultJob, workableTiles, tileYield, buildingWorkers, goldPassageCost, landingSettlement, tileOffers } from './labour'
 import { initMarket } from './market'
@@ -38,6 +38,7 @@ import { noteCapture } from './between'
 import { mark } from './ledger'
 import { declareWar, nameAim, takeSurrender } from './conquest'
 import { chooseFall, warOn, type FallChoice } from './war'
+import { noteGoals } from './guide'
 
 export type Action =
   | { t: 'assignWorker'; settlement: number; colonist: number; job: Job }
@@ -186,7 +187,9 @@ export function createGame(seed: string, partial: Partial<Settings>, now: number
     company: { charge: diff.openingCharge, nextDemandTurn: diff.turnsBetweenDemands, demand: null, embargoed: [], embargoShield: 0, fleetStrength: C.military.fleetBase, fleetPool: null, payments: [], demandsAccepted: 0 },
     declaration: null,
     dispatch: [],
-    intent: 'Find a coast and go ashore.',
+    // the goal at the top is worked out from the state until the ladder is climbed (src/sim/guide.ts);
+    // this is the one it ends on, and the player's own words once they write some
+    intent: C.session.intentDefault,
     flags: { ...C.flags },
     rng: { world: seedRng(seed + ':world:' + WORLDGEN_VERSION), play: playRng(now) },
     nextId: 1,
@@ -195,6 +198,7 @@ export function createGame(seed: string, partial: Partial<Settings>, now: number
     actionsThisTurn: 0,
     transits: [],
     diplomacy: emptyDiplomacy(),
+    goals: {},
   }
   const problem = (world as World & { problem?: string }).problem
   if (problem) s.flags['worldgenProblem'] = true
@@ -266,6 +270,8 @@ export function applyAction(s: GameState, a: Action): GameState {
   // whatever moved, the ground in its sight is known now, and so is anyone seen there for the
   // first time: contact, and the first meeting it leads to (src/sim/diplomacy.ts)
   noteContact(s, reveal(s))
+  // a goal of the ladder met by this is written down once, with its line in the dispatch
+  noteGoals(s, ctx)
   return s
 }
 
@@ -483,20 +489,14 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
         const problem = foundingProblem(s, a.tile)
         if (problem) throw new Error(`Not there: ${problem}.`)
         const first = own.length === 0
-        const st = foundSettlement(s, a.tile, 0, u.aboard, a.name ?? (first ? C.lander.firstName : undefined))
+        const st = foundSettlement(s, a.tile, 0, u.aboard, a.name ?? (first ? C.lander.firstName : undefined), u.cargo)
         st.nameChosen = first
         u.aboard = []
-        for (const g of Object.keys(u.cargo) as GoodId[]) {
-          const n = u.cargo[g] ?? 0
-          if (g === 'food') st.foodStore += n
-          else st.stock[g] += n
-        }
         s.units.push(makeUnit(s, 0, C.lander.boat, u.tile, null))
         s.units = s.units.filter(x => x !== u)
         if (first) {
           s.charters[0].landing = st.tile
           s.telemetry.founded = s.turn
-          s.intent = `Get ${st.name} fed. Put people on food and timber.`
           s.company.nextDemandTurn = s.turn + Math.max(C.market.demandFirstTurn, difficultyOf(s.settings.difficulty).turnsBetweenDemands)
           ctx.log({ kind: 'event', text: `The lander beached and ${st.name} was founded from what came out of it. The boat it carried is yours. The Company has written the lander off against your passage.`, why: 'The first metal in the colony is the thing that brought you.', settlement: st.id })
         } else {
@@ -515,7 +515,7 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       const count = s.settlements.filter(x => x.owner === 0).length
       if (count === 2 && s.telemetry.secondSettlement === null) s.telemetry.secondSettlement = s.turn
       if (count >= 2) s.charters[0].unlocked.orders = true
-      ctx.log({ kind: 'event', text: `${st.name} was founded. Its standing orders were inferred from the ground around it.`, settlement: st.id })
+      ctx.log({ kind: 'event', text: `${st.name} was founded. It runs itself: ${ordersWords(s, st)}.`, why: 'A settlement works to its standing orders, read from the ground it was founded on. They can be changed on its sheet.', settlement: st.id })
       crossedLines(s, st.tile, st.name, ctx)
       s.actionsThisTurn++
       return s
@@ -776,7 +776,6 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       const q = deriveQueue(s, SYSTEMS)
       noteUnresolved(s, q, text => pushDispatch(s, { turn: s.turn, kind: 'note', text }))
       runTurn(s, SYSTEMS)
-      updateIntent(s)
       return s
     }
   }
@@ -806,22 +805,6 @@ export function arriveAtSettlement(s: GameState, u: Unit) {
   u.colonist.job = defaultJob(s, st)
   st.colonists.push(u.colonist)
   s.units = s.units.filter(x => x !== u)
-}
-
-/** The persistent objective line, onboarding brief section 10. Early concrete, later the real one. */
-export function updateIntent(s: GameState) {
-  if (s.intent && !s.intent.startsWith('Get ') && !s.intent.startsWith('Consign') && !s.intent.startsWith('Found') && !s.intent.startsWith('Build') && !s.intent.startsWith('You owe') && !s.intent.startsWith('Choose')) return
-  const own = s.settlements.filter(st => st.owner === 0)
-  const home = own[0]
-  if (!home) return
-  const fed = home.lastProduced.food !== undefined && home.lastProduced.food >= home.colonists.length * C.labour.eats
-  if (!fed) { s.intent = `Get ${home.name} fed. Put people on food and timber.`; return }
-  if (s.telemetry.firstConsignment === null) { s.intent = 'Consign something to the Company and watch what it pays.'; return }
-  if (own.length < 2) { s.intent = 'Found a second settlement where the ground is different.'; return }
-  if (!own.some(st => Object.values(C.buildings.lines).some((l, i) => l.output && l.output !== 'frame' && st.buildings[Object.keys(C.buildings.lines)[i] as keyof typeof st.buildings] > 0 && st.colonists.some(c => c.job.kind === 'building' && c.job.line === Object.keys(C.buildings.lines)[i])))) {
-    s.intent = 'Build something that refines. Raw goods cap low; refined goods do not.'; return
-  }
-  s.intent = C.session.intentDefault
 }
 
 export { lineCrossedAt }

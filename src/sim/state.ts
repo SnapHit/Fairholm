@@ -636,7 +636,8 @@ export interface Declaration {
 // ---------------------------------------------------------------------------------------------
 // Dispatch
 // ---------------------------------------------------------------------------------------------
-export type DispatchKind = 'event' | 'market' | 'growth' | 'build' | 'loss' | 'company' | 'rival' | 'predecessor' | 'war' | 'resolved' | 'note'
+/** `goal` is a goal of the ladder met (src/sim/guide.ts): one line, led by a tick. */
+export type DispatchKind = 'event' | 'market' | 'growth' | 'build' | 'loss' | 'company' | 'rival' | 'predecessor' | 'war' | 'resolved' | 'note' | 'goal'
 
 export interface DispatchEntry {
   turn: number
@@ -648,6 +649,9 @@ export interface DispatchEntry {
   /** Whose face the line is shown with, where it is somebody's doing: the assessor's on the
    *  Company's cut and its bounty, a director's on ships sent, a speaker's on wardens fielded. */
   party?: PartyId
+  /** On a line about spoilage: the turn its run of losses began and what has been lost in it, so a
+   *  loss that comes every turn is one line that grows and not one line a turn (DECISIONS.md 297). */
+  run?: { since: number; lost: Partial<Record<GoodId, number>> }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -735,6 +739,10 @@ export interface GameState {
   }
   /** Queue bookkeeping that must survive a turn: opportunities that have appeared once. */
   opportunitiesShown: Record<string, number>
+  /** The goals of the ladder that have been met, and the turn each was (src/sim/guide.ts). The goal
+   *  the player is on is never stored: it is the first not here that the state leaves open. Absent
+   *  in a game saved before 24 December 2026, and worked out from the state when it is loaded. */
+  goals?: Record<string, number>
   /** Undo support: id of the last action applied this turn, for the dispatch. */
   actionsThisTurn: number
   /** Goods on the road between settlements under a surplus rule, orders.ts */
@@ -778,6 +786,10 @@ export interface QueueItem {
   opens?: 'settlement' | 'unit' | 'market' | 'demand' | 'signatories' | 'predecessor' | 'declaration' | 'orders' | 'build' | 'school' | 'meeting' | 'party' | 'table' | 'fall'
   /** A few words for the queue bar where the title would not fit: a problem's short form. */
   short?: string
+  /** On the card of the goal the player is on (src/sim/guide.ts): the words for the orange button,
+   *  and what it does where that is not simply the first choice. `show` is where to hold, which the
+   *  map rings and no button ever does for the player; `choose` puts the choices up to pick from. */
+  step?: { label: string; show?: { unit: number; tile: number; say: string }; choose?: boolean }
 }
 
 export interface QueueGroup {

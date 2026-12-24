@@ -4,25 +4,22 @@
 //
 // Three players, none of whom knows anything:
 //   - the one who takes every card's first suggestion, and holds the best marked ground to found on
-//   - the one who only ever presses the orange button
+//   - the one who only ever presses the orange button, through the function the interface reads
+//     (`nextStep` in src/sim/guide.ts), and makes the hold it shows where it only shows one
 //   - the one who does nothing but end turns
 //
 // Run with:  npx vite-node scripts/first-forty.ts
 //            WORLDS=20 TURNS=40 SEED=new npx vite-node scripts/first-forty.ts
+//
+// tests/guide.test.ts pins the phase 1 gates over fewer worlds, from `measure` below.
 
 import { createGame, applyAction, fixAll, type Action } from '../src/sim/actions'
 import { deriveQueue, bulkFix } from '../src/sim/queue'
 import { SYSTEMS } from '../src/sim/systems'
-import { bestSites, playerLander, sailHint, siteReport, siteScore } from '../src/sim/autopilot'
-import { foundingProblem } from '../src/sim/settlement'
-import { findPath } from '../src/sim/units'
-import { neighbours8, isLand } from '../src/sim/worldgen'
+import { bestSites, siteReport } from '../src/sim/autopilot'
+import { goalOf, nextStep, takeStep } from '../src/sim/guide'
 import { diplomacyOf } from '../src/sim/ledger'
 import type { GameState, QueueItem } from '../src/sim/state'
-
-const WORLDS = Number(process.env.WORLDS ?? 100)
-const TURNS = Number(process.env.TURNS ?? 40)
-const SEED = process.env.SEED ?? 'new'
 
 const mine = (s: GameState) => s.settlements.filter(x => x.owner === 0)
 /** Everyone of the player's, wherever they are: somebody walking out to found is not somebody new. */
@@ -34,31 +31,27 @@ const built = (was: Map<number, number>, now: Map<number, number>) => [...now].s
 const tried = (s: GameState, a: Action): boolean => { try { applyAction(s, a); return true } catch { return false } }
 const at = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))]
 const spread = (xs: number[]) => `${at(xs, 0.5)} (${at(xs, 0.1)} to ${at(xs, 0.9)})`
+const queue = (s: GameState) => deriveQueue(s, SYSTEMS)
+/** Everything a press could change, to tell a press that changed nothing. */
+const snapshot = (s: GameState) => JSON.stringify([s.settlements, s.units, s.charters, s.company, s.diplomacy, s.opportunitiesShown, s.goals])
 
-/** Sail where the game's own ring says until a shore to found on lies beside the lander, and found on
- *  the one it flags. Says whether that ground had no forest to build with. */
+/** Sail where the game's own ring says until the orange button says Found here, and found there.
+ *  Says whether that ground had no forest to build with, or null if forty turns were not enough. */
 function followTheRing(s: GameState): boolean | null {
-  const w = s.world.width, h = s.world.height
-  for (let k = 0; k < 40; k++) {
-    const l = playerLander(s)!
-    const legal = neighbours8(w, h, l.tile)
-      .filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].explored && foundingProblem(s, n) === null)
-      .sort((a, b) => siteScore(s, b) - siteScore(s, a))
-    if (legal.length) {
-      const poor = siteReport(s, legal[0]).poor
-      return tried(s, { t: 'found', unit: l.id, tile: legal[0] }) ? poor : null
-    }
-    const to = l.moves > 0 ? sailHint(s) : null
-    const path = to === null ? null : findPath(s, l, l.tile, to)
-    if (path?.length) applyAction(s, { t: 'moveUnit', unit: l.id, path })
-    else applyAction(s, { t: 'endTurn' })
+  for (let k = 0; k < 60; k++) {
+    if (mine(s).length) return siteReport(s, mine(s)[0].tile).forest === 0
+    const step = nextStep(s, queue(s))
+    if (!step.button) { applyAction(s, { t: 'endTurn' }); continue }
+    let ok = true
+    takeStep(s, queue(s), a => { ok = tried(s, a as Action) })
+    if (!ok) applyAction(s, { t: 'endTurn' })
   }
   return null
 }
 
 /** One tap: the group tap of the highest group that has one, or the first fix of the highest card. */
 function tap(s: GameState): QueueItem | null {
-  const q = deriveQueue(s, SYSTEMS)
+  const q = queue(s)
   for (const g of [...q.shown, ...q.folded]) {
     const bulk = bulkFix(g)
     if (bulk && fixAll(s, bulk.keys).length) return g.items[0]
@@ -67,37 +60,38 @@ function tap(s: GameState): QueueItem | null {
   return null
 }
 
-interface Row {
-  poor: boolean; crops: number; start: number; crossed: boolean; kindsBy5: number; quiet: number; longest: number; lastGoal: number
+export interface Row {
+  poor: boolean; crops: number; start: number; crossed: boolean; kindsBy5: number; quiet: number; longest: number; lastGoal: number; goalsLeft: boolean
   first: Record<'building' | 'person' | 'consignment' | 'priceFall' | 'second' | 'meeting', number>
 }
 
-function cardsPlayer(seed: string): Row | null {
+function cardsPlayer(seed: string, turns: number): Row | null {
   const s = createGame(seed, { size: 'small', difficulty: 'generous' }, 7)
   const poor = followTheRing(s)
   if (poor === null) return null
   const home = mine(s)[0]
   const start = home.colonists.length
   const crops = home.colonists.filter(c => c.job.kind === 'tile' && c.job.good !== 'food' && c.job.good !== 'timber').length
-  const never = TURNS + 1
-  const row: Row = { poor, crops, start, crossed: false, kindsBy5: 0, quiet: 0, longest: 0, lastGoal: 0, first: { building: never, person: never, consignment: never, priceFall: never, second: never, meeting: never } }
+  const never = turns + 1
+  const row: Row = { poor, crops, start, crossed: false, kindsBy5: 0, quiet: 0, longest: 0, lastGoal: 0, goalsLeft: false, first: { building: never, person: never, consignment: never, priceFall: never, second: never, meeting: never } }
   const first = (k: keyof Row['first'], t: number) => { if (row.first[k] === never) row.first[k] = t }
-  const kinds = new Set<string>(), goals = new Set([s.intent]), seen = new Set(s.dispatch)
+  const kinds = new Set<string>(), goals = new Set([goalOf(s).id]), seen = new Set(s.dispatch)
   const bought: Record<string, number> = {}
   let before = { people: people(s), standing: standing(s), settlements: mine(s).length }, last = 0
-  for (let t = 0; t <= TURNS; t++) {
-    const q = deriveQueue(s, SYSTEMS)
-    for (const g of [...q.shown, ...q.folded]) kinds.add(g.group)
+  for (let t = 0; t <= turns; t++) {
+    const q = queue(s)
+    // each goal's card is a kind of its own: they are different things to learn
+    for (const g of [...q.shown, ...q.folded]) kinds.add(g.group === 'goal' ? g.items[0].key : g.group)
     if (t === 5) row.kindsBy5 = kinds.size
     let fresh = diplomacyOf(s).meeting !== null
     if (fresh) first('meeting', t)
     for (let k = 0; k < 8; k++) {
       const took = tap(s)
       if (!took) break
-      const label = took.choices[0]?.label ?? ''
-      const buy = /^Buy \d+ (\w+)/.exec(label), sell = /^Consign \d+ (\w+)/.exec(label)
-      if (buy) bought[buy[1]] = t
-      if (sell && bought[sell[1]] !== undefined && t - bought[sell[1]] <= 5) row.crossed = true
+      const a = took.choices[0]?.action as Action | undefined
+      if (a?.t === 'buy') bought[a.good] = t
+      if (a?.t === 'consign' && bought[a.good] !== undefined && t - bought[a.good] <= 5) row.crossed = true
+      for (const g of [...queue(s).shown]) kinds.add(g.group === 'goal' ? g.items[0].key : g.group)
     }
     for (const u of s.units.filter(x => x.owner === 0 && x.kind === 'colonist' && !x.order)) {
       const site = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
@@ -106,10 +100,11 @@ function cardsPlayer(seed: string): Row | null {
     applyAction(s, { t: 'endTurn' })
     for (const d of s.dispatch) if (!seen.has(d)) {
       seen.add(d)
-      if (/ consigned /.test(d.text)) first('consignment', t)
+      if (/ consigned /.test(d.text) || d.text.startsWith('Your first cargo')) first('consignment', t)
       if (/falling to/.test(d.text)) first('priceFall', t)
     }
-    if (!goals.has(s.intent)) { goals.add(s.intent); row.lastGoal = t + 1 }
+    const goal = goalOf(s).id
+    if (!goals.has(goal)) { goals.add(goal); row.lastGoal = t + 1 }
     const now = { people: people(s), standing: standing(s), settlements: mine(s).length }
     if (now.people > before.people) { fresh = true; first('person', t) }
     if (built(before.standing, now.standing)) { fresh = true; first('building', t) }
@@ -117,41 +112,93 @@ function cardsPlayer(seed: string): Row | null {
     before = now
     if (fresh) { row.longest = Math.max(row.longest, t - last - 1); last = t } else row.quiet++
   }
+  row.goalsLeft = goalOf(s).id !== 'charter'
   return row
 }
 
+export interface Orange { built: boolean; firstBuilding: number; second: boolean; stuck: number; presses: number }
+
+/** Only ever the orange button: the next step while there is one, as often as it changes anything,
+ *  and End turn when the orange button is End turn. */
+function orangePlayer(seed: string, turns: number): Orange | null {
+  const s = createGame(seed, { size: 'small', difficulty: 'generous' }, 7)
+  if (followTheRing(s) === null) return null
+  const was = standing(s)
+  const out: Orange = { built: false, firstBuilding: turns + 1, second: false, stuck: 0, presses: 0 }
+  for (let t = 0; t <= turns; t++) {
+    for (let k = 0; k < 8; k++) {
+      const mark = snapshot(s)
+      const label = takeStep(s, queue(s), a => { tried(s, a as Action) })
+      if (label === null) break
+      out.presses++
+      const now = snapshot(s)
+      // a press that changed nothing: the button led nowhere
+      if (now === mark) { out.stuck++; break }
+    }
+    applyAction(s, { t: 'endTurn' })
+    if (!out.built && built(was, standing(s))) { out.built = true; out.firstBuilding = t }
+    if (mine(s).length > 1) out.second = true
+  }
+  return out
+}
+
 /** Nothing but the end of the turn, with a meeting answered by its first answer because it must be. */
-function endsTurns(seed: string): boolean {
+function endsTurns(seed: string, turns: number): boolean {
   const s = createGame(seed, { size: 'small', difficulty: 'generous' }, 7)
   followTheRing(s)
   const was = standing(s)
-  for (let t = 0; t < TURNS; t++) {
+  for (let t = 0; t < turns; t++) {
     while (diplomacyOf(s).meeting !== null) applyAction(s, { t: 'answerMeeting', choice: 0 })
     applyAction(s, { t: 'endTurn' })
   }
   return built(was, standing(s))
 }
 
-const rows = Array.from({ length: WORLDS }, (_, i) => cardsPlayer(`${SEED}-${i}`)).filter((r): r is Row => r !== null)
-const idle = Array.from({ length: WORLDS }, (_, i) => endsTurns(`${SEED}-${i}`))
-const count = (f: (r: Row) => boolean) => `${rows.filter(f).length} of ${rows.length}`
-const table: [string, string][] = [
-  ['worlds measured', `${rows.length} of ${WORLDS}`],
-  ['the ring leads to ground with no forest', count(r => r.poor)],
-  ['half or more start on a cash crop', count(r => r.crops * 2 >= r.start)],
-  ['cards buy a good, then sell it within five turns', count(r => r.crossed)],
-  ['kinds of card met by turn 5', spread(rows.map(r => r.kindsBy5))],
-  [`turns of the first ${TURNS + 1} with nothing new`, spread(rows.map(r => r.quiet))],
-  ['longest wait for something new', spread(rows.map(r => r.longest))],
-  ['turn of the last new goal', spread(rows.map(r => r.lastGoal))],
-  ['first building', spread(rows.map(r => r.first.building))],
-  ['first new person', spread(rows.map(r => r.first.person))],
-  ['first consignment', spread(rows.map(r => r.first.consignment))],
-  ['first price fall', spread(rows.map(r => r.first.priceFall))],
-  ['second settlement', spread(rows.map(r => r.first.second))],
-  ['first meeting', spread(rows.map(r => r.first.meeting))],
-  [`only ends turns: nothing built after ${TURNS}`, `${idle.filter(x => !x).length} of ${idle.length}`],
-]
-console.log(`Turns count from founding. Middle world, with the tenth and ninetieth of a hundred in brackets.`)
-console.log(`New means a new person, building, settlement or meeting. ${TURNS + 1} means never.\n`)
-for (const [k, v] of table) console.log(k.padEnd(52) + v)
+export interface Measured { rows: Row[]; orange: Orange[]; idleBuilt: boolean[] }
+
+export function measure(worlds: number, turns: number, seed: string): Measured {
+  const names = Array.from({ length: worlds }, (_, i) => `${seed}-${i}`)
+  return {
+    rows: names.map(n => cardsPlayer(n, turns)).filter((r): r is Row => r !== null),
+    orange: names.map(n => orangePlayer(n, turns)).filter((r): r is Orange => r !== null),
+    idleBuilt: names.map(n => endsTurns(n, turns)),
+  }
+}
+
+export function table(m: Measured, worlds: number, turns: number): [string, string][] {
+  const { rows, orange, idleBuilt } = m
+  const count = (f: (r: Row) => boolean) => `${rows.filter(f).length} of ${rows.length}`
+  const oc = (f: (r: Orange) => boolean) => `${orange.filter(f).length} of ${orange.length}`
+  return [
+    ['worlds measured', `${rows.length} of ${worlds}`],
+    ['the ring leads to ground with no forest', count(r => r.poor)],
+    ['half or more start on a cash crop', count(r => r.crops * 2 >= r.start)],
+    ['cards buy a good, then sell it within five turns', count(r => r.crossed)],
+    ['kinds of card met by turn 5', spread(rows.map(r => r.kindsBy5))],
+    [`turns of the first ${turns + 1} with nothing new`, spread(rows.map(r => r.quiet))],
+    ['longest wait for something new', spread(rows.map(r => r.longest))],
+    ['turn of the last new goal', spread(rows.map(r => r.lastGoal))],
+    [`goals still to come at turn ${turns}`, count(r => r.goalsLeft)],
+    ['first building', spread(rows.map(r => r.first.building))],
+    ['first new person', spread(rows.map(r => r.first.person))],
+    ['first consignment', spread(rows.map(r => r.first.consignment))],
+    ['first price fall', spread(rows.map(r => r.first.priceFall))],
+    ['second settlement', spread(rows.map(r => r.first.second))],
+    ['first meeting', spread(rows.map(r => r.first.meeting))],
+    [`only the orange button: nothing built after ${turns}`, oc(r => !r.built)],
+    ['only the orange button: first building', spread(orange.map(r => r.firstBuilding))],
+    [`only the orange button: a second settlement by ${turns}`, oc(r => r.second)],
+    ['only the orange button: presses that changed nothing', String(orange.reduce((n, r) => n + r.stuck, 0)) + ` of ${orange.reduce((n, r) => n + r.presses, 0)}`],
+    [`only ends turns: nothing built after ${turns}`, `${idleBuilt.filter(x => !x).length} of ${idleBuilt.length}`],
+  ]
+}
+
+// run as a script, it prints the table; imported by the test, it does nothing
+if (typeof process !== 'undefined' && !process.env.VITEST && !process.env.FIRST_FORTY_QUIET) {
+  const WORLDS = Number(process.env.WORLDS ?? 100)
+  const TURNS = Number(process.env.TURNS ?? 40)
+  const SEED = process.env.SEED ?? 'new'
+  console.log(`Turns count from founding. Middle world, with the tenth and ninetieth of a hundred in brackets.`)
+  console.log(`New means a new person, building, settlement or meeting. ${TURNS + 1} means never.\n`)
+  for (const [k, v] of table(measure(WORLDS, TURNS, SEED), WORLDS, TURNS)) console.log(k.padEnd(56) + v)
+}

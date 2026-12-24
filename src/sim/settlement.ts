@@ -163,6 +163,16 @@ export function surplusRuleFor(st: Settlement, g: GoodId): { threshold: number; 
   return { threshold: st.orders.surplus.threshold, destination: st.orders.surplus.destination, own: false }
 }
 
+/** A settlement's standing orders in one plain clause, for the card that asks about them and the line
+ *  that says it was founded: what its people are put to first, what it keeps, and where the rest goes. */
+export function ordersWords(s: GameState, st: Settlement): string {
+  const p = st.orders.purpose
+  const d = st.orders.surplus.destination
+  const first = p === 'ask' ? 'it asks what each new arrival should do' : p === 'industry' ? 'new arrivals go to its workshops' : p === 'civic' ? 'new arrivals go to its meeting house' : `new arrivals are put on ${p} first`
+  const rest = d.kind === 'consign' ? 'sends the rest to the Company' : d.kind === 'ship' ? `sends the rest to ${s.settlements[d.settlement]?.name ?? 'another settlement'}` : d.kind === 'hold' ? 'holds the rest' : 'offers the rest to a people nearby'
+  return `${first}, and it keeps ${st.orders.surplus.threshold} of each good and ${rest}`
+}
+
 /** Infer the four standing orders from the surrounding terrain, queue brief section 3. */
 export function inferOrders(s: GameState, tile: number): StandingOrders {
   const tiles = [tile, ...neighbours8(s.world.width, s.world.height, tile)]
@@ -217,7 +227,7 @@ export function foundingProblem(s: GameState, tile: number): string | null {
 /** Found a settlement. Claims the nine tiles where unowned. Every settlement begins with a meeting
  * house, a carpenter's shop and the tier-one building its terrain suggests, remaining systems
  * proposal section 4 and DECISIONS.md 151. */
-export function foundSettlement(s: GameState, tile: number, owner: number, colonists: Colonist[], name?: string): Settlement {
+export function foundSettlement(s: GameState, tile: number, owner: number, colonists: Colonist[], name?: string, stores: Partial<Record<GoodId, number>> = {}): Settlement {
   const orders = inferOrders(s, tile)
   const st: Settlement = {
     id: s.settlements.length,
@@ -257,8 +267,58 @@ export function foundSettlement(s: GameState, tile: number, owner: number, colon
   }
   s.world.tiles[tile].worked = st.id
   s.settlements.push(st)
+  // what came with them is in the store before anyone is given work, so the work fits what is held
+  for (const g of Object.keys(stores) as GoodId[]) {
+    const n = stores[g] ?? 0
+    if (g === 'food') st.foodStore += n
+    else st.stock[g] += n
+  }
+  // the first of the player's settlements begins as a settlement would: fed, cutting timber and
+  // making frame of it, and only those left over on a crop (DECISIONS.md 290)
+  if (owner === 0 && C.flags.guide && !s.settlements.some(x => x !== st && x.owner === 0)) openingJobs(s, st)
   for (const c of colonists) if (c.job.kind === 'idle') c.job = defaultJob(s, st)
   return st
+}
+
+/** How the people who came down in the lander begin (docs/builds/first-forty-turns.md section 5,
+ *  DECISIONS.md 290): food first, with a little to spare; one cutting timber where there is forest;
+ *  then the carpenter's shop while there is timber to work, the best hands there, two of them where
+ *  five came down; and whoever is left on what the ground grows best, which `defaultJob` chooses.
+ *  Until 24 December 2026 everyone past the first on food went to the crop, in half of all worlds
+ *  most of them, and nothing was built for twenty turns. */
+function openingJobs(s: GameState, st: Settlement) {
+  const idle = () => st.colonists.filter(c => c.job.kind === 'idle')
+  const freeTile = (good: TileGood): number | null => {
+    let best: number | null = null, bv = 0
+    for (const t of workableTiles(s, st)) {
+      const tile = s.world.tiles[t]
+      if (tile.worked !== null && tile.worked !== st.id) continue
+      if (st.colonists.some(c => c.job.kind === 'tile' && c.job.tile === t)) continue
+      const v = tileYield(s, t, good, null)
+      if (v > bv) { bv = v; best = t }
+    }
+    return best
+  }
+  // on the land a debtor's hands are as good as anyone's, so the least of them go there and the best
+  // are kept for the shop
+  const least = () => idle().sort((a, b) => workerOutput(a, 'carpenter') - workerOutput(b, 'carpenter'))[0]
+  const best = () => idle().sort((a, b) => workerOutput(b, 'carpenter') - workerOutput(a, 'carpenter'))[0]
+  while (idle().length > 1 && foodBalance(s, st) < C.guide.foodSpare) {
+    const t = freeTile('food')
+    if (t === null) break
+    least().job = { kind: 'tile', tile: t, good: 'food' }
+  }
+  const forest = freeTile('timber')
+  const shop = st.buildings.carpenter > 0 && st.stock.timber + (forest !== null ? 1 : 0) > 0
+  // with two hands to spare the held timber is worked before any is cut; with three, both
+  if (forest !== null && idle().length > (shop ? 1 : 0)) least().job = { kind: 'tile', tile: forest, good: 'timber' }
+  if (shop) {
+    const cut = st.colonists.some(c => c.job.kind === 'tile' && c.job.good === 'timber')
+    // one is kept back for a crop where the ground has one; where it is food or forest, they do more in the shop
+    const crop = st.orders.purpose !== 'food' && st.orders.purpose !== 'timber' && st.orders.purpose !== 'ask'
+    const hands = Math.min(cut ? C.guide.firstCarpenters : 1, C.labour.workersPerBuilding, crop ? Math.max(1, idle().length - 1) : idle().length)
+    for (let k = 0; k < hands && idle().length > 0; k++) best().job = { kind: 'building', line: 'carpenter' }
+  }
 }
 
 /** Release a tile claim when a worker leaves it. */
@@ -431,16 +491,26 @@ export function completeBuilding(s: GameState, st: Settlement, id: BuildId, ctx:
 
 function spoil(s: GameState, st: Settlement, ctx: TurnContext) {
   const cap = storageCapacity(st)
-  const spoiled: string[] = []
+  const lost: Partial<Record<GoodId, number>> = {}
   for (const g of GOODS) {
     if (g === 'food') continue
     if (st.stock[g] > cap) {
-      const lost = st.stock[g] - cap
+      lost[g] = st.stock[g] - cap
       st.stock[g] = cap
-      spoiled.push(`${lost} ${g}`)
     }
   }
-  if (spoiled.length) ctx.log({ kind: 'loss', text: `${st.name} lost ${spoiled.join(', ')} to spoilage.`, why: `Storage holds ${cap} of each good. Build storage or ship the surplus.`, settlement: st.id })
+  if (!Object.keys(lost).length) return
+  // a loss that comes turn after turn is one line, which grows: "Brightwater lost 14 hemp to spoilage
+  // over 14 turns". Until 24 December 2026 it was a line a turn, and half of the first hundred lines
+  // of a written game were the same one (docs/builds/first-forty-turns.md section 2). The line it
+  // continues is the one written last turn; it is taken out of its place and said again, grown
+  const at = s.dispatch.findIndex((d, i) => i >= s.dispatch.length - C.session.spoilageLookBack && d.run !== undefined && d.settlement === st.id && d.turn === s.turn - 1)
+  const was = at >= 0 ? s.dispatch.splice(at, 1)[0].run! : { since: s.turn, lost: {} }
+  const run = { since: was.since, lost: { ...was.lost } }
+  for (const g of Object.keys(lost) as GoodId[]) run.lost[g] = (run.lost[g] ?? 0) + lost[g]!
+  const turns = s.turn - run.since + 1
+  const spoiled = (Object.keys(run.lost) as GoodId[]).map(g => `${Math.round(run.lost[g]!)} ${g}`)
+  ctx.log({ kind: 'loss', run, text: `${st.name} lost ${spoiled.join(', ')} to spoilage${turns > 1 ? ` over ${turns} turns` : ''}.`, why: `Storage holds ${cap} of each good. Build storage or ship the surplus.`, settlement: st.id })
 }
 
 /** Turn loop steps 2 to 5 for every player settlement. Rival settlements are abstract, rivals.ts. */
@@ -471,7 +541,7 @@ export const settlementSystem: System = {
       const c = st.conditions
       if (c.reviewOrders !== undefined) out.push({
         key: `reviewOrders:${st.id}`, group: 'reviewOrders', type: 5, title: `Review ${st.name}'s standing orders`,
-        body: `Its orders were inferred from the ground. Confirm or change them.`, settlement: st.id, magnitude: 1, since: c.reviewOrders, opens: 'orders',
+        body: `${st.name} runs itself by its standing orders: ${ordersWords(s, st)}. Keep them, or change them.`, settlement: st.id, magnitude: 1, since: c.reviewOrders, opens: 'orders',
         choices: [{ label: 'Keep them as they are', action: { t: 'reviewOrders', settlement: st.id } }],
         explain: 'A settlement inside its standing orders never asks you anything. It surfaces only when an order cannot be met.',
       })

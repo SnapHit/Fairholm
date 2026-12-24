@@ -46,13 +46,13 @@ export function siteScore(s: GameState, tile: number): number {
  *  centre's own; how many tiles carry forest to cut timber from, without which nothing can be built
  *  but with bought timber; fresh water; and how many of the eight are unseen. The words are for the
  *  card under the map, short enough for a phone. */
-export function siteReport(s: GameState, tile: number): { food: number; forest: number; river: boolean; unseen: number; words: string; poor: boolean } {
+export function siteReport(s: GameState, tile: number, all = false): { food: number; forest: number; river: boolean; unseen: number; words: string; poor: boolean } {
   const w = s.world.width, h = s.world.height
   const foods: number[] = []
   let forest = 0, unseen = 0, river = !!s.world.tiles[tile].river
   for (const i of neighbours8(w, h, tile)) {
     const t = s.world.tiles[i]
-    if (!t.explored) { unseen++; continue }
+    if (!t.explored && !all) { unseen++; continue }
     if (t.river) river = true
     if (t.terrain === 'water') { foods.push(tileYield(s, i, 'food', null)); continue }
     if (tileOffers(t).includes('timber') && tileYield(s, i, 'timber', null) > 0) forest++
@@ -62,6 +62,22 @@ export function siteReport(s: GameState, tile: number): { food: number; forest: 
   const poor = forest === 0 && unseen < 4
   const words = `food ${food}, ${forest ? `forest on ${forest} tile${forest === 1 ? '' : 's'}` : 'no forest'}${river ? ', fresh water' : ''}${unseen ? `, ${unseen} tiles unseen` : ''}${poor ? ': nothing could be built without bought timber' : ''}`
   return { food, forest, river, unseen, words, poor }
+}
+
+/** How good a first home a shore would make (DECISIONS.md 289): the ring's worth, more for forest to
+ *  build with and for fresh water, and a good deal less for none: a settlement with no forest builds
+ *  nothing it does not buy the timber for. From what the player has seen, or with `all` from the
+ *  ground as it is, which only the ring on the water reads. */
+export function homeScore(s: GameState, tile: number, all = false): number {
+  const r = siteReport(s, tile, all)
+  const H = C.guide.home
+  return siteScore(s, tile) + Math.min(r.forest, H.forestCounted) * H.perForest + (r.river ? H.freshWater : 0) - (r.forest === 0 ? H.noForest : 0)
+}
+
+/** Whether a shore would make a good first home: forest to build with and food for those aboard. */
+export function goodHome(s: GameState, tile: number, all = false): boolean {
+  const r = siteReport(s, tile, all)
+  return r.forest >= C.guide.home.forest && r.food >= C.guide.home.food
 }
 
 /** Where a unit on foot told to explore would head next: the nearest unseen land, and the way there, or
@@ -112,6 +128,14 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
   }
   // best first; equal scores keep the order of the scan, which is the order the settlers always took
   found.sort((a, b) => b.score - a.score)
+  // what the player is shown is ground the game stands behind (DECISIONS.md 293): with forest in
+  // sight to build with, wherever any such ground can be walked to. Founding where there is none is
+  // asked about first, and a place the map had marked was then one the game told the player off for.
+  // Only where no ground in reach has forest is bare ground marked, and its card says so
+  if (opts.seen) {
+    const wooded = found.filter(f => siteReport(s, f.i).forest > 0)
+    if (wooded.length) { found.length = 0; found.push(...wooded) }
+  }
   const walker = opts.walk ? ({ id: -1, owner: 0, kind: 'colonist', tile: from.tile, quality: 'raw', moves: 1, cargo: {}, colonist: null, order: null, path: [], damage: 0, progress: 0, since: {}, flagged: true, aboard: [] } as Unit) : null
   const out: number[] = []
   for (const f of found) {
@@ -150,11 +174,13 @@ export function settlerFrom(s: GameState, st: Settlement): number {
 export function foundingChances(s: GameState): QueueItem[] {
   const own = s.settlements.filter(x => x.owner === 0)
   if (!own.length) return []
-  // the first time, not before the aim line asks for it: fed first, then a consignment, then new
-  // ground (onboarding brief section 10). An opportunity lapses once it has been passed over twice,
-  // and one shown in the first busy turns would be gone before it was wanted
-  if (own.length === 1 && !s.intent.startsWith('Found')) return []
+  // the first time it is the goal's own card that offers it, when its turn comes (src/sim/guide.ts):
+  // an opportunity lapses once it has been passed over twice, and one shown in the first busy turns
+  // would be gone before it was wanted
+  if (own.length === 1 && C.flags.guide) return []
   if (s.units.some(u => u.owner === 0 && u.kind === 'colonist')) return []
+  // nor straight after a founding: the new place is the news for a few turns
+  if (own.some(x => s.turn - x.founded < C.queue.reviewOrdersAfter)) return []
   const w = s.world.width
   for (const st of own.slice().sort((a, b) => b.colonists.length - a.colonists.length)) {
     const who = settlerFrom(s, st)
@@ -277,29 +303,80 @@ export function bestLanding(s: GameState, from: number, reach = C.lander.moves *
   return best
 }
 
-/** The player's lander, if it is still at sea. */
-/** Where to show a first time player to hold, while the lander sits at sea with its moves unused
- *  (DECISIONS.md 203): a turn's sailing toward the nearest land, over water, stopping short of the
- *  shore. Only the direction of the nearest land is given away, and the brief has land near in
- *  every sensible direction. Null when no land is in reach. */
-export function sailHint(s: GameState): number | null {
+/** The nearest shore that would make a good first home, for the ring on the water (DECISIONS.md
+ *  289): food, forest, and fresh water where there is a choice, within three moves of the lander. The
+ *  fewest moves first, and among those the best ground. Read from the ground as it is: the ring gives
+ *  away which way good ground lies, as it always gave away which way land lay. `not` leaves out the
+ *  shores already beside the lander. Null where no good shore is in reach. */
+export function homeShore(s: GameState, lander: Unit, not: number[] = []): { tile: number; water: number; turns: number } | null {
+  const w = s.world.width, h = s.world.height, tiles = s.world.tiles
+  const reach = C.lander.moves * C.lander.autopilot.reachTurns
+  const d = new Int32Array(w * h).fill(-1)
+  const queue = [lander.tile]
+  d[lander.tile] = 0
+  for (let q = 0; q < queue.length; q++) {
+    const c = queue[q]
+    if (d[c] >= reach) continue
+    for (const n of neighbours8(w, h, c)) if (tiles[n].terrain === 'water' && d[n] < 0) { d[n] = d[c] + 1; queue.push(n) }
+  }
+  let best: { tile: number; water: number; turns: number } | null = null, bestScore = -Infinity
+  for (let i = 0; i < tiles.length; i++) {
+    if (!isLand(tiles[i]) || tiles[i].terrain === 'mountain' || not.includes(i)) continue
+    let water = -1, wd = 1e9
+    for (const n of neighbours8(w, h, i)) if (tiles[n].terrain === 'water' && d[n] >= 0 && d[n] < wd) { wd = d[n]; water = n }
+    if (water < 0 || foundingProblem(s, i) !== null || !goodHome(s, i, true)) continue
+    const turns = Math.ceil(wd / C.lander.moves)
+    const score = homeScore(s, i, true)
+    if (!best || turns < best.turns || (turns === best.turns && score > bestScore)) { best = { tile: i, water, turns }; bestScore = score }
+  }
+  return best
+}
+
+/** Where the lander stands in the voyage, for the ring, the card and the next step (DECISIONS.md
+ *  289): the shores beside it that it could found on, the best first home first; whether the best of
+ *  them has no forest to build with; and where to hold next, a turn's sailing toward the nearest
+ *  good home, while the lander has moves and no course and nothing good lies beside it. Null once
+ *  there is no lander. */
+export interface Landing { lander: Unit; shores: number[]; best: number | null; poor: boolean; hint: number | null; toward: number | null }
+
+export function landing(s: GameState): Landing | null {
   const lander = playerLander(s)
   if (!lander) return null
   const w = s.world.width, h = s.world.height, tiles = s.world.tiles
-  const d = sailingDistance(w, h, tiles, i => isLand(tiles[i]))
-  if (d[lander.tile] < 0) return null
-  let at = lander.tile
-  for (let step = 0; step < C.lander.moves; step++) {
-    let next = -1
-    for (const n of neighbours8(w, h, at)) {
-      if (tiles[n].terrain !== 'water' || d[n] < 0) continue
-      if (d[n] < d[at] && (next < 0 || d[n] < d[next])) next = n
+  const shores = neighbours8(w, h, lander.tile)
+    .filter(n => isLand(tiles[n]) && tiles[n].explored && foundingProblem(s, n) === null)
+    .map(n => ({ n, v: homeScore(s, n) })).sort((a, b) => b.v - a.v).map(x => x.n)
+  const best = shores[0] ?? null
+  const poor = best !== null && siteReport(s, best).forest === 0
+  let hint: number | null = null, toward: number | null = null
+  if (best === null || poor) {
+    const home = homeShore(s, lander, shores)
+    toward = home?.tile ?? null
+    // with no good home in reach and no shore here, the nearest land, as the ring always showed
+    const d = home ? sailingDistance(w, h, tiles, i => i === home.tile) : best === null ? sailingDistance(w, h, tiles, i => isLand(tiles[i])) : null
+    if (d && lander.moves > 0 && !lander.path.length && d[lander.tile] > 0) {
+      let at = lander.tile
+      for (let step = 0; step < lander.moves; step++) {
+        let next = -1
+        for (const n of neighbours8(w, h, at)) {
+          if (tiles[n].terrain !== 'water' || d[n] < 0) continue
+          if (d[n] < d[at] && (next < 0 || d[n] < d[next])) next = n
+        }
+        // the water beside the shore is as far as a hint goes: land is never a step
+        if (next < 0) break
+        at = next
+      }
+      hint = at === lander.tile ? null : at
     }
-    // the water beside the shore is as far as a hint goes: land is never a step
-    if (next < 0) break
-    at = next
   }
-  return at === lander.tile ? null : at
+  return { lander, shores, best, poor, hint, toward }
+}
+
+/** Where to show a first time player to hold (DECISIONS.md 203 and 289): a turn's sailing toward the
+ *  nearest shore that would make a good first home, over water, stopping short of the shore. Null
+ *  when a good shore lies beside the lander, or it has no moves, or nothing is in reach. */
+export function sailHint(s: GameState): number | null {
+  return landing(s)?.hint ?? null
 }
 
 export function playerLander(s: GameState): Unit | undefined {

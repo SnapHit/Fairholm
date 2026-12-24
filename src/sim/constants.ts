@@ -67,6 +67,8 @@ export const C = {
     landFraction: { continent: 0.47, coast: 0.42, archipelago: 0.36 } as Record<LandShape, number>,
     dispatchCap: 400,
     intentDefault: 'You owe the Company for your passage. You intend to stop owing them.',
+    /** How far back in the dispatch a run of spoilage looks for its own line of the turn before. */
+    spoilageLookBack: 60,
   },
 
   // -------------------------------------------------------------------------------------------
@@ -1001,6 +1003,51 @@ export const C = {
   },
 
   // -------------------------------------------------------------------------------------------
+  // The first forty turns (docs/builds/first-forty-turns.md, DECISIONS.md 289 on): the ring that
+  // leads the lander, how the first people begin, the ladder of goals and what is held back
+  // -------------------------------------------------------------------------------------------
+  guide: {
+    /** What makes a shore a good first home, and how the shores beside the lander are ranked: forest
+     *  on this many tiles, this much food for three people and the centre, and on top of the ring's
+     *  own worth so much a forest tile up to a few, so much for fresh water, and a heavy charge for
+     *  no forest at all. */
+    home: { forest: 1, food: 8, forestCounted: 3, perForest: 3, freshWater: 4, noForest: 20 },
+    /** The first settlement's people begin with this many in the carpenter's shop while there is
+     *  timber to work, one of them cutting it, and food this far ahead of what is eaten. */
+    firstCarpenters: 2,
+    /** Fed with food to spare: this much more grown than eaten each turn. */
+    foodSpare: 1,
+    /** How many buildings the first choice offers. */
+    firstBuildings: 3,
+    /** The first cargo is a hold of this much of one good the settlement does not need. */
+    cargo: 25,
+    /** The settlement the tenth goal grows the first one to. */
+    growTo: 8,
+    /** The opening is led by the orange button until the first this many goals are met, the last
+     *  of them a second settlement; after that the bar is End turn's again (DECISIONS.md 291). */
+    openingRungs: 8,
+    /** A neighbour sighted before the first building is chosen waits this many turns at most. */
+    meetingWaits: 8,
+    /** A fix that puts someone in a workshop is offered only where what the workshop works would
+     *  last this many turns with them in it (DECISIONS.md 294). */
+    adviceTurns: 6,
+    /** A step's words on the orange button: past this many letters the button opens the card. */
+    buttonChars: 34,
+    /** The goal's card ranks above anything idle or merely possible and below anything stuck: the
+     *  queue's weight for an opportunity plus this (C.queue.typeWeight). */
+    cardRank: 250,
+    /** The buildings a settlement is founded with: more than this standing means one was built. */
+    foundedWith: 3,
+    /** A second settlement is asked for once the first building stands, or this many turns after
+     *  founding where none ever does. */
+    secondBy: 20,
+    /** Ore worth a goal: a tile that gives this much, which marsh does not. */
+    oreWorth: 3,
+    /** Horses kept back from a first cargo, to breed. */
+    cargoStud: 20,
+  },
+
+  // -------------------------------------------------------------------------------------------
   // Feel brief: gesture, level of detail, audio
   // -------------------------------------------------------------------------------------------
   feel: {
@@ -1101,6 +1148,10 @@ export const C = {
     rivalDiplomacyOffers: false,   // no offers arrive; relations move by events only, build specification section 12
     /** Meetings, ledgers, good faith and gifts (src/sim/diplomacy.ts). Off, the rivals drift by
      *  chance as they did and nobody is met. */
+    /** The ladder of goals and the next step (src/sim/goals.ts, src/sim/guide.ts): the goal line,
+     *  the top card and the orange button. Off, the goal line is the charter's own, nothing is held
+     *  back, the first cargo and the second settlement have the cards they had, and the game runs. */
+    guide: true,
     diplomacy: true,
     /** The deal table, word with a deadline and the rivals' dealings with each other, phase 2 of
      *  the diplomacy build (src/sim/table.ts, word.ts, between.ts). Off, the first meetings leave

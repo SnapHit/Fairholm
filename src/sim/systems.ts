@@ -16,6 +16,7 @@ import { diplomacySystem } from './diplomacy'
 import { contractsSystem } from './table'
 import { wordSystem } from './word'
 import { conquestSystem } from './conquest'
+import { guideSystem } from './guide'
 
 export const SYSTEMS: System[] = [
   settlementSystem,     // 2 production, 3 consumption, 4 growth, 5 construction
@@ -35,4 +36,5 @@ export const SYSTEMS: System[] = [
   spoilageSystem,       // 14 spoilage
   problemsSystem,       // 15 what is not working, and since when (DECISIONS.md 192); changes nothing else
   foundingSystem,       // 15a where a settlement could found another: a card only (DECISIONS.md 195)
+  guideSystem,          // 15b the goal the player is on, as a card with its step: a card only (DECISIONS.md 289)
 ]
