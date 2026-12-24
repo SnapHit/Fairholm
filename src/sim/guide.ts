@@ -221,7 +221,7 @@ const RUNGS: Rung[] = [
   },
   {
     id: 'coast',
-    goal: () => 'Send the boat to see what lies along the coast',
+    goal: () => 'Send the boat to look along the coast',
     why: () => 'Nothing is known of this country but what you have seen. The boat can look along the coast by itself while the settlement works.',
     done: s => { const b = boat(s), st = home(s); return !!b && !!st && (b.order !== null || b.path.length > 0 || dist(s.world.width, b.tile, st.tile) > 1) },
     open: s => { const b = boat(s); return !!b && !!home(s) && nearbyFrontier(s, b).length > 0 },
@@ -264,9 +264,11 @@ const RUNGS: Rung[] = [
     goal: () => 'Make something from what you grow',
     why: () => 'Made goods pay far more than what they are made from, and their price falls more slowly.',
     done: s => making(s) !== null,
-    // after the first cargo, where there can be one: the crop is sold as it grows once, and then the
+    // only where somebody grows a crop here, or enough of one is held to be worth a workshop: a
+    // handful that came as a gift, on ground that grows none, is not a goal (it stood unmet for good).
+    // And after the first cargo, where there can be one: the crop is sold as it grows once, and then the
     // player is shown what it is worth made up, which is the order the lesson is learned in
-    open: s => { const st = home(s); return !!st && (s.telemetry.firstConsignment !== null || !canConsign(s, st).ok || cargoGood(s, st) === null) && (Object.keys(MADE_FROM) as GoodId[]).some(g => st.stock[g] > 0 || st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)) },
+    open: s => { const st = home(s); return !!st && (s.telemetry.firstConsignment !== null || !canConsign(s, st).ok || cargoGood(s, st) === null) && (Object.keys(MADE_FROM) as GoodId[]).some(g => st.stock[g] >= C.onboarding.refiningUnlockCrop || st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)) },
     met: s => { const m = making(s); return m ? `${m.st.name} is making ${C.buildings.lines[m.line].output}, which pays far more than ${C.buildings.lines[m.line].input}.` : 'You are making something from what you grow.' },
     step(s) {
       const st = home(s)!
@@ -300,7 +302,7 @@ const RUNGS: Rung[] = [
   },
   {
     id: 'second',
-    goal: () => 'Found a second settlement where the ground is different',
+    goal: () => 'Found a second settlement on different ground',
     why: () => 'Ground of another kind grows what this one cannot, and two places can send each other what they lack.',
     done: s => mine(s).length > 1,
     open: s => { const st = home(s); return !!st && (st.conditions['built'] !== undefined || s.turn - st.founded >= C.guide.secondBy) && (settler(s) !== undefined || st.colonists.length >= C.founding.fromPeople) },
@@ -346,7 +348,7 @@ const RUNGS: Rung[] = [
   },
   {
     id: 'made',
-    goal: () => 'Send a cargo of something you have made',
+    goal: () => 'Send a cargo of something made',
     why: () => 'See what the Company pays for it beside what it paid for the crop. Its price falls too, the more of it is sent.',
     progress(s) { const m = madeCargo(s); return m ? `${m.good} ${Math.min(C.guide.cargo, Math.floor(m.st.stock[m.good]))} of ${C.guide.cargo}` : null },
     done: s => !!s.charters[0].unlocked.soldMade,

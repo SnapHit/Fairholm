@@ -194,10 +194,11 @@ export function table(m: Measured, worlds: number, turns: number): [string, stri
 }
 
 // run as a script, it prints the table; imported by the test, it does nothing
-if (typeof process !== 'undefined' && !process.env.VITEST && !process.env.FIRST_FORTY_QUIET) {
-  const WORLDS = Number(process.env.WORLDS ?? 100)
-  const TURNS = Number(process.env.TURNS ?? 40)
-  const SEED = process.env.SEED ?? 'new'
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env
+if (env && !env.VITEST && !env.FIRST_FORTY_QUIET) {
+  const WORLDS = Number(env.WORLDS ?? 100)
+  const TURNS = Number(env.TURNS ?? 40)
+  const SEED = env.SEED ?? 'new'
   console.log(`Turns count from founding. Middle world, with the tenth and ninetieth of a hundred in brackets.`)
   console.log(`New means a new person, building, settlement or meeting. ${TURNS + 1} means never.\n`)
   for (const [k, v] of table(measure(WORLDS, TURNS, SEED), WORLDS, TURNS)) console.log(k.padEnd(56) + v)

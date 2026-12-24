@@ -711,3 +711,145 @@ describe('what the Crew leave not working', () => {
     expect(card(s, 'wardenUnpaid')).toBeUndefined()
   })
 })
+
+// The first forty turns build (docs/builds/first-forty-turns.md, DECISIONS.md 290 to 298): the
+// checks it added, and the advice that undid itself mended.
+describe('advice that is still right a few turns later', () => {
+  it('frame nothing is asking for is said, and its fix finds the carpenters other work', () => {
+    const { s, st } = landing('problems-frame-idle')
+    // the people begin in the shop; left there with nothing chosen and frame enough for anything, they waste their work
+    expect(st.colonists.some(c => c.job.kind === 'building' && c.job.line === 'carpenter')).toBe(true)
+    st.buildQueue = []
+    st.building = null
+    st.conditions['built'] = s.turn
+    st.stock.timber = 30
+    st.frame = C.buildings.costs[1]!.frame - 1
+    expect(card(s, 'workerWasted', st.id)).toBeUndefined()
+    st.frame = C.buildings.costs[1]!.frame
+    const it = card(s, 'workerWasted', st.id)!
+    expect(it.body).toMatch(/makes frame nothing is asking for/)
+    expect(it.choices.length).toBeGreaterThan(0)
+    applyAction(s, it.choices[0].action as never)
+    expect(st.colonists.some(c => c.job.kind === 'building' && c.job.line === 'carpenter')).toBe(false)
+    expect(card(s, 'workerWasted', st.id)).toBeUndefined()
+    // with something to build, frame is asked for again and nothing is said
+    st.colonists[0].job = { kind: 'building', line: 'carpenter' }
+    syncWorkedTiles(s)
+    applyAction(s, { t: 'setBuildOrder', settlement: st.id, queue: [{ line: 'storage', tier: 1 }] })
+    st.frame = 0
+    expect(card(s, 'workerWasted', st.id)).toBeUndefined()
+  })
+
+  it('a workshop is not staffed by the one who grows what it works where that would leave it nothing in a few turns', () => {
+    const { s, st } = landing('problems-dye-loop')
+    st.buildings.dyeWorks = 1
+    const ground = freeTile(s, st, 'madder') ?? freeTile(s, st, 'flax')
+    const crop: TileGood = freeTile(s, st, 'madder') !== null ? 'madder' : 'flax'
+    const line = crop === 'madder' ? 'dyeWorks' : 'linenWorks'
+    st.buildings[line] = 1
+    if (ground === null) return
+    for (const c of st.colonists) c.job = { kind: 'idle' }
+    syncWorkedTiles(s)
+    st.colonists[0].job = { kind: 'tile', tile: freeTile(s, st, 'food')!, good: 'food' }
+    st.colonists[1].job = { kind: 'tile', tile: ground, good: crop }
+    st.colonists.splice(2)
+    syncWorkedTiles(s)
+    // a store full of the crop and one grower: the grower is not the one sent into the workshop while
+    // what is held would last, but a handful held would be gone in a turn or two, and then nobody is
+    st.stock[crop] = storageCapacity(st) + 10
+    const full = card(s, 'spoilage', st.id)!
+    const staff = full.choices.find(c => /^Staff the/.test(c.label))
+    expect(staff, 'with a full store the workshop can be staffed').toBeDefined()
+    st.stock[crop] = 2
+    st.foodStore = 0
+    const all = items(s).flatMap(it => it.choices.map(c => c.label))
+    expect(all.filter(l => /^Staff the (dye|linen) shop/.test(l)), 'with a handful held nobody is moved off the crop into its workshop').toEqual([])
+  })
+
+  it('an empty carpenter\'s shop with little timber held and nobody cutting has the cutter offered first', () => {
+    let checked = 0
+    for (const seed of ['problems-cutter-a', 'problems-cutter-b', 'problems-cutter-c', 'problems-cutter-d', 'problems-cutter-e', 'problems-cutter-f', 'problems-cutter-g', 'problems-cutter-h', 'problems-cutter-i', 'problems-cutter-j', 'problems-cutter-k', 'problems-cutter-l']) {
+      const { s, st } = landing(seed)
+      applyAction(s, { t: 'setBuildOrder', settlement: st.id, queue: [{ line: 'storage', tier: 1 }] })
+      for (const c of st.colonists) c.job = { kind: 'idle' }
+      syncWorkedTiles(s)
+      st.stock.timber = 6
+      st.frame = 0
+      st.foodStore = 200
+      // where the settlement's own tile gives timber the shop is supplied already; where there is no
+      // forest there is nobody to send: the other worlds are the ones this is about
+      if (freeTile(s, st, 'timber') === null || tileYield(s, st.tile, 'timber', null) > 0) continue
+      const it = card(s, 'buildStalled', st.id)!
+      expect(it.choices.map(c => c.label).slice(0, 2), seed).toEqual(['Put someone on timber', "Staff the carpenter's shop"])
+      // both taken, the building rises and the card is gone, and stays gone
+      applyAction(s, it.choices[0].action as never)
+      applyAction(s, card(s, 'buildStalled', st.id)!.choices.find(c => c.label === "Staff the carpenter's shop")!.action as never)
+      expect(card(s, 'buildStalled', st.id), seed).toBeUndefined()
+      for (let t = 0; t < 4; t++) applyAction(s, { t: 'endTurn' })
+      expect(card(s, 'buildStalled', st.id), seed).toBeUndefined()
+      checked++
+    }
+    expect(checked).toBeGreaterThanOrEqual(2)
+  })
+
+  it('a purpose the ground cannot serve has its one tap: the purpose the ground does serve', () => {
+    const { s, st } = landing('problems-purpose')
+    st.orders.purpose = 'gold'
+    const it = card(s, 'purposeLost', st.id)!
+    expect(it.choices.length).toBe(1)
+    expect(it.choices[0].label).toMatch(/^Make its purpose /)
+    applyAction(s, it.choices[0].action as never)
+    expect(st.orders.purpose).not.toBe('gold')
+    expect(card(s, 'purposeLost', st.id)).toBeUndefined()
+  })
+
+  it('an inland settlement whose orders consign is told at once, not when a lot has piled up', () => {
+    const { s, st } = landing('problems-inland')
+    const w = s.world.width
+    const inland = s.world.tiles.findIndex((t, i) => t.terrain !== 'water' && t.terrain !== 'mountain' && foundingProblem(s, i) === null && dist(w, i, st.tile) >= C.founding.spacing
+      && [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1].every(d => s.world.tiles[i + d] && s.world.tiles[i + d].terrain !== 'water'))
+    if (inland < 0) return
+    const out = foundSettlement(s, inland, 0, [makeColonist(s, 'free')], 'Inland')
+    expect(card(s, 'orderUnsat', out.id)).toBeUndefined()
+    out.stock.flax = C.orders.surplusMinimum
+    const it = card(s, 'orderUnsat', out.id)!
+    expect(it.body).toMatch(/is inland/)
+    expect(it.choices[0].label).toBe(`Ship surplus to ${st.name}`)
+    applyAction(s, it.choices[0].action as never)
+    expect(card(s, 'orderUnsat', out.id)).toBeUndefined()
+  })
+
+  it('timber is not bought while some is on its way, and never sold to pay for tooling', () => {
+    const s = acquainted('problems-timber-pay')
+    const st = s.settlements.find(x => x.owner === 0)!
+    applyAction(s, { t: 'setBuildOrder', settlement: st.id, queue: [{ line: 'storage', tier: 1 }] })
+    st.buildings.storage = 1
+    st.buildQueue = [{ line: 'storage', tier: 2 }]
+    st.building = null
+    while (st.colonists.length < C.buildings.popGate[2]) st.colonists.push({ ...makeColonist(s, 'free'), job: { kind: 'idle' } })
+    st.frame = C.buildings.costs[2]!.frame
+    st.stock.tooling = 0
+    st.stock.timber = C.market.lotSize + 5
+    s.charters[0].gold = 0
+    const it = card(s, 'buildStalled', st.id)
+    expect(it).toBeDefined()
+    for (const c of it!.choices) expect(c.label, 'timber is what the building is made of').not.toMatch(/Consign \d+ timber/)
+  })
+
+  it('a run of spoilage is one line that grows, and a turn without loss ends the run', () => {
+    const { s, st } = landing('problems-spoil-line')
+    const lines = () => s.dispatch.filter(d => d.kind === 'loss' && /to spoilage/.test(d.text))
+    const cap = storageCapacity(st)
+    st.orders = { ...st.orders, surplus: { threshold: cap, destination: { kind: 'hold' } } }
+    for (let t = 0; t < 3; t++) { st.stock.hemp = cap + 5; applyAction(s, { t: 'endTurn' }) }
+    expect(lines().length).toBe(1)
+    expect(lines()[0].text).toBe(`${st.name} lost 15 hemp to spoilage over 3 turns.`)
+    expect(lines()[0].turn).toBe(s.turn)
+    st.stock.hemp = 0
+    applyAction(s, { t: 'endTurn' })
+    st.stock.hemp = cap + 2
+    applyAction(s, { t: 'endTurn' })
+    expect(lines().length).toBe(2)
+    expect(lines()[1].text).toBe(`${st.name} lost 2 hemp to spoilage.`)
+  })
+})

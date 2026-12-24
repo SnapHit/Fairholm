@@ -42,7 +42,7 @@ import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
@@ -1916,7 +1916,8 @@ export class App {
           card.more ? button('More', card.more, 'small ghost more') : null,
           one && !stepRow ? turn : null,
         ),
-        one ? null : h('div', { class: 'uc-actions' + (card.actions.length >= 3 ? ' tight' : '') }, ...card.actions, stepRow ? null : h('span', { class: 'spacer' }), stepRow ? null : turn),
+        // (on the narrowest phones two actions and End turn are a tight row as well)
+        one ? null : h('div', { class: 'uc-actions' + (card.actions.length >= 3 || (card.actions.length === 2 && !stepRow && this.root.clientWidth < NARROW_PX) ? ' tight' : '') }, ...card.actions, stepRow ? null : h('span', { class: 'spacer' }), stepRow ? null : turn),
         stepRow,
       ])
     } else {

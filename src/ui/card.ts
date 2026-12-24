@@ -104,7 +104,9 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
   const lander = u.kind === 'lander'
   const card: Card = {
     // a mounted warden's name with its article is a word too long for the card beside its moves
-    title: u.kind === 'mountedWarden' ? 'Mounted warden' : unitLabel(u.kind),
+    // (and the one boat the lander carried is "your boat" until there is another: nobody new knows
+    // what a lighter is)
+    title: u.kind === 'mountedWarden' ? 'Mounted warden' : u.kind === 'lighter' && s.units.filter(x => x.owner === 0 && isHull(x.kind) && x.kind !== 'lander').length === 1 ? 'Your boat' : unitLabel(u.kind),
     // the lander's tag is its aboard count, and a tap on it chooses the next one off; everything
     // else wears its moves
     tag: lander ? `${u.aboard.length} aboard, ${plural(u.moves, 'move')}` : `${u.moves}/${maxMoves(u)} moves`,
@@ -138,6 +140,13 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
   if (app.aimNotice) {
     card.line = app.aimNotice
     card.warn = true
+    return card
+  }
+  // the next step is a hold by this unit: the card says so and offers nothing else, so the ring on
+  // the map and the orange button are all there is to look at (DECISIONS.md 293)
+  const hold = app.next.button?.does
+  if (hold && hold.kind === 'show' && hold.unit === u.id && !lander) {
+    card.line = hold.say
     return card
   }
 
