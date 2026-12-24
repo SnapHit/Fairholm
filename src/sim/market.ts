@@ -75,7 +75,7 @@ export function canConsign(s: GameState, st: Settlement): { ok: boolean; reason?
   if (isBlockaded(s, st)) return { ok: false, reason: 'Blockaded. A hostile armed ship lies off the settlement.' }
   if (st.buildings.consignment > 0) return { ok: true }
   if (isCoastalSettlement(s, st)) return { ok: true }
-  return { ok: false, reason: 'Freight lands only beside the sea, and none of the ground round this settlement touches it. Send goods to one that does, or build a consignment office.' }
+  return { ok: false, reason: 'Too far from the sea for freight to land. Send its goods to a settlement on the coast, or build a consignment office.' }
 }
 
 export function isEmbargoed(s: GameState, g: GoodId): boolean {
@@ -260,9 +260,9 @@ export function standingSale(s: GameState, st: Settlement, g: GoodId, stock: num
   // ground is pasture earns nothing (DECISIONS.md 151)
   const keep = isInputHere(st, g) || g === 'horses' ? threshold * 2 : threshold
   const surplus = stock - keep
-  // a full lot above the threshold, or whatever is above it when the store is full and the
-  // rest would spoil
-  if (surplus >= C.market.lotSize || (surplus >= C.market.fullStoreMinSale && stock >= storageCapacity(st))) return surplus
+  // enough above the threshold to be worth sending, or whatever is above it when the store is full
+  // and the rest would spoil
+  if (surplus >= C.market.standingLot || (surplus >= C.market.fullStoreMinSale && stock >= storageCapacity(st))) return surplus
   return 0
 }
 

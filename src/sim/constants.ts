@@ -103,6 +103,10 @@ export const C = {
   // -------------------------------------------------------------------------------------------
   market: {
     lotSize: 25,
+    /** The least a settlement's standing orders send at a time. A whole lot until 24 December 2026: with
+     *  twenty kept back, a crop grown three a turn was first sold fifteen turns on, and once the ship
+     *  had gone the purse stood still for nine turns in the middle world (DECISIONS.md 337). */
+    standingLot: 10,
     rivalCoupling: 0.3,        // rival charters brief section 4
     demandFirstTurn: 36,       // the first demand arrives a little earlier than the interval
     demandAcceleration: 0.92,  // each interval shrinks by this factor
@@ -112,7 +116,7 @@ export const C = {
     /** The surplus threshold a new settlement's orders are inferred with. Half the base storage,
      *  so the rule can fire before the store is full (DECISIONS.md 151): at the old forty, equal to
      *  the base storage, a standing order waiting for a full lot above it could never sell. */
-    defaultSurplusThreshold: 20,
+    defaultSurplusThreshold: 10,
     /** When the store is full the surplus rule sells what is above the threshold short of a lot,
      *  but never a dribble smaller than this: the rest is the spoilage card's to say. */
     fullStoreMinSale: 5,
@@ -274,6 +278,8 @@ export const C = {
   // What is not working, and what is going to waste: src/sim/problems.ts, DECISIONS.md 192
   // -------------------------------------------------------------------------------------------
   problems: {
+    /** A stalled building left by the player is quiet for this many turns, whatever could be done. */
+    leftFor: 8,
     /** A worker making a building's input can be moved into that building when this many turns of
      *  their work there are already held. */
     inputTurns: 10,
@@ -1060,6 +1066,13 @@ export const C = {
     /** Somebody sent to look for ground with forest looks for this many turns, and then the best bare
      *  ground they have seen will do (decision 335). */
     lookFor: 8,
+    /** The most of the purse a suggested building's tooling may take. */
+    advicePurse: 0.5,
+    /** Old places found that make the goal of finding out what happened here. */
+    findPlaces: 4,
+    /** Ground marked at an old place, a field or an adit, counts this much more toward founding
+     *  beside it: whoever marked it means to use it (DECISIONS.md 336). */
+    markedBonus: 12,
     /** Ore worth a goal: a tile that gives this much, which marsh does not. */
     oreWorth: 3,
     /** Horses kept back from a first cargo, to breed. */

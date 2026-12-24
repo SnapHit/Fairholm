@@ -178,7 +178,18 @@ export function isCoastalSettlement(s: GameState, st: Settlement): boolean {
 export function surplusRuleFor(st: Settlement, g: GoodId): { threshold: number; destination: SurplusDestination; own: boolean } {
   const own = st.orders.goods?.[g]
   if (own) return { threshold: own.threshold ?? st.orders.surplus.threshold, destination: own.destination, own: true }
-  return { threshold: st.orders.surplus.threshold, destination: st.orders.surplus.destination, own: false }
+  return { threshold: Math.max(st.orders.surplus.threshold, g === 'timber' ? timberWanted(st) : 0), destination: st.orders.surplus.destination, own: false }
+}
+
+/** The timber a settlement's own building still wants: what the build under way needs, or the next one
+ *  ordered. Its general rule keeps that back (decision 336): the orders the player was asked to keep
+ *  sold the timber out from under the building they had just ordered. A rule set for timber itself is
+ *  the player's, and does as it says. */
+function timberWanted(st: Settlement): number {
+  const next = st.building && !st.building.id.imported ? st.building.id : st.buildQueue.find(b => !b.imported)
+  if (!next) return 0
+  const held = st.frame + (st.building && next === st.building.id ? st.building.frame : 0)
+  return Math.max(0, (C.buildings.costs[next.tier]?.frame ?? 0) - held)
 }
 
 /** A settlement's standing orders in one plain clause, for the card that asks about them and the line
@@ -187,7 +198,7 @@ export function ordersWords(s: GameState, st: Settlement): string {
   const p = st.orders.purpose
   const d = st.orders.surplus.destination
   const first = p === 'ask' ? 'it asks what each new arrival should do' : p === 'industry' ? 'new arrivals go to its workshops' : p === 'civic' ? 'new arrivals go to its meeting house' : `new arrivals are put on ${p} first`
-  const rest = d.kind === 'consign' ? `sends the rest to the Company, ${C.market.lotSize} at a time` : d.kind === 'ship' ? `sends the rest to ${s.settlements[d.settlement]?.name ?? 'another settlement'}` : d.kind === 'hold' ? 'holds the rest' : 'offers the rest to a people nearby'
+  const rest = d.kind === 'consign' ? `sends the rest to the Company, ${C.market.standingLot} or more at a time` : d.kind === 'ship' ? `sends the rest to ${s.settlements[d.settlement]?.name ?? 'another settlement'}` : d.kind === 'hold' ? 'holds the rest' : 'offers the rest to a people nearby'
   return `${first}, and it keeps ${st.orders.surplus.threshold} of each good and ${rest}`
 }
 

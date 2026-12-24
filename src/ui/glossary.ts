@@ -12,7 +12,7 @@ import { fmt } from './dom'
 export interface Term { title: string; text: string; state?: (s: GameState) => string }
 
 const GOODS: Record<GoodId, [string, string]> = {
-  food: ['Food', `Everyone eats ${C.labour.eats === 1 ? 'one' : 'two'} a turn and surplus banks toward a new colonist. It is never worth sending across the sea.`],
+  food: ['Food', `Everyone eats ${C.labour.eats === 1 ? 'one' : 'two'} a turn, and what is banked raises a child of the place at ${C.labour.granaryThreshold}. The ship overhead buys what can be spared; once it has gone, food is not worth the crossing.`],
   timber: ['Timber', 'Cut from forest and turned into frame by the carpenter, which every building needs. Sells for little.'],
   gold: ['Gold', 'Dug from seams that run out. It sells high, then the seam is gone and the tile is old workings.'],
   horses: ['Horses', 'Grazed on grassland and bred in a stable. They mount outriders, who fight harder and move further, and they pull haulers.'],

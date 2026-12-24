@@ -352,7 +352,11 @@ export function buildingCandidates(s: GameState, st: Settlement, line: BuildingL
     if (c.job.kind === 'building' && c.job.line === line) return
     rows.push({ index: i, colonist: c, amount: makesIn(s, st, c, line), now: jobWords(s, st, c), swap: full && inside && c.job.kind !== 'idle' })
   })
-  rows.sort((a, b) => b.amount - a.amount || a.index - b.index)
+  // (anybody can teach, and a teacher makes nothing meanwhile: for the school whoever makes least now
+  // comes first, where "best here first" put the only real carpenter at the top, DECISIONS.md 336)
+  const costs = (c: Candidate) => { const j = c.colonist.job; return j.kind === 'idle' ? 0 : j.kind === 'building' ? makesIn(s, st, c.colonist, j.line) : tileYield(s, j.tile, j.good, c.colonist) }
+  if (line === 'school') rows.sort((a, b) => costs(a) - costs(b) || a.index - b.index)
+  else rows.sort((a, b) => b.amount - a.amount || a.index - b.index)
   return rows
 }
 
@@ -486,7 +490,7 @@ export function ruleStarts(s: GameState, st: Settlement, g: GoodId): number | nu
     const threshold = office ? Math.min(rule.threshold, C.market.consignmentOfficeThreshold) : rule.threshold
     const input = BUILDING_LINES.some(l => st.buildings[l] > 0 && (C.buildings.lines[l].input === g || C.buildings.lines[l].secondInput === g))
     const keep = input || g === 'horses' ? threshold * 2 : threshold
-    if (keep + C.market.lotSize <= cap) starts.push(keep + C.market.lotSize)
+    if (keep + C.market.standingLot <= cap) starts.push(keep + C.market.standingLot)
     else if (keep + C.market.fullStoreMinSale <= cap) starts.push(cap)
   }
   if (rule.destination.kind === 'ship' && (rule.own || !['tooling', 'arms', 'horses', 'instruments'].includes(g))) {

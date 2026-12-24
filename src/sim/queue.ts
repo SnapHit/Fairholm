@@ -43,6 +43,7 @@ const GROUP_TITLES: Record<string, (n: number) => string> = {
   schoolStalled: n => `${n} schools stopped teaching`,
   schoolFutile: n => `${n} schools teaching in vain`,
   schoolIdle: n => `${n} schools with no pupil`,
+  schoolEmpty: n => `${n} schools with no teacher`,
   machineStarved: n => `${n} machines need instruments`,
   orderUnsat: n => `Orders failing at ${n} places`,
   orderBlocked: n => `Orders held up at ${n} places`,

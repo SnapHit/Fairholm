@@ -27,21 +27,22 @@
 import { C, difficultyOf } from './constants'
 import type { GameState, Settlement, Unit, QueueItem, QueueChoice, DerivedQueue, GoodId, TileGood, BuildingLine, PartyId, TurnContext } from './state'
 import type { System } from './turn'
-import { landing, compass, nearbyFrontier, settlerFrom, bestSites, woodedSite, bareWillDo, canLookFrom, siteReport } from './autopilot'
+import { landing, compass, nearbyFrontier, settlerFrom, bestSites, woodedSite, bareWillDo, canLookFrom, homeScore, siteReport } from './autopilot'
 import { foundingProblem, previewFlows } from './settlement'
-import { foodBalance, goldPassageCost, passageCost, buildingWorkers, tileOffers, tileYield, workerOutput } from './labour'
+import { foodBalance, goldPassageCost, passageCost, buildingWorkers, tileOffers, tileYield, workerOutput, workableTiles } from './labour'
 import { canConsign, cargoGood, MADE_GOODS } from './market'
-import { firstBuildChoices, isFirstChoice, foodFix, refineFix, FIRST_BUILDING_WORDS } from './problems'
+import { firstBuildChoices, isFirstChoice, foodFix, refineFix, toolingFix, meetingFix, FIRST_BUILDING_WORDS } from './problems'
 import { diplomacyOf, hasMet, charterParty, crewParty, lineCrossedAt } from './ledger'
 import { partyInfo } from './diplomacy'
 import { signatoryCost } from './grievance'
 import { dist } from './worldgen'
 import { overhead, turnsLeft, wakeCard, wakeProblem } from './ship'
+import { findsOf, findsTold } from './finds'
 import { nameOf, firstName } from './people'
 import { consignPreview } from './market'
 import { differs } from './autopilot'
 
-export type GoalId = 'ashore' | 'fed' | 'building' | 'coast' | 'cargo' | 'look' | 'shop' | 'newcomer' | 'second' | 'made' | 'met' | 'agreement' | 'grow' | 'tooling' | 'demand' | 'signatory'
+export type GoalId = 'ashore' | 'fed' | 'building' | 'coast' | 'cargo' | 'look' | 'shop' | 'newcomer' | 'second' | 'made' | 'met' | 'agreement' | 'grow' | 'tooling' | 'demand' | 'signatory' | 'places' | 'dozen' | 'learn'
 
 /** What the player can do about a rung now: the card's words and choices, and how the orange button
  *  puts it. */
@@ -137,9 +138,16 @@ function whoGoes(s: GameState, st: Settlement): number {
 
 /** Whether a colonist stands on ground the game would stand behind founding on: legal, clear of any
  *  line agreed, and with forest in sight to build with. */
-function goodGroundHere(s: GameState, u: Unit): boolean {
+export function goodGroundHere(s: GameState, u: Unit): boolean {
   if (s.settlements.some(x => x.tile === u.tile) || foundingProblem(s, u.tile) !== null || lineCrossedAt(s, u.tile)) return false
-  if (siteReport(s, u.tile).forest > 0) return true
+  const here = siteReport(s, u.tile)
+  if (here.forest > 0) {
+    // forest is not enough by itself: "good ground here" stood over food for four, on the way to a
+    // place marked three times as good (decision 336). It has food as well, or nothing better is known
+    if (here.food >= C.guide.home.food) return true
+    const best = woodedSite(s, u)
+    return best === undefined || homeScore(s, best) <= homeScore(s, u.tile)
+  }
   // bare ground only where nothing with forest can be walked to and they have looked for some, which
   // is when the map marks it (decision 335)
   return bareWillDo(s, u)
@@ -163,13 +171,29 @@ function secondDiffers(s: GameState): boolean {
   return site === undefined || differs(s, st.tile, site)
 }
 
-/** Whether ore has been seen anywhere: without it, tooling can only ever be bought. */
-function oreSeen(s: GameState): boolean {
-  for (let i = 0; i < s.world.tiles.length; i++) {
-    const t = s.world.tiles[i]
-    if (t.explored && (tileOffers(t) as TileGood[]).includes('ore') && tileYield(s, i, 'ore', null) >= C.guide.oreWorth) return true
-  }
-  return false
+/** The nearest of the Crew's settlements the player knows that would still teach a crop. */
+function teaches(s: GameState): { name: string; teaches: string } | null {
+  const st = home(s)
+  if (!st) return null
+  return s.predecessors.filter(p => !p.gone && !p.taught && !p.closed && p.alarm <= C.predecessors.alarmRefuse && hasMet(s, crewParty(p.id)))
+    .sort((a, b) => dist(s.world.width, st.tile, a.tile) - dist(s.world.width, st.tile, b.tile))[0] ?? null
+}
+
+/** Whether somebody is a master of a crop the Crew teach. */
+function taughtByCrew(c: { standing: string; speciality?: unknown }): boolean {
+  return c.standing === 'master' && C.labour.predecessorSkills.includes(c.speciality as TileGood)
+}
+
+/** The first of the player's settlements that grows a crop a workshop could work, or holds enough of one. */
+function growing(s: GameState): Settlement | null {
+  return mine(s).find(st => (Object.keys(MADE_FROM) as GoodId[]).some(g => st.stock[g] >= C.onboarding.refiningUnlockCrop || st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g))) ?? null
+}
+
+/** Whether a settlement has ore to work: a tile of it in reach, or a smelter already. Not a little ore or
+ *  metal held: a handful carried home from an old place is not a trade. */
+function oreInReach(s: GameState, st: Settlement): boolean {
+  if (st.buildings.smelter > 0) return true
+  return workableTiles(s, st).some(i => { const t = s.world.tiles[i]; return t.explored && (tileOffers(t) as TileGood[]).includes('ore') && tileYield(s, i, 'ore', null) >= C.guide.oreWorth })
 }
 
 const RUNGS: Rung[] = [
@@ -259,7 +283,7 @@ const RUNGS: Rung[] = [
     why: () => 'Nothing is known of this country but what you have seen. The boat can look along the coast by itself while the settlement works.',
     done: s => { const b = boat(s), st = home(s); return !!b && !!st && (b.order !== null || b.path.length > 0 || dist(s.world.width, b.tile, st.tile) > 1) },
     open: s => { const b = boat(s); return !!b && !!home(s) && nearbyFrontier(s, b).length > 0 },
-    met: () => 'The boat is away along the coast.',
+    met: () => 'The boat sets off along the coast when the turn ends.',
     step(s) {
       const b = boat(s)!, st = home(s)!
       return {
@@ -308,7 +332,7 @@ const RUNGS: Rung[] = [
     id: 'cargo',
     goal: s => overhead(s) ? 'Send the ship something for its hold' : 'Send your first cargo to the Company',
     why: s => overhead(s)
-      ? 'The ship overhead is provisioning for the crossing home, and takes what you can spare: food and timber as well as crops. It pays at the end of the turn, and less the more of one thing it is sent.'
+      ? `The ship overhead is provisioning for the crossing home, and takes what you can spare: food and timber as well as crops. It pays at the end of the turn, and less the more of one thing it is sent.${asleep(s) ? ' Sending food keeps nobody asleep: that goes by what grows each turn, not by what is stored.' : ''}`
       : 'The Company pays for what you send home, and word of it brings settlers out. It pays less the more of one thing it is sent.',
     progress(s) {
       const st = home(s)
@@ -334,7 +358,7 @@ const RUNGS: Rung[] = [
       const falls = p.after < p.first ? ` It pays ${p.first} each now and ${p.after} after this much: the more of one thing is sent, the less each is worth.` : ` It pays ${p.first} each.`
       if (overhead(s)) return {
         title: 'Your first cargo', label: `Send ${n} ${c.good} to the ship`, settlement: st.id, opens: 'market',
-        body: `${st.name} can spare ${n} ${c.good}, and the ship overhead will take it for its hold.${falls} The gold comes at the end of this turn.`,
+        body: `${st.name} can spare ${n} ${c.good}, and the ship overhead will take it for its hold.${falls} The gold comes at the end of this turn.${c.good === 'food' && asleep(s) ? ' It keeps nobody asleep: that goes by what grows each turn.' : ''}`,
         choices: [{ label: `Send ${n} ${c.good} to the ship`, action: { t: 'consign', settlement: st.id, good: c.good, amount: n } }],
       }
       const turns = C.market.crossingTurns[s.settings.crossing]
@@ -355,7 +379,6 @@ const RUNGS: Rung[] = [
     done: s => { const st = home(s); return !!s.charters[0].explained['settlementSeen'] || (!!st && s.turn - st.founded > C.guide.lookBy) },
     open: s => { const st = home(s); return !!st && s.turn - st.founded >= C.guide.lookAfter },
     soon: s => { const st = home(s); return !!st && s.turn - st.founded < C.guide.lookAfter },
-    how: () => 'in a turn or two, when there is more to see',
     // (taken as seen after a while whatever was opened, and then nothing is said)
     met: s => s.charters[0].explained['settlementSeen'] ? `You have looked in on ${home(s)?.name ?? 'the settlement'}. A person carried to other ground or a building changes their work.` : '',
     step(s) {
@@ -376,12 +399,26 @@ const RUNGS: Rung[] = [
     // handful that came as a gift, on ground that grows none, is not a goal (it stood unmet for good).
     // And after the first cargo, where there can be one: the crop is sold as it grows once, and then the
     // player is shown what it is worth made up, which is the order the lesson is learned in
-    open: s => { const st = home(s); return !!st && (s.telemetry.firstConsignment !== null || !canConsign(s, st).ok || cargoGood(s, st) === null) && (Object.keys(MADE_FROM) as GoodId[]).some(g => st.stock[g] >= C.onboarding.refiningUnlockCrop || st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)) },
-    how: () => 'a workshop, somebody in it, and the crop',
+    open: s => { const st = home(s); return !!st && (s.telemetry.firstConsignment !== null || !canConsign(s, st).ok || cargoGood(s, st) === null) && growing(s) !== null },
+    // (what stands in the way, by name: "a workshop, somebody in it, and the crop" said what it takes and
+    // not what was wanting, and stood for seven turns behind an academy nobody could finish, 336)
+    how(s) {
+      const st = growing(s)
+      if (!st) return null
+      const g = (Object.keys(MADE_FROM) as GoodId[]).find(x => st.colonists.some(c => c.job.kind === 'tile' && c.job.good === x)) ?? (Object.keys(MADE_FROM) as GoodId[]).find(x => st.stock[x] >= C.onboarding.refiningUnlockCrop)
+      if (!g) return null
+      const line = MADE_FROM[g]!
+      const shop = C.buildings.lines[line].names[1].toLowerCase()
+      const under = st.building?.id ?? st.buildQueue[0]
+      if (under && under.line === line) return `the ${shop} at ${st.name} is going up`
+      if (under) return `${st.name} has another building to finish before a ${shop}`
+      return st.buildings[line] > 0 ? `somebody is wanted in the ${shop} at ${st.name}` : `${st.name} wants a ${shop}, and timber to build it`
+    },
     met: s => { const m = making(s); return m ? `${m.st.name} is making ${C.buildings.lines[m.line].output}, which pays far more than ${C.buildings.lines[m.line].input}.` : 'You are making something from what you grow.' },
     step(s) {
-      const st = home(s)!
-      const fix = refineFix(s, st)
+      // (at whichever of the player's settlements it can be done: the crop is as often at the second)
+      let st = home(s)!, fix = refineFix(s, st)
+      if (!fix) for (const x of mine(s)) { const f = refineFix(s, x); if (f) { st = x; fix = f; break } }
       if (!fix) return null
       const pays = (g: GoodId) => s.market.tables[0][g].price
       return {
@@ -426,7 +463,7 @@ const RUNGS: Rung[] = [
         if (wooded === undefined && u.order?.kind === 'explore') return null
         if (wooded === undefined && !bareWillDo(s, u)) return {
           title: 'No good ground in sight', label: 'Look for ground', unit: u.id, tile: u.tile,
-          body: 'Nowhere seen within a walk has forest to build with. Sent looking, they stop when they see ground fit for a settlement.',
+          body: `Nowhere seen within a walk, but round ${st.name}, has forest to build with. Sent looking, they stop when they see ground fit for a settlement.`,
           choices: [{ label: 'Look for ground', action: { t: 'setUnitOrder', unit: u.id, order: { kind: 'explore', until: 'site' } } }],
         }
         const site = wooded ?? bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
@@ -446,7 +483,7 @@ const RUNGS: Rung[] = [
       }
       return canLookFrom(s, st.tile) ? {
         title: `${st.name} could found a new settlement`, label: 'Send someone to look', settlement: st.id, opens: 'settlement',
-        body: 'Someone can be spared, but no ground with forest to build with has been seen within a walk. Sent to look, they stop when they see some.',
+        body: `Someone can be spared, but no other ground with forest to build with has been seen within a walk of ${st.name}. Sent to look, they stop when they see some.`,
         choices: [{ label: 'Send someone to look', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist', order: { kind: 'explore', until: 'site' } } }],
       } : null
     },
@@ -531,9 +568,17 @@ const RUNGS: Rung[] = [
     progress: s => mine(s).some(st => st.buildings.toolworks > 0) ? 'the toolworks stands' : mine(s).some(st => st.buildings.smelter > 0) ? 'the smelter stands' : 'ore is in sight',
     how: s => mine(s).some(st => st.buildings.toolworks > 0) ? 'it wants metal, and somebody in the toolworks' : mine(s).some(st => st.buildings.smelter > 0) ? 'build a toolworks beside the smelter' : 'work the ore, and build a smelter',
     done: s => mine(s).some(st => (st.lastProduced.tooling ?? 0) > 0),
-    open: s => !!home(s) && oreSeen(s),
+    // only where one of the player's own settlements has ore in reach, or some to work: seen anywhere on the
+    // map was enough, and it stood in the line for ten turns with nothing to be done about it (337)
+    open: s => mine(s).some(st => oreInReach(s, st)),
     met: () => 'You make your own tooling now.',
-    step: () => null,
+    step(s) {
+      for (const st of mine(s)) {
+        const fix = toolingFix(s, st)
+        if (fix) return { title: fix.title, label: fix.choice.label, settlement: st.id, opens: fix.build ? 'build' : 'settlement', body: fix.body, choices: [fix.choice] }
+      }
+      return null
+    },
   },
   {
     id: 'demand',
@@ -543,6 +588,51 @@ const RUNGS: Rung[] = [
     open: s => s.company.demand !== null,
     how: () => 'its card says what each answer costs',
     met: () => "You have answered the Company's first demand.",
+    step: () => null,
+  },
+  // From here on are the goals of the second year, short ones, for the turns when nothing above can be
+  // gone on with: somebody who had done all that was asked read "You owe the Company for your passage"
+  // at the top, and nothing to do about it, for five turns (decision 336). The first name behind the cause
+  // comes after them, since at three hundred grievance it is a goal for years and not for turns
+  {
+    id: 'places',
+    goal: () => 'Find out what happened here',
+    why: () => 'People lived here before any of you, and left things. What they left tells their half of it, and the Crew tell the other.',
+    progress: s => `${Math.min(C.guide.findPlaces, findsTold(s).length)} of ${C.guide.findPlaces} old places`,
+    how: s => { const b = boat(s); return s.units.some(u => u.owner === 0 && u.order?.kind === 'explore') ? (b?.order?.kind === 'explore' ? 'the boat is out looking' : 'somebody is out looking') : 'whoever goes exploring finds them' },
+    done: s => findsTold(s).length >= C.guide.findPlaces,
+    open: s => C.flags.finds && !!home(s) && findsOf(s).some(f => !f.done),
+    met: () => `${C.guide.findPlaces} old places have told what they had to. The rest of it is with the Crew, and in the places still to find.`,
+    step(s) {
+      const b = boat(s)
+      return b && !b.order && !b.path.length && nearbyFrontier(s, b).length ? { title: 'Your boat is waiting', label: 'Send the boat exploring', unit: b.id, tile: b.tile,
+        body: 'There is water near home nobody has seen, and what the first ship left is on shores as often as not. Sent exploring, it looks by itself.',
+        choices: [{ label: 'Send the boat exploring', action: { t: 'setUnitOrder', unit: b.id, order: { kind: 'explore' } } }] } : null
+    },
+  },
+  {
+    id: 'dozen',
+    goal: () => `Be ${C.guide.causePeople} strong`,
+    why: () => `At ${C.guide.causePeople} people, across all your settlements, somebody of standing will think of putting their name to a break with the Company.`,
+    progress: s => `${everyone(s)} of ${C.guide.causePeople} people`,
+    how(s) {
+      const st = home(s)
+      return `by passage (${goldPassageCost(s)} gold), Word (${passageCost(s)})${st ? ` or food banked (${C.labour.granaryThreshold})` : ''}`
+    },
+    done: s => everyone(s) >= C.guide.causePeople,
+    open: s => !!home(s),
+    met: () => `There are ${C.guide.causePeople} of you now. People have begun to talk about the Company, and what it is owed.`,
+    step: () => null,
+  },
+  {
+    // what only the Crew can teach: the quickest way to twice the crop, and a reason to go and see them
+    id: 'learn',
+    goal: s => { const p = teaches(s); return p ? `Learn ${p.teaches} from the Crew at ${p.name}` : 'Learn a crop from the Crew' },
+    why: () => 'The first ship\'s people know what grows here and how. They will make a master of one colonist who comes to them, and a master grows twice as much.',
+    how: () => 'somebody not in debt has to stand beside them',
+    done: s => mine(s).some(st => st.colonists.some(taughtByCrew)) || s.units.some(u => u.owner === 0 && u.colonist !== null && taughtByCrew(u.colonist)),
+    open: s => !!home(s) && teaches(s) !== null && mine(s).some(st => st.colonists.some(c => c.standing === 'contracted' || c.standing === 'free')),
+    met: () => 'One of yours has learned from the Crew, and grows twice what they did.',
     step: () => null,
   },
   {
@@ -556,7 +646,16 @@ const RUNGS: Rung[] = [
     // a goal once the charter is a dozen strong, or as soon as somebody is gathering grievance)
     open: s => C.flags.grievance && (everyone(s) >= C.guide.causePeople || mine(s).some(st => buildingWorkers(st, 'meeting') > 0)),
     met: () => 'The first name is behind the cause.',
-    step: () => null,
+    // (and what grievance is for is said here, where it is asked for: it read as something bad to have)
+    step(s) {
+      if (mine(s).some(st => buildingWorkers(st, 'meeting') > 0)) return null
+      for (const st of mine(s)) {
+        const fix = meetingFix(s, st)
+        if (fix) return { title: 'Nobody is gathering grievance', label: fix.choice.label, settlement: st.id, opens: 'settlement',
+          body: `Grievance is what your people hold against the Company. It gathers while somebody works in a meeting house, and at ${signatoryCost(s.charters[0].signatories.length)} the first name goes behind a break with it. ${fix.body}`, choices: [fix.choice] }
+      }
+      return null
+    },
   },
 ]
 
@@ -571,6 +670,10 @@ function neighbour(s: GameState): { id: PartyId; name: string; speaker: string }
   }
   return null
 }
+
+/** Every goal in the order it was added, by which a save remembers the one the player was on. New ones go
+ *  at the end of this list, wherever they stand in the ladder. */
+const MARKS: readonly GoalId[] = ['ashore', 'fed', 'building', 'coast', 'newcomer', 'cargo', 'look', 'shop', 'second', 'made', 'met', 'agreement', 'grow', 'tooling', 'demand', 'signatory', 'places', 'dozen', 'learn']
 
 /** Every rung in order, for a sheet that lists them. */
 export const GOALS: readonly GoalId[] = RUNGS.map(r => r.id)
@@ -604,7 +707,8 @@ function current(s: GameState): { rung: Rung; step: StepSpec | null } | null {
     if (reached(s, rung.id) || rung.done(s)) continue
     // one of the opening's that is only waiting its turn is the goal where nothing else is under way,
     // and nothing past the opening is reached for before it
-    if (!rung.open(s)) { if (i < C.guide.openingRungs && rung.soon?.(s)) waiting = waiting ?? rung; continue }
+    // (but for looking in on the settlement, which as a goal for "in a turn or two" was only odd)
+    if (!rung.open(s)) { if (i < C.guide.openingRungs && rung.id !== 'look' && rung.soon?.(s)) waiting = waiting ?? rung; continue }
     const step = rung.step(s)
     if (step) return { rung, step }
     waiting = waiting ?? rung
@@ -624,7 +728,9 @@ export interface Goal {
 export function goalOf(s: GameState): Goal {
   const c = current(s)
   const left = turnsLeft(s)
-  const ship = overhead(s) && left <= C.ship.warns ? `The ship leaves in ${left} turn${left === 1 ? '' : 's'}` : null
+  // (said while anybody is still asleep in it: with everyone down it is news and not a warning, and
+  // stood in warning orange over somebody who had just won the race)
+  const ship = overhead(s) && left <= C.ship.warns && asleep(s) > 0 ? `The ship leaves in ${left} turn${left === 1 ? '' : 's'}` : null
   if (!c) return { id: 'charter', words: s.intent, why: 'The charter that paid your way is a debt. Grievance gathered against the Company, and the names behind it, are how it ends.', progress: null, waiting: false, how: null, ship }
   return { id: c.rung.id, words: c.rung.goal(s), why: c.rung.why(s), progress: c.rung.progress?.(s) ?? null, waiting: c.step === null, how: c.rung.how?.(s) ?? null, ship }
 }
@@ -788,12 +894,14 @@ export function noteGoals(s: GameState, ctx: TurnContext | null, turnEnded = fal
   if (turnEnded || first) {
     const now = current(s)
     const at = now ? RUNGS.indexOf(now.rung) : -1
-    const was = (goals['on'] ?? 0) - 1
+    // (kept as the rung's place in `MARKS`, whose order never changes, so that a save made before a goal was
+    // added or moved still says the one it was on)
+    const was = RUNGS.findIndex(r => r.id === MARKS[(goals['on'] ?? 0) - 1])
     const old = was >= 0 && was !== at ? RUNGS[was] : undefined
     if (old && !first && ctx && goals[old.id] === undefined && !old.done(s) && (!old.open(s) || (at >= 0 && at < was && was >= C.guide.openingRungs))) {
       ctx.log({ kind: 'note', text: `Set aside for now: ${old.goal(s)}${old.progress?.(s) ? ` (${old.progress(s)})` : ''}. ${at >= 0 ? `First: ${RUNGS[at].goal(s)}.` : 'It comes back when it can be gone on with.'}`, why: 'One goal is asked of you at a time. One set aside comes back by itself when the one before it is met.' })
     }
-    goals['on'] = at + 1
+    goals['on'] = now ? MARKS.indexOf(now.rung.id) + 1 : 0
   }
   for (const rung of RUNGS) {
     if (goals[rung.id] !== undefined || !rung.done(s)) continue

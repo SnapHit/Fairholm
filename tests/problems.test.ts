@@ -107,7 +107,8 @@ describe('a building that gets nothing to rise with is never silent', () => {
     // its overflow, and is not dumping: below)
     st.buildings.storage = 1
     st.stock.timber = 40
-    applyAction(s, { t: 'setStandingOrder', settlement: st.id, rule: 'surplus', value: { threshold: 5, destination: { kind: 'consign' } } })
+    // (by a rule of timber's own: the general rule keeps back what the building needs, decision 336)
+    applyAction(s, { t: 'setGoodRule', settlement: st.id, good: 'timber', rule: { threshold: 5, destination: { kind: 'consign' } } })
     // the Company's table as a long run of automatic timber sales leaves it
     const e = s.market.tables[0].timber
     e.baseline = 4; e.pressure = 400; e.autoPressure = 400
@@ -312,7 +313,7 @@ describe('losses this turn', () => {
     st.foodStore = 0
     const it = card(s, 'hunger', st.id)
     expect(it).toBeDefined()
-    expect(it!.choices[0].label).toBe('Put someone on food')
+    expect(it!.choices[0].label).toMatch(/^Put \w+ on food$/)
     const before = foodBalance(s, st)
     applyAction(s, it!.choices[0].action as never)
     expect(foodBalance(s, st)).toBeGreaterThan(before)
@@ -780,7 +781,8 @@ describe('advice that is still right a few turns later', () => {
       // forest there is nobody to send: the other worlds are the ones this is about
       if (freeTile(s, st, 'timber') === null || tileYield(s, st.tile, 'timber', null) > 0) continue
       const it = card(s, 'buildStalled', st.id)!
-      expect(it.choices.map(c => c.label).slice(0, 2), seed).toEqual(['Put someone on timber', "Staff the carpenter's shop"])
+      expect(it.choices[0].label, seed).toMatch(/^Put \w+ on timber$/)
+      expect(it.choices[1].label, seed).toBe("Staff the carpenter's shop")
       // both taken, the building rises and the card is gone, and stays gone
       applyAction(s, it.choices[0].action as never)
       applyAction(s, card(s, 'buildStalled', st.id)!.choices.find(c => c.label === "Staff the carpenter's shop")!.action as never)

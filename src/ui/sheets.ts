@@ -42,7 +42,7 @@ import { ringPixels } from './ring'
 import { RING_PICTURE } from '../render/look'
 import type { Action } from '../sim/actions'
 import { soundSettings } from './sound'
-import { meetingSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection, assessorSheet, partyBadge, standsWithYou } from './diplomacy'
+import { meetingSheet, toldSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection, assessorSheet, partyBadge, standsWithYou } from './diplomacy'
 import { companyOn, faceOf, isPledgedShip } from '../sim/company'
 import { tableSheet, termSheet, waitingWord, inForceSection } from './table'
 import { aimSheet, fallSheet } from './war'
@@ -70,7 +70,7 @@ export type SheetSpec =
   | { kind: 'demand' } | { kind: 'glossary'; key: string } | { kind: 'dispatch' }
   | { kind: 'signatories' } | { kind: 'predecessor'; id: number } | { kind: 'declaration' }
   /** Diplomacy (src/ui/diplomacy.ts): the first meeting that is open, who you know, one party, a gift. */
-  | { kind: 'meeting'; party: PartyId } | { kind: 'known' } | { kind: 'party'; party: PartyId } | { kind: 'gift'; party: PartyId }
+  | { kind: 'meeting'; party: PartyId } | { kind: 'told'; party: PartyId; part: number } | { kind: 'known' } | { kind: 'party'; party: PartyId } | { kind: 'gift'; party: PartyId }
   /** The table (src/ui/table.ts): a deal being built with a party, and a term being chosen for one side of it. */
   | { kind: 'table'; party: PartyId } | { kind: 'term'; party: PartyId; side: 'give' | 'ask' | 'both' }
   /** War (src/ui/war.ts): naming what a war is for, and a settlement that has fallen. */
@@ -176,6 +176,7 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'authoring': return app.authoring ? authoringSheet(app, s, app.authoring) : app.renderQueue()
     case 'known': return knownSheet(app, s)
     case 'meeting': return meetingSheet(app, s, spec.party)
+    case 'told': return toldSheet(app, s, spec.party, spec.part)
     case 'party': return spec.party.startsWith('crew:') ? predecessorSheet(app, s, Number(spec.party.split(':')[1])) : partySheet(app, s, spec.party)
     case 'gift': return giftSheet(app, s, spec.party)
     case 'table': return tableSheet(app, s, spec.party)
@@ -580,6 +581,7 @@ function buildSheet(app: App, s: GameState, st: Settlement): HTMLElement {
     panel.append(section('Under way', h('div', { class: 'underway' },
       buildingPicture(null, 'var(--underway-h)'),
       h('span', { class: 'what' }, h('span', { class: 'name' }, buildingName(b.id)), bar('frame', b.frame, cost.frame), cost.tooling ? bar('tooling', b.tooling, cost.tooling) : null),
+      h('button', { class: 'btn tiny ghost', type: 'button', 'aria-label': `Stop building the ${buildingName(b.id).toLowerCase()}. What has gone into it goes back to the store.`, onClick: () => app.dispatch({ t: 'stopBuilding', settlement: st.id }, `Building stopped. ${b.frame ? `${fmt(b.frame)} frame is` : 'What went into it is'} back in the store.`) }, 'Stop'),
     )))
   }
   panel.append(section('Queued', st.buildQueue.length ? h('div', { class: 'queued' }, st.buildQueue.map((b, i) => {
@@ -641,7 +643,7 @@ function buildCard(app: App, st: Settlement, e: CatalogueEntry): HTMLElement {
 
 function describeLine(l: BuildingLine): string {
   switch (l) {
-    case 'meeting': return 'gathers grievance'
+    case 'meeting': return 'gathers grievance, for the day you break with the Company'
     case 'press': return 'spreads grievance'
     case 'school': return 'teaches one person at a time'
     case 'storage': return 'raises the storage cap'

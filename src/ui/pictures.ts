@@ -233,7 +233,7 @@ const QUEUE_ICONS: Record<string, IconName> = {
   signatory: 'seal', declaration: 'resolve', meeting: 'grievance', learn: 'sprout',
   // what is not working, and what is going to waste (src/sim/problems.ts)
   buildStalled: 'frame', inputWasted: 'crate', workerWasted: 'colonist', masterMisplaced: 'colonist',
-  schoolStalled: 'colonist', schoolFutile: 'colonist', schoolIdle: 'colonist', machineStarved: 'instruments',
+  schoolStalled: 'colonist', schoolFutile: 'colonist', schoolIdle: 'colonist', schoolEmpty: 'colonist', machineStarved: 'instruments',
   purposeLost: 'sprout', exploreDone: 'colonist', haulEmpty: 'crate',
   // the Crew: ground their wardens ride against, and a warden unpaid
   riders: 'swords', wardenUnpaid: 'shield',

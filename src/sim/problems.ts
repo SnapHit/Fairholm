@@ -25,6 +25,7 @@
 // tests/problems.test.ts.
 
 import type { GameState, Settlement, Colonist, Job, GoodId, TileGood, BuildingLine, BuildId, QueueItem, QueueChoice, Unit } from './state'
+import { firstName } from './people'
 import { GOODS, BUILDING_LINES } from './state'
 import type { System } from './turn'
 import { C, difficultyOf } from './constants'
@@ -63,7 +64,7 @@ export interface Problem extends Omit<QueueItem, 'since'> {
 /** The groups a settlement's problems come in, whose since-when the turn notes in its conditions. */
 export const SETTLEMENT_PROBLEMS = [
   'hunger', 'spoilage', 'buildStalled', 'buildBlocked', 'buildEmpty', 'inputWasted', 'workerWasted',
-  'idle', 'crowded', 'masterMisplaced', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'machineStarved',
+  'idle', 'crowded', 'masterMisplaced', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'schoolEmpty', 'machineStarved',
   'purposeLost', 'orderUnsat', 'orderBlocked',
   // war and conquest (build brief "diplomacy and conquest", section 8)
   'garrison', 'empty', 'held',
@@ -80,6 +81,7 @@ export const UNIT_PROBLEMS = ['exploreDone', 'haulEmpty'] as const
  *  (DECISIONS.md 174 and 189): "a debtor", "a colonist under contract", "a colonist of free
  *  standing", "a master of timber". */
 function person(c: Colonist): string {
+  if (C.flags.people && c.name) return firstName(c)
   switch (c.standing) {
     case 'debtor': return 'a debtor'
     case 'contracted': return 'a colonist under contract'
@@ -93,6 +95,11 @@ function specialityWords(sp: TileGood | BuildingLine): string {
 }
 
 /** What a colonist does now, for the end of a sentence naming them. */
+/** What to call somebody on a button: their name, or "someone" where they have none. */
+function who(c: Colonist): string {
+  return C.flags.people && c.name ? firstName(c) : 'someone'
+}
+
 function doing(st: Settlement, c: Colonist): string {
   if (c.job.kind === 'idle') return 'with nothing to do'
   if (c.job.kind === 'tile') return `on ${c.job.good}`
@@ -318,13 +325,13 @@ function ordersKeep(st: Settlement, g: GoodId): number {
 /** The threshold at which orders sell only what the store cannot keep: a lot under the store,
  *  halved where they keep twice it. */
 function overflowThreshold(st: Settlement, g: GoodId, capacity: number): number {
-  return Math.max(0, Math.ceil((capacity - C.market.lotSize) / (isInputHere(st, g) || g === 'horses' ? 2 : 1)))
+  return Math.max(0, Math.ceil((capacity - C.market.standingLot) / (isInputHere(st, g) || g === 'horses' ? 2 : 1)))
 }
 
 /** Whether orders that sell a good sell more than what would otherwise spoil: selling only the
  *  overflow is not dumping, because holding it would lose it outright. */
 function sellsMoreThanOverflow(s: GameState, st: Settlement, g: GoodId, capacity: number): boolean {
-  return ordersSell(s, st, g) && ordersKeep(st, g) < capacity - C.market.lotSize
+  return ordersSell(s, st, g) && ordersKeep(st, g) < capacity - C.market.standingLot
 }
 
 /** Places free in the meeting house, or 0 where there is none. */
@@ -343,7 +350,7 @@ function resolveFix(s: GameState, lk: Look): { label: string; action: unknown; w
     const sp = spareFor(s, lk, { kind: 'building', line: 'meeting' })
     if (!sp) return null
     const room = meetingRoom(st)
-    return { label: 'Put someone in the meeting house', action: assign(st, sp.index, { kind: 'building', line: 'meeting' }), words: ` ${cap(sp.words)} could gather grievance in the meeting house, which has ${plural(room, 'place')} free, and resolve rises with it.` }
+    return { label: `Put ${who(sp.colonist)} in the meeting house`, action: assign(st, sp.index, { kind: 'building', line: 'meeting' }), words: ` ${cap(sp.words)} could gather grievance in the meeting house, which has ${plural(room, 'place')} free, and resolve rises with it.` }
   }
   const coming = (st.building && st.building.id.line === 'meeting') || st.buildQueue.some(b => b.line === 'meeting')
   if (coming || !buildable(s, st).some(b => b.line === 'meeting')) return null
@@ -424,7 +431,7 @@ function timberFixes(s: GameState, lk: Look, need: number): { words: string; cho
   const sp = tile !== null ? spareFor(s, lk, { kind: 'tile', tile, good: 'timber' }, hands) : null
   if (sp && tile !== null) {
     words += ` ${cap(sp.words)} could go to the best forest nobody works and cut ${sp.gives} a turn.`
-    choices.push({ label: 'Put someone on timber', action: assign(st, sp.index, { kind: 'tile', tile, good: 'timber' }) })
+    choices.push({ label: `Put ${who(sp.colonist)} on timber`, action: assign(st, sp.index, { kind: 'tile', tile, good: 'timber' }) })
   } else if (tile === null) words += ' No forest here is left to cut.'
   if (!sp) {
     const sw = switchTo(s, lk, 'timber')
@@ -446,7 +453,7 @@ function timberFixes(s: GameState, lk: Look, need: number): { words: string; cho
       const dsp = at !== null ? spareFor(s, dlk, { kind: 'tile', tile: at, good: 'timber' }, theirs) : null
       if (dsp && at !== null) {
         words += ` ${cap(dsp.words)} there could cut ${dsp.gives} timber a turn for it.`
-        choices.push({ label: `Put someone on timber at ${dry.name}`, action: assign(dry, dsp.index, { kind: 'tile', tile: at, good: 'timber' }) })
+        choices.push({ label: `Put ${who(dsp.colonist)} on timber at ${dry.name}`, action: assign(dry, dsp.index, { kind: 'tile', tile: at, good: 'timber' }) })
       }
     }
     if (from) { words += ` ${from.name} has timber to spare.`; choices.push({ label: `Ship timber here from ${from.name}`, action: { t: 'setGoodRule', settlement: from.id, good: 'timber', rule: { destination: { kind: 'ship', settlement: st.id } } } }) }
@@ -457,7 +464,7 @@ function timberFixes(s: GameState, lk: Look, need: number): { words: string; cho
     const price = buyPrice(s, 'timber')
     // never more than the store can keep: bought timber that spoiled was the next card's to sell
     const n = Math.min(need, Math.floor(s.charters[0].gold / price), Math.max(0, lk.cap - st.stock.timber))
-    if (n > 0) choices.push({ label: `Buy ${n} timber`, action: { t: 'buy', settlement: st.id, good: 'timber', amount: n } })
+    if (n > 0) choices.push({ label: `Buy ${n} timber · ${n * price} gold`, action: { t: 'buy', settlement: st.id, good: 'timber', amount: n } })
     else {
       const pay = payFor(s, st, 'timber')
       if (pay) { words += pay.words; choices.push(pay.choice) }
@@ -482,15 +489,22 @@ function timberSender(s: GameState, st: Settlement): { from: Settlement; gains: 
   return best
 }
 
+/** The gold on its way for what has been sent already. */
+function goldDue(s: GameState): number {
+  return Math.round(s.company.payments.reduce((n, p) => n + p.gold, 0))
+}
+
 /** A good held here to consign, a lot or two of it, to pay for something the treasury cannot buy:
- *  the one worth most as held. Null when nothing is held to sell. */
+ *  the one worth most as held. Null when nothing is held to sell. It counts what is on its way: the
+ *  card went on asking for another fifty linen after two hundred had gone (decision 336). */
 function payFor(s: GameState, st: Settlement, want: GoodId): { words: string; choice: QueueChoice } | null {
   // never the timber, which is what whatever is waiting here is built from (DECISIONS.md 292)
   const sell = (GOODS.filter(g => g !== want && g !== 'timber' && C.market.goods[g].traded && !isEmbargoed(s, g) && !heldAbove(s, g) && g !== 'tooling' && g !== 'arms' && g !== 'instruments' && st.stock[g] >= C.market.lotSize) as GoodId[])
     .sort((a, b) => st.stock[b] * C.market.goods[b].open - st.stock[a] * C.market.goods[a].open)[0]
   if (!sell) return null
   const amount = Math.min(st.stock[sell], C.market.lotSize * 2)
-  return { words: ` There is not gold enough for it; consigning ${amount} ${sell} would pay toward it.`, choice: { label: `Consign ${amount} ${sell} to pay for ${want}`, action: { t: 'consign', settlement: st.id, good: sell, amount } } }
+  const due = goldDue(s)
+  return { words: ` There is not gold enough for it${due > 0 ? `, though ${due} is on its way` : ''}; consigning ${amount} ${sell} would pay toward it.`, choice: { label: `Consign ${amount} ${sell} to pay for ${want}`, action: { t: 'consign', settlement: st.id, good: sell, amount } } }
 }
 
 /** Whether a settlement's orders ship a good to another already. */
@@ -615,7 +629,7 @@ function hunger(s: GameState, lk: Look, out: Problem[]) {
     body: `It eats ${eaten} a turn and grows ${lk.flows.food}${st.foodStore > 0 ? `, and its store lasts ${plural(turns, 'turn')}` : ', and its store is empty'}.${sp ? ` ${cap(sp.words)} could go to the best open ground and grow ${sp.gives} a turn.` : sw ? ` No open ground grows food, but the one on ${sw.from} could grow ${sw.gives} food a turn on the same ground.` : tile === null ? ' No open ground here grows food.' : ''}`,
     explain: `Each person eats ${C.labour.eats === 1 ? 'one' : C.labour.eats} food a turn. Put more people on food tiles, or fewer on everything else.`,
     settlement: st.id, magnitude: st.colonists.length, opens: 'settlement', short: 'Running short of food', good: 'food',
-    choices: sp && tile !== null ? [{ label: 'Put someone on food', action: assign(st, sp.index, { kind: 'tile', tile, good: 'food' }) }]
+    choices: sp && tile !== null ? [{ label: `Put ${who(sp.colonist)} on food`, action: assign(st, sp.index, { kind: 'tile', tile, good: 'food' }) }]
       : sw ? [{ label: `Switch one from ${sw.from} to food`, action: assign(st, sw.index, { kind: 'tile', tile: sw.tile, good: 'food' }) }] : [],
   })
 }
@@ -767,8 +781,8 @@ function buildStalled(s: GameState, lk: Look, out: Problem[]): boolean {
         const n = Math.min(needF - st.frame, Math.floor(gold / price), Math.max(0, lk.cap - st.stock.timber))
         if (cutter && tile !== null) {
           if (timber > 0) why += ` The ${st.stock.timber} timber held would not last it long: ${cutter.words} could cut ${cutter.gives} a turn.`
-          choices.unshift({ label: 'Put someone on timber', action: assign(st, cutter.index, { kind: 'tile', tile, good: 'timber' }) })
-        } else if (timber <= 0 && trade && n > 0) choices.push({ label: `Buy ${n} timber`, action: { t: 'buy', settlement: st.id, good: 'timber', amount: n } })
+          choices.unshift({ label: `Put ${who(cutter.colonist)} on timber`, action: assign(st, cutter.index, { kind: 'tile', tile, good: 'timber' }) })
+        } else if (timber <= 0 && trade && n > 0) choices.push({ label: `Buy ${n} timber · ${n * price} gold`, action: { t: 'buy', settlement: st.id, good: 'timber', amount: n } })
       }
     } else if (st.stock.timber + (lk.flows.made.timber ?? 0) > 0) {
       // timber to work, and no frame made of it: the hands in the shop make nothing, by their
@@ -796,7 +810,9 @@ function buildStalled(s: GameState, lk: Look, out: Problem[]): boolean {
     const price = buyPrice(s, 'tooling')
     const afford = Math.floor(gold / price)
     why = `It needs ${n} more tooling, and none is held or made here.${trade ? ` The Company sells it at ${price}.` : ''}`
-    if (trade && afford > 0) choices.push({ label: `Buy ${Math.min(n, afford)} tooling`, action: { t: 'buy', settlement: st.id, good: 'tooling', amount: Math.min(n, afford) } })
+    if (trade && afford > 0) choices.push({ label: `Buy ${Math.min(n, afford)} tooling · ${Math.min(n, afford) * price} gold`, action: { t: 'buy', settlement: st.id, good: 'tooling', amount: Math.min(n, afford) } })
+    // the gold for it is on its way: the stall is being mended, and is quiet until it lands
+    if (trade && afford < n && gold + goldDue(s) >= n * price) return noFrame
     // short of gold for it: consign what is held to pay for it (decision 197)
     if (trade && afford < n) {
       const pay = payFor(s, st, 'tooling')
@@ -809,11 +825,14 @@ function buildStalled(s: GameState, lk: Look, out: Problem[]): boolean {
   }
   // nothing can be done now: it can be left, and its card is quiet until something can be (decision
   // 198). Left, it waits as it is, and rises once frame or tooling comes
+  const left = st.conditions['stallLeft']
   if (!choices.length) {
-    if (st.conditions['stallLeft'] !== undefined) return noFrame
+    if (left !== undefined) return noFrame
     why += ' Left for now, it rises when frame comes, and this comes back when something can be done.'
-    choices.push({ label: 'Leave it for now', action: { t: 'leaveStall', settlement: st.id } })
-  }
+  } else if (left !== undefined && s.turn - left < C.problems.leftFor) return noFrame
+  // and it can be left where something could be done that the player does not want: a card with one fix,
+  // to take the only man off the Bloom, led the bar for eleven turns with no way to say no (336)
+  choices.push({ label: 'Leave it for now', action: { t: 'leaveStall', settlement: st.id } })
   // where the fix is someone's work and no one-tap move is offered, the card opens the settlement,
   // where people are moved; otherwise the build order
   const staffing = noFrame && buildingWorkers(st, 'carpenter') === 0
@@ -1097,7 +1116,8 @@ export function buildingBrings(st: Settlement, id: BuildId): string {
   const def = C.buildings.lines[id.line]
   switch (id.line) {
     case 'storage': return `Keeps ${C.buildings.storage[id.tier]} of each good where ${st.buildings.storage === 0 && st.conditions['built'] === undefined ? 'the lander keeps' : 'the store keeps'} ${storageCapacity(st)}, so less is lost.`
-    case 'school': return 'Teaches a trade to those in debt, one at a time. A taught hand makes more in any workshop.'
+    // (nobody knew who was in debt: it is most of the people the player came with)
+    case 'school': return `Most of you came in debt, and make ${C.labour.baseBuildingOutput - C.labour.standingPenalty.debtor} in a workshop where a free hand makes ${C.labour.baseBuildingOutput}. It teaches you out of it, one at a time.`
     case 'wharf': return 'Where boats are built and mended. A second boat can carry cargo along the coast.'
     case 'works': return 'A wall of timber. It is what holds the place if anyone comes for it.'
     case 'stable': return `Breeds ${C.buildings.stableHorseBonus} more horses a turn.`
@@ -1141,7 +1161,7 @@ export function foodFix(s: GameState, st: Settlement): QueueChoice | null {
   const lk = look(s, st, new Set())
   const tile = bestTile(s, lk, 'food')
   const sp = tile !== null ? spareFor(s, lk, { kind: 'tile', tile, good: 'food' }) : null
-  return sp && tile !== null ? { label: 'Put someone on food', action: assign(st, sp.index, { kind: 'tile', tile, good: 'food' }) } : null
+  return sp && tile !== null ? { label: `Put ${who(sp.colonist)} on food`, action: assign(st, sp.index, { kind: 'tile', tile, good: 'food' }) } : null
 }
 
 /** A workshop here that would turn a crop the settlement grows or holds into something worth more,
@@ -1165,6 +1185,42 @@ export function refineFix(s: GameState, st: Settlement): { line: BuildingLine; i
     if (id && !st.building && !st.buildQueue.length && timberToBeHad(s, lk)) return { line, input: g, output: out, build: true, choice: { label: `Build ${article(buildingName(id).toLowerCase())} ${buildingName(id).toLowerCase()}`, action: { t: 'setBuildOrder', settlement: st.id, queue: [id] } } }
   }
   return null
+}
+
+/** The next thing to do here toward tooling of the player's own: ore into metal, metal into tooling, the
+ *  workshop for it built or staffed, or somebody put on the ore in reach. For the goal that asks for
+ *  it (src/sim/guide.ts). Null where none can be done now. */
+export function toolingFix(s: GameState, st: Settlement): { title: string; body: string; choice: QueueChoice; build: boolean } | null {
+  const lk = look(s, st, new Set())
+  const made = lk.flows.made as Record<string, number>
+  for (const g of ['metal', 'ore'] as GoodId[]) {
+    const line = REFINES[g]!
+    if ((made[g] ?? 0) <= 0 && st.stock[g] < C.labour.baseBuildingOutput) continue
+    const out = C.buildings.lines[line].output as GoodId
+    const why = g === 'ore' ? 'Ore becomes metal in a smelter, and metal becomes tooling in a toolworks.' : 'Metal becomes tooling in a toolworks, and then the Company need not be asked for any.'
+    if (st.buildings[line] > 0) {
+      if (buildingWorkers(st, line) > 0) continue
+      const sp = spareFor(s, lk, { kind: 'building', line })
+      if (sp) return { title: `${cap(g)} becomes ${out}`, body: `${why} The ${nameOf(st, line)} at ${st.name} stands empty. ${cap(sp.words)} can best be spared for it.`, build: false, choice: { label: `Staff the ${nameOf(st, line)}`, action: assign(st, sp.index, { kind: 'building', line }) } }
+      continue
+    }
+    const id = buildable(s, st).find(b => b.line === line && !b.imported && canStart(st, b).ok)
+    if (id && !st.building && !st.buildQueue.length && timberToBeHad(s, lk)) return { title: `${cap(g)} becomes ${out}`, body: `${why} ${st.name} has the ${g} for it and nothing in its build order.`, build: true, choice: { label: `Build ${article(buildingName(id).toLowerCase())} ${buildingName(id).toLowerCase()}`, action: { t: 'setBuildOrder', settlement: st.id, queue: [{ line: id.line, tier: id.tier }] } } }
+  }
+  if ((made.ore ?? 0) > 0) return null
+  const tile = bestTile(s, lk, 'ore')
+  if (tile === null || tileYield(s, tile, 'ore', null) < C.guide.oreWorth) return null
+  const sp = spareFor(s, lk, { kind: 'tile', tile, good: 'ore' })
+  return sp ? { title: `There is ore at ${st.name}`, body: `Ore becomes metal in a smelter, and metal becomes tooling, which every better building needs. ${cap(sp.words)} can best be spared to dig it.`, build: false, choice: { label: `Put ${who(sp.colonist)} on ore`, action: assign(st, sp.index, { kind: 'tile', tile, good: 'ore' }) } } : null
+}
+
+/** Somebody who could be spared to gather grievance here, where nobody does: for the goal of a first
+ *  name behind the cause. Null where there is no meeting house, somebody is in it, or nobody is spare. */
+export function meetingFix(s: GameState, st: Settlement): { body: string; choice: QueueChoice } | null {
+  if (st.buildings.meeting === 0 || buildingWorkers(st, 'meeting') > 0) return null
+  const lk = look(s, st, new Set())
+  const sp = spareFor(s, lk, { kind: 'building', line: 'meeting' })
+  return sp ? { body: `${cap(sp.words)} can best be spared for it.`, choice: { label: `Put ${who(sp.colonist)} in the meeting house`, action: assign(st, sp.index, { kind: 'building', line: 'meeting' }) } } : null
 }
 
 function article(word: string): string { return /^[aeiou]/.test(word) ? 'an' : 'a' }
@@ -1191,7 +1247,8 @@ function suggestBuild(s: GameState, lk: Look): { id: BuildId; why: string } | nu
   // nothing is suggested whose tooling could not be had: held, made here, or bought with the gold
   // there is. A second tier suggested to a settlement with six gold stood stalled, and its card could
   // only offer to leave it (DECISIONS.md 294)
-  const tooling = st.stock.tooling + ((lk.flows.made as Record<string, number>).tooling ?? 0) * C.guide.adviceTurns + (canConsign(s, st).ok ? Math.floor(s.charters[0].gold / buyPrice(s, 'tooling')) : 0)
+  // (nor any that would take more than a share of the purse, which advice has no business emptying)
+  const tooling = st.stock.tooling + ((lk.flows.made as Record<string, number>).tooling ?? 0) * C.guide.adviceTurns + (canConsign(s, st).ok ? Math.floor(s.charters[0].gold * C.guide.advicePurse / buyPrice(s, 'tooling')) : 0)
   const can = buildable(s, st).filter(b => !b.imported && canStart(st, b).ok && C.buildings.costs[b.tier]!.tooling <= tooling)
   const want = (line: BuildingLine) => can.find(b => b.line === line) ?? null
   const made = lk.flows.made as Record<string, number>
@@ -1214,8 +1271,10 @@ function suggestBuild(s: GameState, lk: Look): { id: BuildId; why: string } | nu
   }
   const full = (Object.entries(lk.after) as [GoodId, number][]).find(([g, n]) => g !== 'food' && n >= lk.cap * 0.8)
   if (store && full) return { id: store, why: `the store is nearly full of ${full[0]}, and it holds ${C.buildings.storage[store.tier]} of each good` }
+  // (the school's first tier only: "an academy, 80 frame, 25 tooling" stood on the card of somebody with one
+  // frame and eight tooling, and its next press spent a hundred and fifty gold, DECISIONS.md 336)
   const school = want('school')
-  if (school && st.colonists.some(c => c.standing === 'debtor' || c.standing === 'contracted')) return { id: school, why: `a debtor makes ${C.labour.baseBuildingOutput - C.labour.standingPenalty.debtor} a turn in a workshop where a free hand makes ${C.labour.baseBuildingOutput}, and a school teaches them out of it one at a time` }
+  if (school && school.tier === 1 && st.colonists.some(c => c.standing === 'debtor' || c.standing === 'contracted')) return { id: school, why: `a debtor makes ${C.labour.baseBuildingOutput - C.labour.standingPenalty.debtor} a turn in a workshop where a free hand makes ${C.labour.baseBuildingOutput}, and a school teaches them out of it one at a time` }
   const wharf = want('wharf')
   if (wharf && st.buildings.wharf === 0) return { id: wharf, why: 'a second boat, built there, carries what one settlement has to another along the coast' }
   const sawmill = carpenter && carpenter.tier === 2 ? carpenter : null
@@ -1283,7 +1342,21 @@ function school(s: GameState, lk: Look, out: Problem[]) {
     }
     return
   }
-  if (!teachers.length) return
+  if (!teachers.length) {
+    // a school with nobody in it teaches nobody, and until 24 December 2026 nothing said so: it was
+    // built on a card's advice and stood empty after (336)
+    const next = nextStudent(st, [], null)
+    const sp = next >= 0 ? spareFor(s, lk, { kind: 'building', line: 'school' }, [next]) : null
+    if (!sp) return
+    const pupil = st.colonists[next]
+    out.push({
+      key: `schoolEmpty:${st.id}`, group: 'schoolEmpty', type: 4, title: `The ${bname} at ${st.name} stands empty`,
+      body: `It wants somebody to teach. ${cap(sp.words)} can best be spared for it. ${cap(person(pupil))} ${doing(st, pupil)} could then be taught in ${C.labour.educationCycle[st.buildings.school]} turns, working meanwhile, and would make one more a turn in any workshop after.`,
+      settlement: st.id, magnitude: 1, opens: 'school', short: 'Nobody teaches', line: 'school',
+      choices: [{ label: `Put ${who(sp.colonist)} in to teach`, action: assign(st, sp.index, { kind: 'building', line: 'school' }) }],
+    })
+    return
+  }
   const next = nextStudent(st, teachers, null)
   const at = teachers.map(t => st.colonists.indexOf(t))
   // other work for the teachers only where the chooser has some to give
@@ -1312,7 +1385,7 @@ function machineStarved(s: GameState, lk: Look, out: Problem[]) {
     body: `It burns ${per} instruments a turn, and without them it works as a ${C.buildings.lines[line].names[1].toLowerCase()}.`,
     explain: 'An imported machine runs on instruments, which only the Company sells.',
     settlement: st.id, magnitude: 2, opens: 'settlement', short: 'Short of instruments', line,
-    choices: afford > 0 && canConsign(s, st).ok ? [{ label: `Buy ${afford} instruments`, action: { t: 'buy', settlement: st.id, good: 'instruments', amount: afford } }] : [],
+    choices: afford > 0 && canConsign(s, st).ok ? [{ label: `Buy ${afford} instruments · ${afford * price} gold`, action: { t: 'buy', settlement: st.id, good: 'instruments', amount: afford } }] : [],
   })
 }
 
@@ -1364,7 +1437,7 @@ function orders(s: GameState, lk: Look, out: Problem[]) {
       // which a new settlement's store is too small ever to hold, so its goods piled up and then
       // spoiled while the queue said nothing needed doing (DECISIONS.md 298)
       inlandGoods.push(g)
-    } else if (d.kind === 'consign' && !office && C.market.goods[g].traded && g !== 'tooling' && g !== 'arms' && g !== 'instruments' && lk.after[g] - (isInputHere(st, g) || g === 'horses' ? rule.threshold * 2 : rule.threshold) >= C.market.lotSize) {
+    } else if (d.kind === 'consign' && !office && C.market.goods[g].traded && g !== 'tooling' && g !== 'arms' && g !== 'instruments' && lk.after[g] - (isInputHere(st, g) || g === 'horses' ? rule.threshold * 2 : rule.threshold) >= C.market.standingLot) {
       if (inland) inlandGoods.push(g)
       else if (!cannot.ok) held.push(`${g} waits to be consigned while the settlement is blockaded`)
       else if (isEmbargoed(s, g)) embargoed.push(g)
@@ -1651,7 +1724,7 @@ function crew(s: GameState, out: Problem[]) {
       key: `wardenUnpaid:${st.id}`, group: 'wardenUnpaid', type: 3, title: `The warden at ${st.name} has not been paid`, short: 'A warden unpaid',
       body: `${p.name} posted a warden at ${st.name} for ${n} ${g} a turn, and its store has had none for ${plural(a.missed ?? 0, 'turn')}. ${left <= 1 ? 'One more turn' : `${left} more turns`} and the warden goes home. ${can ? `The Company sells ${short} ${g} for ${short * buyPrice(s, g)} gold.` : `${st.name} grows no ${g} and cannot buy it now. Put someone on ${g} there, or let the warden go: it is not held against you.`}`,
       settlement: st.id, tile: st.tile, party: a.party, magnitude: 3, opens: 'settlement', good: g,
-      choices: can ? [{ label: `Buy ${short} ${g}`, action: { t: 'buy', settlement: st.id, good: g, amount: short } }] : [],
+      choices: can ? [{ label: `Buy ${short} ${g} · ${short * buyPrice(s, g)} gold`, action: { t: 'buy', settlement: st.id, good: g, amount: short } }] : [],
     })
   }
 }

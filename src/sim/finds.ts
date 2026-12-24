@@ -119,6 +119,18 @@ export function findsTold(s: GameState): Find[] {
   return findsOf(s).filter(f => f.done && f.done.choice !== 'built').sort((a, b) => a.done!.turn - b.done!.turn || a.id - b.id)
 }
 
+/** Ground the player marked at an old place, a field left growing or an adit shored up, near a tile: how
+ *  far off it is, for whoever is about to found there. Null where there is none within three. */
+export function markedNear(s: GameState, tile: number): { f: Find; d: number } | null {
+  let best: { f: Find; d: number } | null = null
+  for (const f of findsOf(s)) {
+    if (f.done?.choice !== 'mark') continue
+    const d = dist(s.world.width, tile, f.tile)
+    if (d <= 3 && (!best || d < best.d)) best = { f, d }
+  }
+  return best
+}
+
 /** Whether a find has been passed over: left for now, or its card said twice and let lapse. It is
  *  quiet from then, and nobody exploring stops for it, until the player comes back to it. */
 export function findPassed(s: GameState, f: Find): boolean {

@@ -14,6 +14,8 @@ import { maxMoves, unitAttack, unitDefence, isHull } from '../sim/units'
 import { neighbours8, isLand } from '../sim/worldgen'
 import { foundingProblem } from '../sim/settlement'
 import { siteReport, exploreWay } from '../sim/autopilot'
+import { goodGroundHere } from '../sim/guide'
+import { markedNear, FIND_NAMES } from '../sim/finds'
 import { lineCrossedAt } from '../sim/actions'
 import { tileOffers, tileYield } from '../sim/labour'
 import { sightMask, unitVisible, settlementKnown } from '../sim/fog'
@@ -54,7 +56,7 @@ export function bearing(w: number, from: number, to: number): string {
 
 const ORDER_WORDS: Record<UnitOrder['kind'], string> = {
   explore: 'exploring by itself',
-  goto: 'on its way',
+  goto: 'on the way',
   garrison: 'garrisoned',
   patrol: 'on patrol',
   haul: 'on a haul route',
@@ -187,8 +189,11 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
       // inside a line agreed with a charter, founding breaks it: said before, not after (DECISIONS.md 215)
       const crossed = lineCrossedAt(s, u.tile)
       // good ground under their feet is the news: it leads the line, and the hold is not asked for
-      if (!crossed && !site.poor && !u.order) { const k = bits.findIndex(b => b.startsWith('hold ')); if (k >= 0) bits.splice(k, 1); bits.unshift(`good ground here: ${site.words}`) }
+      if (!crossed && !u.order && goodGroundHere(s, u)) { const k = bits.findIndex(b => b.startsWith('hold ')); if (k >= 0) bits.splice(k, 1); bits.unshift(`${site.poor ? 'the best ground near by' : 'good ground here'}: ${site.words}`) }
       else bits.push(crossed ? `here is inside the line agreed with ${crossed.name}: founding breaks it` : `here: ${site.words}`)
+      // ground they marked at an old place, near by: in reach of a settlement here or not is the choice
+      const near = markedNear(s, u.tile)
+      if (near && near.d > 0) bits.push(near.d === 1 ? `${FIND_NAMES[near.f.kind].the} you marked is in reach` : `${FIND_NAMES[near.f.kind].the} you marked is ${near.d - 1 === 1 ? 'a tile' : `${near.d - 1} tiles`} out of reach`)
       if (site.poor || crossed) card.warn = true
       actions.push(button('Found here', () => { void app.found(u.id, u.tile) }, 'go'))
     }

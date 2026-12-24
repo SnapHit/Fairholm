@@ -16,8 +16,9 @@ import { findPath, maxMoves } from '../sim/units'
 import { neighbours8, isLand } from '../sim/worldgen'
 import { foundingProblem } from '../sim/settlement'
 import { openingAction, homeScore, bestSites, woodedSite, bareWillDo, siteReport } from '../sim/autopilot'
-import { nextStep, type NextStep } from '../sim/guide'
+import { nextStep, goodGroundHere, type NextStep } from '../sim/guide'
 import { overhead, turnsLeft } from '../sim/ship'
+import { firstName } from '../sim/people'
 import { facePicture } from './faces'
 import { planRoute, type RoutePlan, type Route } from '../sim/route'
 import type { HaulStop, UnitOrder } from '../sim/state'
@@ -59,6 +60,7 @@ import * as Telemetry from '../io/telemetry'
 import { term } from './glossary'
 import { partyBadge, demandDone } from './diplomacy'
 import { diplomacyOf, recordOf } from '../sim/ledger'
+import { meetingScript } from '../sim/meetings'
 import { companyOn, firstDemand } from '../sim/company'
 import type { PartyId, Deal } from '../sim/state'
 import { setDraft } from './table'
@@ -444,6 +446,8 @@ export class App {
   /** What an action has set going, where its button's own words do not say it: who is at school, what
    *  for and how long. Null where the button said it all. */
   private doneWords(a: Action): string | null {
+    // whoever is woken is not down yet, and the count on the map does not move till they are
+    if (a.t === 'wake') { const c = this.state.ship?.coming.find(x => x.id === a.sleeper); return c ? `${firstName(c)} is on the way down, and comes ashore next turn.` : null }
     if (a.t !== 'educate') return null
     const st = this.state.settlements[a.settlement], c = st?.colonists[a.colonist]
     if (!st?.education || !c) return null
@@ -533,9 +537,10 @@ export class App {
     // a first meeting is answered before the turn ends, the way the lander's course is set before
     // it does (decision 203): the turn is refused with the reason, and the meeting comes back up
     if (this.meetingOpen() !== null) { this.turns.stop(); this.showMeeting(true); return }
-    // an old place that has been dealt with, or left, is put away with the turn: the next one found
-    // comes up behind it otherwise
-    if (this.sheetShowing() && this.sheet.kind === 'find') this.closeSheet()
+    // whatever was being read is put away with the turn, so that what the turn brings is seen on the
+    // map: both testers found last turn's sheet still in the way, turn after turn. A settlement's own
+    // screen is somewhere to be, and stays
+    if (this.sheetShowing() && !isFullScreenSheet(this.sheet)) this.closeSheet()
     const q = this.queue
     // what the player let stand when they let the turn go
     const seen = queueKeys(q)
@@ -593,14 +598,18 @@ export class App {
     const owed = fresh.find(d => d.kind === 'company' && d.text.includes('you owe it for your passage'))
     const left = fresh.find(d => d.kind === 'event' && d.text.startsWith('The ship has left'))
     const came = fresh.find(d => d.kind === 'growth' && d.face !== undefined && !d.text.includes('is being woken'))
-    const d = owed ?? left ?? came
+    // a building finished is said too, before whoever came the same turn: it went by unsaid, and a
+    // building is five turns' waiting
+    const up = fresh.find(d => d.kind === 'build' && d.text.includes(' finished its '))
+    const d = owed ?? left ?? came ?? up
     if (!d) return
     // a toast is two sentences at the most: the rest is in the dispatch
-    const words = d.text.split(/(?<=\.) /).slice(0, 2).join(' ')
+    const first = (text: string, n: number) => text.split(/(?<=\.) /).slice(0, n).join(' ')
+    const words = d === came && up ? `${first(up.text, 1)} ${first(came.text, 1)}` : first(d.text, 2)
     this.toast(words)
     this.toastEl.classList.add('goal', 'news')
     if (d.face !== undefined) this.toastEl.prepend(facePicture(d.face, 'var(--toast-face)'))
-    else this.toastEl.prepend(icon(owed ? 'coin' : 'ship', 'pill'))
+    else this.toastEl.prepend(icon(owed ? 'coin' : left ? 'ship' : 'frame', 'pill'))
     if (this.toastTimer !== null) clearTimeout(this.toastTimer)
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), GOAL_TOAST_MS)
   }
@@ -696,7 +705,16 @@ export class App {
 
   /** Answer the open meeting by one of its answers. One action, with Undo unless it showed new ground. */
   answerMeeting(choice: number) {
-    if (this.dispatch({ t: 'answerMeeting', choice }, 'Answered') && this.sheet.kind === 'meeting') this.closeSheet()
+    const id = this.meetingOpen()
+    const effect = id !== null ? meetingScript(this.state, id)?.answers[choice]?.effect : undefined
+    const heard = id !== null ? recordOf(this.state, id).told.length : 0
+    // what it came to, in its first sentence, where the toast said "Answered"
+    if (!this.dispatch({ t: 'answerMeeting', choice }, effect?.split(/(?<=\.) /)[0] ?? 'Answered')) return
+    if (this.sheet.kind === 'meeting') this.closeSheet()
+    // a part of the first ship's story is read in the words it was told in: it went to the dispatch
+    // unread, and the one who had asked for it saw a map and no story (DECISIONS.md 336)
+    const told = id !== null ? recordOf(this.state, id).told : []
+    if (id !== null && told.length > heard) this.open({ kind: 'told', party: id, part: told[told.length - 1] })
   }
 
   /** Whether turns may run on by themselves: the player's setting, a game still going, and not a
@@ -1232,7 +1250,14 @@ export class App {
     const u = v.activeUnit !== null ? s.units.find(x => x.id === v.activeUnit) : undefined
     const w = s.world.width, h = s.world.height
     // anything but the lander keeps only a look at founding where it stands, asked for from its detail
-    if (!u || u.kind !== 'lander') { if (this.foundTarget !== null && this.foundTarget !== u?.tile) { this.foundTarget = null; this.scene.foundPreview = null; this.scene.updateOverlay(s) } return }
+    // (but for somebody on foot whose card offers Found here on good ground: the nine tiles it would work
+    // are shown, since what is in reach is the choice. One tester marked a field for her second
+    // settlement and founded a tile too far from it to use it, DECISIONS.md 336)
+    if (u && u.kind === 'colonist' && !u.order && !u.path.length && s.settlements.some(x => x.owner === 0) && goodGroundHere(s, u)) {
+      if (this.foundTarget !== u.tile || !this.scene.foundPreview) { this.foundTarget = u.tile; this.scene.foundPreview = { tile: u.tile, legal: true }; this.scene.updateOverlay(s); this.scene.requestDraw() }
+      return
+    }
+    if (!u || u.kind !== 'lander') { if (this.foundTarget !== null) { this.foundTarget = null; this.scene.foundPreview = null; this.scene.updateOverlay(s) } return }
     const shore = neighbours8(w, h, u.tile).filter(n => isLand(s.world.tiles[n]) && s.world.tiles[n].explored)
     if (this.foundTarget !== null && shore.includes(this.foundTarget)) return
     // the best of those there as a first home: forest to build with counts for a good deal (289)
@@ -1261,7 +1286,8 @@ export class App {
     const s = this.state
     const v = this.scene.cam.view
     const u = v.activeUnit !== null ? s.units.find(x => x.id === v.activeUnit && x.owner === 0) : undefined
-    const marks = u && u.kind === 'colonist' && !u.order && u.path.length === 0 && s.settlements.some(x => x.owner === 0)
+    // (none while the ground underfoot is the answer: two lots of marked squares said nothing to anybody)
+    const marks = u && u.kind === 'colonist' && !u.order && u.path.length === 0 && s.settlements.some(x => x.owner === 0) && !goodGroundHere(s, u)
       ? bestSites(s, { tile: u.tile }, C.founding.ringed, { spread: C.founding.ringSpread, walk: true, seen: true }) : []
     const key = marks.join(',')
     if (key === this.sitesKey) return
@@ -2009,10 +2035,18 @@ export class App {
     const card = this.sheetShowing() ? null : this.currentCard()
     // where the card of what is chosen already has the step as one of its own actions (Found here),
     // that action is the orange one and no second button says the same thing
-    const mine = step && card ? card.actions.find(b => b.textContent === step.label) : undefined
+    // (and only where the step is about whoever is chosen: it lit Found here on the card of somebody
+    // walking to live at another settlement, while the one to found stood elsewhere)
+    const chosen = this.scene.cam.view.activeUnit
+    const about = this.next.card
+    const theirs = about?.unit !== undefined && about.unit !== chosen
+    const mine = step && card && !theirs ? card.actions.find(b => b.textContent === step.label) : undefined
+    // with something else's card in the bar, what the step is about is said over the button: "Ship
+    // surplus to The Landing" and "Learn" stood there with nothing to say whose or why
+    const over = step && card && about && (theirs || about.unit === undefined) ? about.title : null
     if (mine) { mine.classList.remove('go'); mine.classList.add('primary', 'step') }
     const stepRow = step && !mine
-      ? h('div', { class: 'step-row' }, button(step.label, () => this.takeStep(), 'primary step'), turn)
+      ? h('div', { class: 'step-row' }, over ? h('div', { class: 'step-about' }, over) : null, button(step.label, () => this.takeStep(), 'primary step'), turn)
       : null
     this.queuebar.classList.toggle('carded', card !== null)
     this.queuebar.classList.toggle('led', stepRow !== null)
@@ -2110,7 +2144,7 @@ export class App {
     this.scene.setCovered(full)
     this.sheetEl.classList.toggle('open', showing)
     this.sheetEl.classList.toggle('full', full)
-    this.sheetEl.classList.toggle('tall', showing && (this.sheet.kind === 'meeting' || this.sheet.kind === 'find' || this.sheet.kind === 'table' || this.sheet.kind === 'term' || this.sheet.kind === 'war'))
+    this.sheetEl.classList.toggle('tall', showing && (this.sheet.kind === 'meeting' || this.sheet.kind === 'told' || this.sheet.kind === 'find' || this.sheet.kind === 'table' || this.sheet.kind === 'term' || this.sheet.kind === 'war'))
     this.sheetEl.classList.toggle('taller', showing && this.sheet.kind === 'demand' && companyOn())
     this.sheetEl.classList.toggle('fallen', showing && this.sheet.kind === 'fall')
     // every sheet over the map, a unit's full detail included, goes away with a tap on the map: the

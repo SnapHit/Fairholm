@@ -308,7 +308,9 @@ body {
    take a second line on a narrow phone rather than be cut. Laid out to survive a face a tenth wider */
 #queuebar.led { flex-direction: column; align-items: stretch; gap: var(--space-3); padding-top: var(--space-3); }
 #queuebar.led .top { min-height: var(--control-h); }
-#queuebar .step-row { display: flex; align-items: stretch; gap: var(--space-4); min-width: 0; }
+#queuebar .step-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--space-2) var(--space-4); min-width: 0; }
+/* what the step is about, where the card above it is somebody else's */
+#queuebar .step-about { flex: 1 0 100%; font-size: var(--text-small); color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #queuebar .step-row .btn { padding: var(--space-3) var(--space-5); min-height: var(--tap-min); line-height: var(--leading-tight); }
 #queuebar .step-row .btn.step { flex: 1; min-width: 0; text-wrap: balance; }
 #queuebar .btn.end.plain { background: transparent; color: var(--ink); }
@@ -771,7 +773,9 @@ input[type=text] {
   flex: none; display: block; width: 100%; min-height: 0; margin: 0;
   padding: 0 calc(var(--space-6) + var(--safe-right)) var(--space-3) calc(var(--space-6) + var(--safe-left));
   border: none; background: none; color: var(--ink-dim); font: inherit; font-size: var(--text-tiny);
-  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  /* two lines, since one cut off what was wrong halfway through saying it, and a third is a tap away */
+  text-align: center; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; cursor: pointer;
 }
 .st-note.placing { color: var(--accent); }
 /* what is not working here, as the queue says it: warm, with the street's warning mark before it */

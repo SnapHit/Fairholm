@@ -15,7 +15,7 @@
 
 import type { GameState, Settlement, Colonist, TileGood, BuildingLine } from '../sim/state'
 import { C } from '../sim/constants'
-import { foodBalance, clerksRequired, buildingWorkers, tileYield } from '../sim/labour'
+import { foodBalance, tileYield } from '../sim/labour'
 import { h, button, fmt, plural, signed } from './dom'
 import { SETTLE_MS, STORE_WARM } from './theme'
 import { ringView, terrainLayers, tileFigures } from './ring'
@@ -98,7 +98,8 @@ function header(app: App, s: GameState, st: Settlement, multiple: boolean): HTML
   head.append(h('div', { class: 'sub' },
     figure('colonist', String(st.colonists.length), st.colonists.length === 1 ? 'colonist' : 'colonists'),
     figure('food', signed(fb), 'food a turn', fb < 0),
-    C.flags.grievance ? figure('resolve', `${resolve}%`, 'resolve') : null,
+    // (nothing until there is some: "0%" beside a flame said nothing to anybody new)
+    C.flags.grievance && resolve > 0 ? figure('resolve', `${resolve}%`, 'resolve') : null,
     // kept when it fell: its people are bitter until the turns run out (build brief "diplomacy and
     // conquest", section 8). The mark says how long, and a tap says what it means
     st.bitter && st.bitter.until > s.turn ? h('button', { class: 'bitter-mark', type: 'button', onClick: () => app.toast(`Its people did not choose you. For ${plural(st.bitter!.until - s.turn, 'more turn')} they make half what they would, and rise if no armed unit stands here for ${C.war.fall.riseAfter} turns.`) }, `Bitter · ${plural(st.bitter.until - s.turn, 'turn')}`) : null,
@@ -126,7 +127,7 @@ function moreMenu(app: App, st: Settlement): HTMLElement {
 }
 
 /** The notes, on one line under the header: how to place the colonist being held, hunger, why
- *  nothing can be consigned, the clerks the size needs. The whole of it is a tap away when it does
+ *  nothing can be consigned. The whole of it is a tap away when it does
  *  not fit. The held colonist's standing is on their figure, as chevrons, so the note need not say it. */
 function notesLine(app: App, s: GameState, st: Settlement, pick: number | null): HTMLElement | null {
   const notes: string[] = []
@@ -140,8 +141,6 @@ function notesLine(app: App, s: GameState, st: Settlement, pick: number | null):
   if (st.hunger > 0) notes.push(`Short of food for ${plural(st.hunger, 'turn')}.`)
   const ok = consignable(s, st)
   if (!ok.ok && ok.reason) notes.push(ok.reason)
-  const clerks = clerksRequired(st.colonists.length)
-  if (clerks > 0) notes.push(`${plural(clerks, 'clerk')} needed at this size; ${buildingWorkers(st, 'meeting') + buildingWorkers(st, 'press')} civic workers.`)
   if (!notes.length) return null
   const text = notes.join(' ')
   return h('button', { class: 'st-note' + (pick !== null ? ' placing' : ''), type: 'button', title: text, onClick: () => app.toast(text) }, text)

@@ -79,6 +79,9 @@ describe('market pins', () => {
     // turns build (DECISIONS.md 290): old 9.4050, new 0. The first settlement's people now begin on
     // food, timber and frame, so nobody left alone for sixty turns makes linen to sell, and the 150
     // consigned here recover to nothing, which is what the comment above first protected
+    // (and what the player's own orders would sell in the window is held, by a rule for linen: they send
+    // ten at a time since DECISIONS.md 337, and a weaver come by passage makes that many inside it)
+    applyAction(s, { t: 'setGoodRule', settlement: s.settlements.find(x => x.owner === 0)!.id, good: 'linen', rule: { destination: { kind: 'hold' } } })
     for (let i = 0; i < 60; i++) applyAction(s, { t: 'endTurn' })
     expect(s.market.tables[0].linen.pressure).toBeCloseTo(0, 4)
     expect(sellPrice(s, 'linen')).toBeGreaterThanOrEqual(C.market.goods.linen.open - 1)
@@ -204,16 +207,20 @@ describe('turn loop pin', () => {
     // 4, dispatch 10 to 99, foodStore 70 to 64); and the three sleepers nobody woke were people made
     // (nextId 9 to 13). No formula moved but the trade's one more. Nobody is woken here, since
     // nothing is tapped: tests/ship.test.ts has the ship
+    // Re-recorded on 24 December 2026 for DECISIONS.md 337: standing orders keep ten of a good and send
+    // ten or more at a time, where they kept twenty and waited for twenty five (timber held 40 to 20,
+    // gold 299 to 327, word 6.1 to 9.6, foodStore 64 to 57), and the timber never piles up to spoil,
+    // which was a line in the dispatch most turns (dispatch 99 to 60). No formula moved
     const s = landed('pin-seed')
     expect(s.turn).toBe(1)
     for (let i = 0; i < 50; i++) applyAction(s, { t: 'endTurn' })
     expect(aggregates(s)).toEqual({
       turn: 51, pop: 4, settlements: 1, rivalSettlements: 3,
-      gold: 299, word: 6.1, passages: 1,
-      foodStore: 64, frame: 112,
-      stock: { timber: 40, tooling: 8 },
-      prices: { timber: 2, tooling: 4, arms: 6, instruments: 14, linen: 10 },
-      charge: 0.08, units: 1, dispatch: 99, grievance: 0, fleet: 4,
+      gold: 327, word: 9.6, passages: 1,
+      foodStore: 57, frame: 112,
+      stock: { timber: 20, tooling: 8 },
+      prices: { timber: 1, tooling: 4, arms: 6, instruments: 14, linen: 10 },
+      charge: 0.08, units: 1, dispatch: 60, grievance: 0, fleet: 4,
       nextId: 13, demand: null, embargoed: 0,
     })
   })

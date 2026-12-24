@@ -101,6 +101,8 @@ export type Action =
   | { t: 'markExplained'; key: string }
   | { t: 'dismiss'; key: string }
   | { t: 'leaveStall'; settlement: number }
+  /** Call off the building under way: what has gone into it goes back to the store (decision 336). */
+  | { t: 'stopBuilding'; settlement: number }
   /** Answer the first meeting that is open, by the place of the answer among those it offers. */
   | { t: 'answerMeeting'; choice: number }
   /** Gold from the purse, or goods from a settlement's store or a unit's cargo, sent to a party. */
@@ -338,6 +340,17 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       const allowed = buildable(s, st)
       st.buildQueue = a.queue.filter(b => allowed.some(x => x.line === b.line && x.tier === b.tier && !!x.imported === !!b.imported) || st.buildQueue.some(x => x.line === b.line && x.tier === b.tier))
       if (st.buildQueue.length) delete st.conditions['buildEmpty']
+      s.actionsThisTurn++
+      return s
+    }
+    case 'stopBuilding': {
+      const st = settlementOf(s, a.settlement)
+      const b = st.building
+      if (!b) throw new Error('Nothing is being built.')
+      st.frame += b.frame
+      st.stock.tooling += b.tooling
+      st.building = null
+      delete st.conditions['stallLeft']
       s.actionsThisTurn++
       return s
     }

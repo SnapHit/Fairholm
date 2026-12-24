@@ -460,7 +460,8 @@ describe('bitterness and risings', () => {
     expect(bitter).toBeLessThan(plain)
     // each worker on the ground makes half, rounded
     for (const c of st.colonists) if (c.job.kind === 'tile') expect(bitter).toBeLessThanOrEqual(plain)
-    for (let i = 0; i < 48; i++) endTurn(s)
+    // (nobody else's soldiers come for it meanwhile: another charter's war is not what this asks)
+    for (let i = 0; i < 48; i++) { s.units = s.units.filter(x => x.owner <= 0); endTurn(s) }
     expect(st.bitter).toBeUndefined()
     expect(st.owner).toBe(0)
     expect(said(s, new RegExp(`^The people of ${st.name} are bitter no longer\.`))).toBe(true)

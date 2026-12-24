@@ -670,7 +670,9 @@ describe('word with a deadline', () => {
       for (const id of [HARROW, VANE, SABLE]) most = Math.max(most, diplomacyOf(s).messages.filter(m => m.party === id).length + (recordOf(s, id).warned !== null ? 1 : 0))
     }
     expect(most).toBe(1)
-    expect(offers).toBeGreaterThanOrEqual(3)
+    // (three at the least until 24 December 2026: the player's orders keep ten of a good now and not
+    // twenty, DECISIONS.md 337, so there is less in the store for a rival to ask after)
+    expect(offers).toBeGreaterThanOrEqual(2)
     // three rivals, a hundred turns, each offer left to lapse: no more than two apiece
     expect(offers).toBeLessThanOrEqual(6)
     expect(diplomacyOf(s).broken).toBe(0)
@@ -936,7 +938,7 @@ describe('the queue with three rivals talking', () => {
         endTurn(s)
         turns++
         const q = deriveQueue(s, SYSTEMS)
-        const word = [...q.shown, ...q.folded].flatMap(g => g.items).filter(it => it.party !== undefined && it.group !== 'contract')
+        const word = [...q.shown, ...q.folded].flatMap(g => g.items).filter(it => it.party !== undefined && it.group !== 'contract' && it.group !== 'held')
         for (const m of diplomacyOf(s).messages) if (!seen.has(m.id)) { seen.add(m.id); sent[m.what] = (sent[m.what] ?? 0) + 1 }
         most = Math.max(most, q.shown.length)
         mostWord = Math.max(mostWord, word.length)

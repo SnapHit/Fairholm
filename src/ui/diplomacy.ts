@@ -23,7 +23,7 @@ import { termProblem } from '../sim/table'
 import { declareProblem } from '../sim/conquest'
 import { warSection, warLine } from './war'
 import { agreementLong, inForceSection, waitingWord, agentSection, betweenSection, draftFor } from './table'
-import { meetingScript, storyHeard, storyParts, storyLeft, storyOpen } from '../sim/meetings'
+import { meetingScript, storyHeard, storyLine, storyParts, storyLeft, storyOpen } from '../sim/meetings'
 import { sellPrice } from '../sim/market'
 import { BUILD } from '../render/look'
 import { h, button, muted, fmt, plural } from './dom'
@@ -95,6 +95,30 @@ const goodWord = (g: GoodId) => GOOD_WORDS[g].toLowerCase()
 
 // ---- the first meeting -----------------------------------------------------------------------------
 
+/** The head of a sheet somebody speaks on: them, painted, in their colour, who they are and where. */
+function speakerBand(info: PartyInfo, who: { speaker: string; who: string; where: string }): HTMLElement {
+  const band = h('div', { class: 'mt-band' },
+    h('span', { class: 'mt-portrait' }, portrait(info)),
+    h('div', { class: 'mt-who' },
+      h('div', { class: 'name' }, who.speaker),
+      h('div', { class: 'role' }, h('i', { class: 'swatch' }), who.who),
+      h('div', { class: 'where' }, who.where)))
+  band.style.setProperty('--party', partyColour(info))
+  return band
+}
+
+/** A part of the first ship's story, by whoever told it, in their words, straight after it was asked for. */
+export function toldSheet(app: App, s: GameState, id: PartyId, part: number): HTMLElement {
+  const info = partyInfo(s, id)
+  const p = s.predecessors[partyOf(id).n]
+  if (!info || !p) return app.renderQueue()
+  return h('div', { class: 'panel meeting' },
+    speakerBand(info, { speaker: info.speaker, who: 'Speaker, the Crew', where: `At ${p.name}` }),
+    h('p', { class: 'mt-about' }, `The first ship's story, part ${part + 1} of ${storyParts(s)}. Each settlement of the Crew holds its own.`),
+    h('p', { class: 'mt-words' }, `“${storyLine(s, part, p)}”`),
+    h('div', { class: 'find-foot' }, button('Back to the map', () => app.closeSheet(), 'ghost')))
+}
+
 /** A first meeting, mockup 1: the speaker painted half-length in their colour, who they are and
  *  where they were met, their words, and two or three answers, each with one line saying what it
  *  does. It must be answered before the turn ends; the sheet can be put away, and the card at the
@@ -103,15 +127,8 @@ export function meetingSheet(app: App, s: GameState, id: PartyId): HTMLElement {
   const info = partyInfo(s, id)
   const script = diplomacyOf(s).meeting === id ? meetingScript(s, id) : null
   if (!info || !script) return app.renderQueue()
-  const band = h('div', { class: 'mt-band' },
-    h('span', { class: 'mt-portrait' }, portrait(info)),
-    h('div', { class: 'mt-who' },
-      h('div', { class: 'name' }, script.speaker),
-      h('div', { class: 'role' }, h('i', { class: 'swatch' }), script.who),
-      h('div', { class: 'where' }, script.where)))
-  band.style.setProperty('--party', partyColour(info))
   return h('div', { class: 'panel meeting' },
-    band,
+    speakerBand(info, script),
     h('p', { class: 'mt-about' }, script.about),
     h('p', { class: 'mt-words' }, `“${script.words}”`),
     h('div', { class: 'mt-answers' }, script.answers.map((a, i) =>

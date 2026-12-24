@@ -136,7 +136,10 @@ export function wakeCard(s: GameState): Omit<QueueItem, 'key' | 'group' | 'type'
   const problem = wakeProblem(s)
   const n = ship.asleep.length
   const left = turnsLeft(s)
-  const asleep = `${n === 1 ? 'One is' : `${n} are`} still asleep in the ship, which leaves in ${left} turn${left === 1 ? '' : 's'}.`
+  // the first time it is asked, who these people are: both testers thought everybody had come ashore
+  const asleep = ship.woken === 0
+    ? `The lander carried the first of you. ${n === 1 ? 'One more is' : `${n} more are`} asleep in the ship overhead, which leaves in ${left} turn${left === 1 ? '' : 's'}.`
+    : `${n === 1 ? 'One is' : `${n} are`} still asleep in the ship, which leaves in ${left} turn${left === 1 ? '' : 's'}.`
   if (!problem) return {
     title: 'Somebody can be woken', settlement: st.id, tile: st.tile,
     body: `${asleep} ${st.name} has food to spare for one more. Choose who comes down.`,
@@ -150,6 +153,23 @@ export function wakeCard(s: GameState): Omit<QueueItem, 'key' | 'group' | 'type'
     body: `${asleep} Nobody can be woken while ${st.name} grows no more food than it eats. One more on food, and one more can come down.`,
     choices: [fix], step: { label: fix.label },
   } : null
+}
+
+/** Whether anybody else can still be brought down before the ship goes, and what it would take: said on
+ *  the card that says it is leaving, where "will go home with it" alone read as something lost by a
+ *  mistake nobody had explained. */
+export function lastWaking(s: GameState): string {
+  const ship = overhead(s)
+  const st = landingOf(s)
+  if (!ship || !st || !ship.asleep.length) return ''
+  const n = ship.asleep.length
+  const who = n === 1 ? nameOf(ship.asleep[0]) : `${n} of your people`
+  const p = wakeProblem(s)
+  const free = ship.woke === null ? st.founded + C.ship.firstWake : ship.woke + C.ship.thaw
+  if (!p) return `${who} ${n === 1 ? 'is' : 'are'} still asleep aboard, and ${n === 1 ? 'can' : 'one more can'} be woken now.`
+  if (p.kind === 'food') return `${who} ${n === 1 ? 'is' : 'are'} still asleep aboard. One more on food at ${st.name}, and ${n === 1 ? 'they' : 'one of them'} can come down.`
+  if (free < ship.until) return `${who} ${n === 1 ? 'is' : 'are'} still asleep aboard. The ship wakes one at a time, so the next can be woken in ${free - s.turn} turn${free - s.turn === 1 ? '' : 's'}, just before it goes.`
+  return `${who} will go home with it, asleep: the ship wakes one at a time, ${C.ship.thaw} turns apart, and there is no time left for another.`
 }
 
 /** What the ship would take from a settlement now: the good, how much can be spared, and what it
@@ -220,11 +240,10 @@ export const shipSystem: System = {
         })
       }
       if (left <= C.ship.warns && !s.charters[0].explained['shipLeaving']) {
-        const n = ship.asleep.length
         out.push({
           key: 'shipLeaving', group: 'shipLeaving', type: 5, magnitude: C.ship.rank.leaving, since: s.turn, settlement: st.id,
           title: `The ship leaves in ${left} turn${left === 1 ? '' : 's'}`,
-          body: `${n ? `${n === 1 ? `${nameOf(ship.asleep[0])} is` : `${n} of your people are`} still asleep aboard, and will go home with it. ` : ''}Until it goes, what you send it is paid the same turn. After that, freight takes ${C.market.crossingTurns[s.settings.crossing]} turns to cross.`,
+          body: `${ship.asleep.length ? `${lastWaking(s)} ` : ''}Until it goes, what you send it is paid the same turn. After that, freight takes ${C.market.crossingTurns[s.settings.crossing]} turns to cross.`,
           choices: [{ label: 'Understood', action: { t: 'markExplained', key: 'shipLeaving' } }],
         })
       }

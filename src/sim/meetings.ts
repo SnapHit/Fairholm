@@ -180,7 +180,7 @@ export function meetingScript(s: GameState, id: PartyId): MeetingScript | null {
       words: 'Tobias Marlow, Vane and Marlow. We buy, we sell, and we keep our books straight. Don\'t sell under our prices and we\'ll be friends.',
       answers: usable([
         {
-          label: "We won't undercut each other.", effect: `They offer to buy from you every turn, within ${A.vaneFriends.within} turns or once you have what they want.`, needsTable: true,
+          label: "We won't undercut each other.", effect: `Within ${A.vaneFriends.within} turns, or once you hold something they want, they offer to buy a little of it every turn.`, needsTable: true,
           apply: (s) => { remember(s, id, 'meeting', 'You said you would not undercut them', A.vaneFriends.weight, A.vaneFriends.turns); mark(s, id, 'offerDue', A.offerOpen) },
         },
         {

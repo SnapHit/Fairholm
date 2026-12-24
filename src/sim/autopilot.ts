@@ -161,7 +161,9 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
     // for the player's second settlement, ground of another kind than the first's counts for more:
     // the goal asks for different ground, and the place marked used to be next door (decision 319)
     const other = second !== null && differs(s, second, i) ? C.autopilot.differentBonus : 0
-    const score = siteScore(s, i) + (isCoastal(w, h, tiles, i) ? C.autopilot.coastalSiteBonus : 0) - d - (t.explored ? 0 : C.autopilot.unseenSitePenalty) + other
+    // and for the player, ground they marked at an old place, near enough to be worked from here
+    const marked = opts.seen && markedReach(s, i) ? C.guide.markedBonus : 0
+    const score = siteScore(s, i) + (isCoastal(w, h, tiles, i) ? C.autopilot.coastalSiteBonus : 0) - d - (t.explored ? 0 : C.autopilot.unseenSitePenalty) + other + marked
     found.push({ i, score })
   }
   // best first; equal scores keep the order of the scan, which is the order the settlers always took
@@ -183,6 +185,12 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
     out.push(f.i)
   }
   return out
+}
+
+/** Whether a settlement at a tile would have in reach ground the player marked at an old place. Read
+ *  from the state as it is stored, since src/sim/finds.ts reads this file. */
+function markedReach(s: GameState, tile: number): boolean {
+  return (s.finds?.places ?? []).some(f => f.done?.choice === 'mark' && f.tile !== tile && dist(s.world.width, f.tile, tile) <= 1)
 }
 
 /** What the ground round a tile gives besides food and timber, from what the player has seen: the
@@ -259,7 +267,7 @@ export function foundingChances(s: GameState): QueueItem[] {
     if (!canLookFrom(s, st.tile)) continue
     return [{
       key: `canFound:${st.id}`, group: 'canFound', type: 5, title: `${st.name} could found a new settlement`,
-      body: 'Someone can be spared, but no ground with forest to build with has been seen within a walk. Send them out to look: they stop when they see some.',
+      body: `Someone can be spared, but no other ground with forest to build with has been seen within a walk of ${st.name}. Send them out to look: they stop when they see some.`,
       explain, settlement: st.id, magnitude: 1, since: s.turn, opens: 'settlement',
       choices: [{ label: 'Send someone out to look', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist', order: { kind: 'explore', until: 'site' } } }],
     }]
