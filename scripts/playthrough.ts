@@ -33,6 +33,8 @@ const lines: string[] = []
 const road: string[] = []
 const ROAD = /^You met |^You sent .* a gift|^You took .* offer|agreed: |has run its length|ultimatum|war on you|at war with|declared war|truce|siege|has fallen|^You kept |^You let the people|took its cut|raided |bounty|tribute|has joined you|asks to join|^You told .* not yet|posted a warden|sent a guide|will buy |demand|assessor|for the people who joined|charter is torn up|kept the pledge|put their ships|sent the wardens|opened its gates|recall fleet is spent|The Landing fell|wave of |landed .* units|sacked|An agent is stationed|: "|are tense toward|at peace with you again|stepped back from war|is yours\.|walked out|rode against|have armed the wardens|struck .* from your charter|silence as acceptance|warden .* (beaten|lost their horse)|have closed their gates|defence pact|good faith is the worse/
 const dispatchSeen = new Set<object>()
+/** Where each run of spoilage's line stands among the lines, by its settlement and the turn it began. */
+const runs = new Map<string, number>()
 const snapshots: string[] = []
 /** Whose face a line of the dispatch is shown with in the game, named here in its place. */
 const face = (party: string | undefined): string => {
@@ -51,6 +53,9 @@ while (s.turn < turns) {
   // the dispatch is capped, so the lines are copied out as they appear
   for (const d of s.dispatch) if (!dispatchSeen.has(d)) {
     dispatchSeen.add(d)
+    // a run of spoilage is one line that grows (DECISIONS.md 297): the line it replaces in the game's
+    // own dispatch is replaced here too, so the report reads as the dispatch does
+    if (d.run) { const key = `${d.settlement}:${d.run.since}`; const was = runs.get(key); if (was !== undefined) lines[was] = ''; runs.set(key, lines.length) }
     lines.push(`${String(d.turn).padStart(3)}  ${d.kind.padEnd(11)} ${face(d.party)}${d.text}${d.why ? `  (${d.why})` : ''}`)
     if (STANCE && (d.party !== undefined || ROAD.test(d.text)) && !/^Payment landed/.test(d.text)) road.push(`${String(d.turn).padStart(3)}  ${face(d.party)}${d.text}`)
   }
@@ -129,6 +134,6 @@ const head = [
   '',
   STANCE ? 'The whole dispatch' : 'The dispatch',
 ]
-writeFileSync(OUT, [...head, ...lines].join('\n') + '\n')
+writeFileSync(OUT, [...head, ...lines.filter(l => l !== '')].join('\n') + '\n')
 console.log(head.slice(0, 44).join('\n'))
-console.log(`${lines.length} dispatch lines written to ${OUT}`)
+console.log(`${lines.filter(l => l !== '').length} dispatch lines written to ${OUT}`)

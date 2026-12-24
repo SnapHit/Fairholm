@@ -1025,7 +1025,11 @@ export const C = {
     growTo: 8,
     /** The opening is led by the orange button until the first this many goals are met, the last
      *  of them a second settlement; after that the bar is End turn's again (DECISIONS.md 291). */
-    openingRungs: 8,
+    openingRungs: 9,
+    /** The settlement's own screen is asked for this many turns after founding, so that it is the
+     *  fourth new thing and not the third, and is taken as seen after this many whatever was opened. */
+    lookAfter: 6,
+    lookBy: 30,
     /** A neighbour sighted before the first building is chosen waits this many turns at most. */
     meetingWaits: 8,
     /** A fix that puts someone in a workshop is offered only where what the workshop works would

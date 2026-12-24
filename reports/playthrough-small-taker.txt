@@ -55,6 +55,7 @@ A name in brackets is whose face the line is shown with in the game. Each line's
    41  [The assessor] The Company demands a higher charge on consignments: 3 points more.
    41  [The assessor] The Company's assessor for this coast has made himself known. Who you know has his ledger.
    41  [The assessor] You accepted the Company's demand. Its charge on consignments is now 8 per cent.
+   41  You have answered the Company's first demand.
    45  Your outrider raided Ashby and carried off 39 cores and 14 attar to Fairholm. The Company paid 312 gold for the cores.
    45  [The assessor] The Company paid its bounty on 39 cores from Ashby: 312 gold.
    52  Ashby have closed their gates to you. Too much of their ground has been taken.
@@ -158,10 +159,10 @@ A name in brackets is whose face the line is shown with in the game. Each line's
   232  A siege train is battering the works at The Landing, 4 turns from a breach.
   233  The standing purchase of linen with The Sable Company has run its length, kept by both.
   233  A siege train is battering the works at The Landing, 3 turns from a breach.
-  233  Your outrider attacked the Company's Company siege train: 3 exchanges to 0. The Company siege train was damaged.
-  233  Your outrider attacked the Company's Company siege train: 2 exchanges to 1. The Company siege train was damaged.
-  233  Your outrider attacked the Company's Company siege train: 0 exchanges to 3. The outrider lost its horses and fights on as militia.
-  233  Your outrider attacked the Company's Company siege train: 2 exchanges to 1. The Company siege train was damaged.
+  233  Your outrider attacked the Company siege train: 3 exchanges to 0. The Company siege train was damaged.
+  233  Your outrider attacked the Company siege train: 2 exchanges to 1. The Company siege train was damaged.
+  233  Your outrider attacked the Company siege train: 0 exchanges to 3. The outrider lost its horses and fights on as militia.
+  233  Your outrider attacked the Company siege train: 2 exchanges to 1. The Company siege train was damaged.
   234  A siege train is battering the works at The Landing, 2 turns from a breach.
   234  Your outrider attacked the Company's damaged siege train: 2 exchanges to 1. The damaged siege train was destroyed.
   234  Your outrider attacked the Company's damaged siege train: 3 exchanges to 0. The damaged siege train was destroyed.
@@ -185,8 +186,8 @@ A name in brackets is whose face the line is shown with in the game. Each line's
   249  The recall of raiders with Harrow Charter has run its length, kept by both.
   249  A siege train is battering the works at The Landing, 3 turns from a breach.
   249  Harrow Charter agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.
-  249  Your outrider attacked the Company's Company siege train: 1 exchanges to 2. The outrider lost its horses and fights on as militia.
-  249  Your militia attacked the Company's Company siege train: 3 exchanges to 0. The Company siege train was damaged.
+  249  Your outrider attacked the Company siege train: 1 exchanges to 2. The outrider lost its horses and fights on as militia.
+  249  Your militia attacked the Company siege train: 3 exchanges to 0. The Company siege train was damaged.
   249  Your militia attacked the Company's damaged siege train: 2 exchanges to 1. The damaged siege train was destroyed.
   250  The standing purchase of linen with Vane and Marlow has run its length, kept by both.
   252  You took Harrow Charter's offer: they buy 10 horses a turn at 3 gold for 24 turns.
@@ -199,17 +200,28 @@ A name in brackets is whose face the line is shown with in the game. Each line's
 The whole dispatch
   1  event       The lander is down and steaming in open sea. Land is near, just out of sight. Sail and look, and go ashore where you choose.  (The Company spent its last cores to send you, and you woke from stasis on the water.)
   1  event       The lander beached and The Landing was founded from what came out of it. The boat it carried is yours. The Company has written the lander off against your passage.  (The first metal in the colony is the thing that brought you.)
+  1  goal        You are ashore. The Landing is founded.  (Where you go ashore is your first settlement, and its ground decides what it can be. Forest is what everything is built from.)
+  1  goal        The Landing is fed, with food to spare.  (Everyone eats one food a turn. What is left over is banked, and enough of it raises another pair of hands.)
+  2  goal        The Landing is making linen, which pays far more than flax.  (Made goods pay far more than what they are made from, and their price falls more slowly.)
+ 11  goal        The boat is away along the coast.  (Nothing is known of this country but what you have seen. The boat can look along the coast by itself while the settlement works.)
  16  market      The Landing consigned 25 linen at 10 falling to 9. 238 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 25 units moved the price by 1.)
+ 16  goal        Your first cargo is on its way. The Company pays when it lands.  (The Company pays for what you send home, and word of it brings settlers out. It pays less the more of one thing it is sent.)
+ 16  goal        A cargo of your own making is on its way to the Company.  (See what the Company pays for it beside what it paid for the crop. Its price falls too, the more of it is sent.)
  19  company     Payment landed: 238 gold for consigned freight.  (Consignments are paid when the crossing completes.)
  19  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
+ 19  goal        Somebody new has come ashore.  (Every pair of hands is another job done. Word of your cargoes brings settlers out by itself, and gold buys a passage sooner.)
  19  market      The Landing bought 12 timber from the Company at 4.
  20  market      The Landing bought 8 timber from the Company at 4.
  25  growth      The Landing: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
- 27  event       Fairholm was founded. Its standing orders were inferred from the ground around it.
+ 27  event       Fairholm was founded. It runs itself: new arrivals are put on flax first, and it keeps 20 of each good and sends the rest to the Company.  (A settlement works to its standing orders, read from the ground it was founded on. They can be changed on its sheet.)
+ 27  goal        The Landing has put up its first building.  (Everything a settlement becomes, it builds. A carpenter makes frame from timber, and every building is made of frame.)
+ 27  goal        Fairholm is founded: your second settlement.  (Ground of another kind grows what this one cannot, and two places can send each other what they lack.)
  28  build       The Landing finished its Press.
  29  market      The Landing bought 12 timber from the Company at 4.
  30  market      The Landing bought 12 timber from the Company at 4.
+ 32  goal        You have the run of the place now. From here the cards at the foot of the screen say what needs you: tap one to see what can be done about it.  (While the first goals were being met the orange button was the next step. It is End turn from now on, and the goal at the top goes on saying what to aim for.)
  33  predecessor You met Wren, who speaks for Ashby. You answered: "We came on its charter. We're not here for it."  (Their alarm from your ground nearby rises more slowly for 48 turns. They start a little warm.)
+ 33  goal        You have met a neighbour. Who you know, under the menu, keeps what each of them thinks of you.  (Other charters came down when you did, and people were here before any of you. Whoever goes exploring finds them.)
  36  market      Fairholm consigned 5 flax by standing order at 3. 14 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. flax now stands 1 below where it would be with nothing sold.)
  37  market      Fairholm consigned 5 flax by standing order at 2. 10 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. flax now stands 1 below where it would be with nothing sold.)
  38  market      Fairholm consigned 5 flax by standing order at 2. 10 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. flax now stands 1 below where it would be with nothing sold.)
@@ -224,6 +236,7 @@ The whole dispatch
  41  company     Payment landed: 10 gold for consigned freight.  (Consignments are paid when the crossing completes.)
  41  company     [The assessor] The Company's assessor for this coast has made himself known. Who you know has his ledger.  (The Company is met at its first demand.)
  41  company     [The assessor] You accepted the Company's demand. Its charge on consignments is now 8 per cent.  (Accepting a demand raises the charge permanently.)
+ 41  goal        You have answered the Company's first demand.  (The Company raises its charge on what you send, a little at a time. Accepting costs gold for good, and refusing costs a good and is remembered.)
  42  build       The Landing finished its Agent's office.
  42  market      Fairholm consigned 5 flax by standing order at 2. 9 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. flax now stands 1 below where it would be with nothing sold.)
  42  company     Payment landed: 10 gold for consigned freight.  (Consignments are paid when the crossing completes.)
@@ -243,38 +256,25 @@ The whole dispatch
  45  market      Fairholm consigned 39 cores at 20 falling to 18. 705 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 39 units moved the price by 2.)
  45  growth      You paid 90 gold for a passage. A settler came ashore at The Landing, owing the Company for the trip.
  46  company     Payment landed: 9 gold for consigned freight.  (Consignments are paid when the crossing completes.)
- 46  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  46  market      The Landing bought 12 timber from the Company at 3.
  46  market      Fairholm bought 12 timber from the Company at 3.
  47  company     Payment landed: 9 gold for consigned freight.  (Consignments are paid when the crossing completes.)
- 47  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  47  market      The Landing bought 12 timber from the Company at 3.
  47  market      Fairholm bought 6 timber from the Company at 3.
  48  event       A lighter has seen all the water near home and waits for orders.
  48  company     Payment landed: 714 gold for consigned freight.  (Consignments are paid when the crossing completes.)
  48  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
  48  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
- 48  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  48  market      The Landing bought 15 arms from the Company at 11.
  48  market      The Landing bought 10 horses from the Company at 9.
  48  market      The Landing bought 6 timber from the Company at 4.
  48  growth      You paid 135 gold for a passage. A settler came ashore at The Landing, owing the Company for the trip.
- 49  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 50  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 51  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  52  predecessor Ashby have closed their gates to you. Too much of their ground has been taken.  (Alarm rises with every tile of theirs you work. An agent slows it; giving ground back lowers it.)
- 52  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  53  growth      The Landing: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
- 53  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 53  event       Brightwater was founded. Its standing orders were inferred from the ground around it.
- 54  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 55  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 55  event       Carrick was founded. Its standing orders were inferred from the ground around it.
- 56  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 57  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 57  event       Dunhaven was founded. Its standing orders were inferred from the ground around it.
- 58  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 59  loss        Fairholm lost 1 flax to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+ 53  event       Brightwater was founded. It runs itself: new arrivals are put on madder first, and it keeps 20 of each good and sends the rest to the Company.  (A settlement works to its standing orders, read from the ground it was founded on. They can be changed on its sheet.)
+ 55  event       Carrick was founded. It runs itself: new arrivals are put on flax first, and it keeps 20 of each good and sends the rest to the Company.  (A settlement works to its standing orders, read from the ground it was founded on. They can be changed on its sheet.)
+ 57  event       Dunhaven was founded. It runs itself: new arrivals are put on timber first, and it keeps 20 of each good and sends the rest to the Company.  (A settlement works to its standing orders, read from the ground it was founded on. They can be changed on its sheet.)
+ 59  loss        Fairholm lost 14 flax to spoilage over 14 turns.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  60  build       The Landing finished its Palisade.
  60  build       Fairholm finished its Granary.
  61  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
@@ -292,23 +292,18 @@ The whole dispatch
  72  event       A lighter has seen all the water near home and waits for orders.
  73  build       Fairholm finished its Press.
  74  growth      The Landing: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
- 74  loss        The Landing lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  74  market      Fairholm consigned 28 linen at 11 falling to 10. 281 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
- 75  loss        The Landing lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
- 76  loss        The Landing lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  77  growth      Dunhaven: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
  77  company     Payment landed: 281 gold for consigned freight.  (Consignments are paid when the crossing completes.)
  77  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
  77  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
- 77  loss        The Landing lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  77  market      The Landing bought 12 timber from the Company at 5.
  77  market      The Landing consigned 25 linen at 11 falling to 10. 253 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 25 units moved the price by 1.)
  78  company     [The assessor] The Company demands a higher charge on consignments: 3 points more.  (Demands arrive on a schedule set by the charter and accelerate as they are accepted.)
- 78  loss        The Landing lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  78  company     [The assessor] You paid part of the Company's demand in goods: the assessor took 20 linen from Carrick. Its charge on consignments is now 9.5 per cent, not 11.  (200 gold's worth of goods at the Company's price takes half the rise off. What it does raise is raised for good.)
  78  market      The Landing bought 6 timber from the Company at 5.
  78  market      Brightwater consigned 25 flax at 3. 68 gold due in 3 turns.  (Sold below the volume that moves the price.)
- 79  loss        The Landing lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+ 79  loss        The Landing lost 12 horses to spoilage over 6 turns.  (Storage holds 40 of each good. Build storage or ship the surplus.)
  79  predecessor You met Oren, who speaks for Long Reach. You answered: "We came on its charter. We're not here for it."  (Their alarm from your ground nearby rises more slowly for 48 turns. They start a little warm.)
  80  market      Brightwater consigned 28 madder by standing order at 5, falling to 4. 124 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 28 units moved the price by 1. madder now stands 1 below where it would be with nothing sold.)
  80  company     Payment landed: 253 gold for consigned freight.  (Consignments are paid when the crossing completes.)
@@ -324,6 +319,7 @@ The whole dispatch
  84  market      The Landing bought 17 tooling from the Company at 10.
  84  market      The Landing bought 12 timber from the Company at 5.
  84  growth      You paid 195 gold for a passage. A settler came ashore at The Landing, owing the Company for the trip.
+ 84  goal        The Landing has 8 people.  (A bigger place does more at once, and at 5 people it can put up better buildings.)
  85  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
  85  market      The Landing bought 12 timber from the Company at 4.
  86  market      The Landing bought 15 arms from the Company at 12.
@@ -331,6 +327,7 @@ The whole dispatch
  86  market      Fairholm consigned 26 linen at 10. 235 gold due in 3 turns.  (Sold below the volume that moves the price.)
  87  market      Brightwater consigned 28 madder by standing order at 4. 101 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. madder now stands 1 below where it would be with nothing sold.)
  87  event       Wren Calloway put their name to the cause: the bulletin can be printed.  (Signatories are bought with grievance. The next costs 550.)
+ 87  goal        The first name is behind the cause.  (People of standing will put their names to a break with the Company, once enough grievance has gathered in your meeting houses.)
  87  market      The Landing bought 12 timber from the Company at 5.
  88  market      The Landing bought 12 timber from the Company at 5.
  89  company     Payment landed: 235 gold for consigned freight.  (Consignments are paid when the crossing completes.)
@@ -353,183 +350,135 @@ The whole dispatch
  98  company     Payment landed: 122 gold for consigned freight.  (Consignments are paid when the crossing completes.)
  98  growth      You paid 225 gold for a passage. A settler came ashore at The Landing, owing the Company for the trip.
 100  market      Fairholm consigned 25 horses by standing order at 5. 113 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. horses now stands 2 below where it would be with nothing sold.)
-100  loss        Carrick lost 1 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 101  market      Brightwater consigned 28 madder by standing order at 3. 76 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. madder now stands 1 below where it would be with nothing sold.)
-101  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
-102  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 103  growth      Brightwater: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 103  company     Payment landed: 113 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-103  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 103  market      Brightwater consigned 25 flax at 3. 68 gold due in 3 turns.  (Sold below the volume that moves the price.)
 104  company     Payment landed: 76 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 104  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
 104  loss        Wardens from Ashby rode against The Landing's ground. The tile is lost for 6 turns.  (Ashby is hostile, and The Landing works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in The Landing keeps them off.)
-104  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 105  market      The Landing consigned 25 horses by standing order at 5. 113 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. horses now stands 2 below where it would be with nothing sold.)
-105  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 106  build       Dunhaven finished its Press.
 106  company     Payment landed: 68 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-106  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 106  predecessor You met Hal, who speaks for Cold Harbour. You answered: "We came on its charter. We're not here for it."  (Their alarm from your ground nearby rises more slowly for 48 turns. They start a little warm.)
-107  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 108  market      Brightwater consigned 28 madder by standing order at 3, falling to 2. 73 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 28 units moved the price by 1. madder now stands 2 below where it would be with nothing sold.)
 108  company     Payment landed: 113 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-108  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 108  rival       You met Ruth Calder, director of Harrow Charter. You answered: "Agreed, each to our side."  (A line for 48 turns: neither founds within 6 tiles of the other. They start warm.)
+108  goal        You have an agreement with a neighbour.  (You are not alone on this coast. What is agreed is remembered, and a neighbour kept faith with is worth more than one fought.)
 108  growth      You paid 255 gold for a passage. A settler came ashore at The Landing, owing the Company for the trip.
-109  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
-110  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 110  predecessor Every Crew settlement has heard what happened at Cold Harbour.  (Each holds it against you, -3 for 96 turns, and their alarm is up. Cold Harbour will neither trade with you nor teach you while it remembers.)
 110  war         Your outrider raided Cold Harbour and carried off 26 cores and 13 attar to The Landing. The Company paid 208 gold for the cores.  (A raid takes half the hoard that is left. Cold Harbour has put up its wall and hardened its wardens: the next raid is harder, for half as much.)
 110  company     [The assessor] The Company paid its bounty on 26 cores from Cold Harbour: 208 gold.  (8 gold a core, about half the open price, paid at once. For 24 turns after a bounty your own people's grievance gathers at three quarters: it is hard to resent the Company while doing its work.)
 110  market      The Landing consigned 26 cores at 19 falling to 18. 446 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 26 units moved the price by 1.)
 111  company     Payment landed: 73 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-111  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 111  growth      You paid 270 gold for a passage. A settler came ashore at The Landing, owing the Company for the trip.
 112  company     [The assessor] The Company demands a higher charge on consignments: 3 points more.  (Demands arrive on a schedule set by the charter and accelerate as they are accepted.)
 112  loss        Wardens from Ashby rode against The Landing's ground. The tile is lost for 6 turns.  (Ashby is hostile, and The Landing works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in The Landing keeps them off.)
-112  loss        Carrick lost 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+112  loss        Carrick lost 37 linen to spoilage over 13 turns.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 112  company     [The assessor] You paid part of the Company's demand in goods: the assessor took 56 madder from Brightwater and 8 linen from Carrick. Its charge on consignments is now 11 per cent, not 12.5.  (200 gold's worth of goods at the Company's price takes half the rise off. What it does raise is raised for good.)
 113  growth      Dunhaven: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 113  company     Payment landed: 446 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-114  loss        Fairholm lost 3 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 115  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 115  market      The Landing consigned 26 flax by standing order at 3. 69 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. flax now stands 1 below where it would be with nothing sold.)
-115  loss        Fairholm lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-115  loss        Carrick lost 1 horses, 1 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+115  loss        Fairholm lost 7 horses to spoilage over 2 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 116  market      Fairholm consigned 44 horses by standing order at 5, falling to 4. 179 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 44 units moved the price by 1. horses now stands 2 below where it would be with nothing sold.)
-116  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 116  market      Fairholm bought 25 tooling from the Company at 10.
 116  market      Fairholm bought 12 timber from the Company at 4.
 117  market      The Landing consigned 27 horses by standing order at 4, falling to 3. 94 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 27 units moved the price by 1. horses now stands 3 below where it would be with nothing sold.)
-117  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 117  rival       Harrow Charter agreed: you paid 20 gold; maps exchanged.  (They take a deal when what they get is worth at least 1.08 times what they give. That falls as their standing with you rises.)
 117  market      Fairholm bought 12 timber from the Company at 4.
 118  company     Payment landed: 69 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-118  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 118  rival       You met Ines Varga, director of The Sable Company. You answered: "Who else is on this water?"  (She shows you where the other charters came ashore.)
 118  market      Fairholm bought 12 timber from the Company at 4.
 119  company     Payment landed: 179 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 119  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
-119  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 119  market      Fairholm bought 12 timber from the Company at 4.
 120  company     Payment landed: 94 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 120  loss        Wardens from Ashby rode against The Landing's ground. The tile is lost for 6 turns.  (Ashby is hostile, and The Landing works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in The Landing keeps them off.)
-120  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 120  market      Fairholm bought 12 timber from the Company at 4.
 121  build       The Landing finished its Linen works.
-121  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 121  rival       You met Tobias Marlow, director of Vane and Marlow. You answered: "Let's keep our prices friends."  (They offer a standing purchase within 2 turns.)
 121  market      Fairholm bought 12 timber from the Company at 4.
 121  market      Brightwater bought 12 timber from the Company at 4.
 122  rival       Vane and Marlow are tense toward you.  (Undercut their horses (-4).)
-122  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 122  rival       You took Vane and Marlow's offer: you sent 20 linen; they sent 26 cordage.  (They take a deal when what they get is worth at least 1.29 times what they give. That falls as their standing with you rises.)
 122  market      The Landing bought 25 tooling from the Company at 10.
 122  market      The Landing bought 12 timber from the Company at 4.
 122  market      The Landing consigned 26 cordage at 8 falling to 7. 184 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 26 units moved the price by 1.)
 122  market      Fairholm bought 8 timber from the Company at 4.
 122  market      Brightwater bought 12 timber from the Company at 4.
-123  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 123  rival       The Sable Company agreed: maps exchanged.  (They take a deal when what they get is worth at least 1.20 times what they give. That falls as their standing with you rises.)
 123  market      The Landing bought 12 timber from the Company at 4.
 123  market      Brightwater bought 6 timber from the Company at 4.
-124  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 124  market      The Landing bought 12 timber from the Company at 4.
 125  company     Payment landed: 184 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-125  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 125  market      The Landing bought 12 timber from the Company at 4.
-126  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 126  market      The Landing bought 12 timber from the Company at 4.
-127  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 127  market      The Landing bought 12 timber from the Company at 4.
 127  market      The Landing consigned 32 timber at 2. 57 gold due in 3 turns.  (Sold below the volume that moves the price.)
 127  market      The Landing consigned 28 linen at 11 falling to 10. 271 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
 128  event       Tobias Hale put their name to the cause: grievance gathers half again as fast.  (Signatories are bought with grievance. The next costs 800.)
 128  loss        Wardens from Ashby rode against The Landing's ground. The tile is lost for 6 turns.  (Ashby is hostile, and The Landing works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in The Landing keeps them off.)
-128  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 128  market      The Landing bought 12 timber from the Company at 4.
 128  market      Brightwater consigned 25 flax at 3. 67 gold due in 3 turns.  (Sold below the volume that moves the price.)
 129  growth      Brightwater: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 129  growth      Carrick: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-129  loss        Carrick lost 2 horses, 1 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 129  rival       You agreed with Vane and Marlow to keep horses above 5. Nothing of it is consigned while the Company pays that or less, for 12 turns.  (An agreement in force is worth +2 with its party, and kept to its end adds to your good faith.)
 129  rival       Harrow Charter agreed: maps exchanged.  (They take a deal when what they get is worth at least 1.08 times what they give. That falls as their standing with you rises.)
 129  market      The Landing bought 12 timber from the Company at 4.
 130  build       Fairholm finished its Warehouse.
 130  company     Payment landed: 328 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 130  rival       Vane and Marlow are at peace with you again.  (What they held against you has faded or mended.)
-130  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 130  market      The Landing bought 11 timber from the Company at 4.
 130  market      The Landing consigned 35 timber at 2 falling to 1. 53 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 35 units moved the price by 1.)
 131  build       Brightwater finished its Palisade.
 131  build       Dunhaven finished its Palisade.
 131  company     Payment landed: 67 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 131  rival       An unflagged raider was sighted 0 tiles off Dunhaven. Ships with cargo are its prey.
-131  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 131  market      The Landing bought 12 timber from the Company at 3.
 131  market      Fairholm bought 25 tooling from the Company at 10.
 131  market      Fairholm bought 12 timber from the Company at 3.
 132  growth      Dunhaven: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-132  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-132  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 132  market      The Landing bought 12 timber from the Company at 3.
 132  market      Fairholm bought 12 timber from the Company at 3.
 132  market      Brightwater bought 12 timber from the Company at 3.
 133  company     Payment landed: 53 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 133  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
-133  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-133  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 133  market      The Landing bought 11 timber from the Company at 3.
 133  market      Fairholm bought 12 timber from the Company at 3.
 133  market      Brightwater bought 12 timber from the Company at 3.
 133  market      Dunhaven bought 25 tooling from the Company at 10.
-134  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-134  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 134  market      The Landing consigned 35 timber at 2 falling to 1. 53 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 35 units moved the price by 1.)
 134  market      The Landing consigned 28 linen at 11 falling to 10. 271 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
 134  market      Brightwater bought 6 timber from the Company at 3.
-135  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-135  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 136  loss        Wardens from Ashby rode against The Landing's ground. The tile is lost for 6 turns.  (Ashby is hostile, and The Landing works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in The Landing keeps them off.)
-136  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-136  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 137  company     Payment landed: 324 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-137  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-137  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 137  market      The Landing bought 12 timber from the Company at 3.
 137  market      Fairholm bought 12 timber from the Company at 3.
 137  market      The Landing bought 10 arms from the Company at 12.
-138  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-138  loss        Carrick lost 2 horses, 2 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+138  loss        The Landing lost 28 horses to spoilage over 7 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 138  rival       Vane and Marlow agreed: maps exchanged.  (They take a deal when what they get is worth at least 1.17 times what they give. That falls as their standing with you rises.)
 138  market      The Landing bought 12 timber from the Company at 3.
 138  market      Fairholm bought 12 timber from the Company at 3.
 139  market      The Landing consigned 44 horses by standing order at 6, falling to 5. 218 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 44 units moved the price by 1. horses now stands 2 below where it would be with nothing sold.)
-139  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 139  market      The Landing bought 11 timber from the Company at 3.
 140  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-140  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 141  rival       The year you agreed to keep horses above 5 for Vane and Marlow is up.  (Your orders sell it to the Company again from now.)
-141  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 141  rival       Harrow Charter agreed: maps exchanged.  (They take a deal when what they get is worth at least 1.17 times what they give. That falls as their standing with you rises.)
 141  market      The Landing consigned 28 linen at 10. 249 gold due in 3 turns.  (Sold below the volume that moves the price.)
 141  market      Brightwater consigned 28 madder at 3 falling to 2. 72 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
 142  build       Brightwater finished its Press.
 142  market      Fairholm consigned 106 horses by standing order at 5, falling to 3. 372 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 106 units moved the price by 2. horses now stands 5 below where it would be with nothing sold.)
 142  company     Payment landed: 218 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-142  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 142  market      The Landing consigned 35 timber at 2 falling to 1. 53 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 35 units moved the price by 1.)
 142  market      Fairholm bought 12 timber from the Company at 3.
 142  market      The Landing bought 10 arms from the Company at 13.
 143  company     [The assessor] The Company demands a higher charge on consignments: 3 points more.  (Demands arrive on a schedule set by the charter and accelerate as they are accepted.)
-143  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 143  company     [The assessor] You paid part of the Company's demand in goods: the assessor took 20 linen from Carrick. Its charge on consignments is now 12.5 per cent, not 14.  (200 gold's worth of goods at the Company's price takes half the rise off. What it does raise is raised for good.)
 143  market      The Landing bought 12 timber from the Company at 3.
 143  market      Fairholm bought 8 timber from the Company at 3.
 144  company     Payment landed: 321 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 144  loss        Wardens from Ashby rode against The Landing's ground. The tile is lost for 6 turns.  (Ashby is hostile, and The Landing works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in The Landing keeps them off.)
-144  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 144  rival       You took Harrow Charter's offer: you sent 15 linen; they sent 53 hemp.  (They take a deal when what they get is worth at least 1.17 times what they give. That falls as their standing with you rises.)
 144  market      The Landing bought 12 timber from the Company at 3.
 144  market      The Landing consigned 50 hemp at 3. 131 gold due in 3 turns.  (Sold below the volume that moves the price.)
@@ -537,62 +486,40 @@ The whole dispatch
 145  company     Payment landed: 425 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 145  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
 145  rival       Vane and Marlow are tense toward you.  (Undercut their horses (-4).)
-145  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 145  market      The Landing bought 11 timber from the Company at 3.
 145  market      The Landing bought 10 arms from the Company at 13.
 146  build       Fairholm finished its Sawmill.
-146  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 146  market      The Landing bought 10 arms from the Company at 13.
 147  company     Payment landed: 131 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-147  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 147  rival       The Sable Company agreed: maps exchanged.  (They take a deal when what they get is worth at least 1.20 times what they give. That falls as their standing with you rises.)
 147  market      Fairholm bought 24 timber from the Company at 3.
 147  market      The Landing bought 10 arms from the Company at 13.
 148  market      Fairholm consigned 27 flax by standing order at 3, falling to 2. 69 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 27 units moved the price by 1. flax now stands 2 below where it would be with nothing sold.)
-148  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 148  market      The Landing consigned 28 linen at 10. 245 gold due in 3 turns.  (Sold below the volume that moves the price.)
 148  market      Fairholm bought 6 timber from the Company at 3.
 148  market      The Landing bought 10 arms from the Company at 13.
 149  growth      Brightwater: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 149  loss        The Landing lost 5 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-149  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
-150  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 151  company     Payment landed: 314 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 151  event       Caleb Thorne put their name to the cause: batteries cost less.  (Signatories are bought with grievance. The next costs 1050.)
-151  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 151  market      The Landing bought 10 arms from the Company at 13.
 152  build       Fairholm finished its Palisade.
 152  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
-152  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-152  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 152  market      Brightwater bought 12 timber from the Company at 3.
 152  market      The Landing bought 10 arms from the Company at 13.
-153  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-153  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+153  loss        The Landing lost 20 arms to spoilage over 2 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 153  rival       Harrow Charter agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.20 times what they give. That falls as their standing with you rises.)
 153  market      Fairholm bought 24 timber from the Company at 3.
-154  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
-155  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-155  loss        Carrick lost 2 horses, 1 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 156  rival       The line with Harrow Charter has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
-156  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-156  loss        Brightwater lost 4 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-156  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 156  market      The Landing consigned 26 linen at 11 falling to 10. 249 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 26 units moved the price by 1.)
 156  market      Fairholm consigned 29 linen at 10 falling to 9. 250 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 29 units moved the price by 1.)
 157  growth      Dunhaven: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-157  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-157  loss        Brightwater lost 4 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-157  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+157  loss        Brightwater lost 8 madder to spoilage over 2 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 157  market      Brightwater consigned 40 madder at 3 falling to 2. 92 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 40 units moved the price by 1.)
-158  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-158  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 159  growth      Carrick: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 159  build       Dunhaven finished its Sawmill.
 159  company     Payment landed: 499 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 159  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
-159  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-159  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 159  rival       The Sable Company agreed: your raiders kept out of their waters for 24 turns; you paid 60 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.23 times what they give. That falls as their standing with you rises.)
 159  market      Fairholm bought 24 timber from the Company at 3.
 159  market      Brightwater bought 12 timber from the Company at 3.
@@ -600,81 +527,44 @@ The whole dispatch
 159  market      The Landing bought 10 arms from the Company at 13.
 160  company     Payment landed: 92 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 160  loss        Wardens from Ashby rode against The Landing's ground. The tile is lost for 6 turns.  (Ashby is hostile, and The Landing works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in The Landing keeps them off.)
-160  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-160  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 160  rival       You agreed with Harrow Charter to keep timber above 2. Nothing of it is consigned while the Company pays that or less, for 12 turns.  (An agreement in force is worth +2 with its party, and kept to its end adds to your good faith.)
 160  market      The Landing bought 2 timber from the Company at 3.
 160  market      Fairholm bought 24 timber from the Company at 3.
 160  market      Brightwater bought 12 timber from the Company at 3.
 160  market      The Landing bought 10 arms from the Company at 13.
-161  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-161  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 161  market      Fairholm bought 8 timber from the Company at 4.
 162  company     Payment landed: 76 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-162  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-162  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 162  market      Brightwater bought 12 timber from the Company at 4.
-163  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-163  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 163  market      Brightwater bought 12 timber from the Company at 4.
-164  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-164  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
-165  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-165  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 165  rival       Harrow Charter agreed: a line for 48 turns.  (They take a deal when what they get is worth at least 1.11 times what they give. That falls as their standing with you rises.)
 165  market      The Landing consigned 26 linen at 10 falling to 9. 227 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 26 units moved the price by 1.)
 165  market      Fairholm consigned 28 linen at 9. 221 gold due in 3 turns.  (Sold below the volume that moves the price.)
-166  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-166  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 167  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-167  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-167  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 168  company     Payment landed: 448 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 168  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
-168  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-168  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 168  market      Brightwater bought 12 timber from the Company at 4.
 168  market      The Landing bought 10 arms from the Company at 13.
-169  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-169  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 169  market      Brightwater bought 8 timber from the Company at 4.
 169  market      The Landing bought 10 arms from the Company at 13.
-170  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-170  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 170  market      Fairholm consigned 28 linen at 9 falling to 8. 218 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
 171  loss        The Landing lost a colonist to hunger.  (Food eaten exceeded food grown for three turns and nothing was banked.)
-171  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-171  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 171  rival       The Sable Company agreed: you paid 60 gold; a line for 48 turns.  (They take a deal when what they get is worth at least 1.20 times what they give. That falls as their standing with you rises.)
 172  company     [The assessor] The Company demands a higher charge on consignments: 3 points more.  (Demands arrive on a schedule set by the charter and accelerate as they are accepted.)
 172  rival       The year you agreed to keep timber above 2 for Harrow Charter is up.  (Your orders sell it to the Company again from now.)
-172  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-172  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 172  company     [The assessor] You accepted the Company's demand. Its charge on consignments is now 15.5 per cent.  (Accepting a demand raises the charge permanently.)
 172  market      The Landing bought 3 timber from the Company at 4.
 172  market      The Landing consigned 34 timber at 2 falling to 1. 50 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 34 units moved the price by 1.)
 173  company     Payment landed: 218 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 173  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
-173  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-173  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 173  rival       You took The Sable Company's offer: you sent 20 horses; they sent 35 flax.  (They take a deal when what they get is worth at least 1.14 times what they give. That falls as their standing with you rises.)
 173  market      The Landing bought 12 timber from the Company at 3.
 173  market      The Landing bought 10 arms from the Company at 13.
 174  event       Maud Ferrier put their name to the cause: faster promotion, militia sworn in.  (Signatories are bought with grievance. The next costs 1300.)
-174  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-174  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-174  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 174  market      The Landing bought 12 timber from the Company at 3.
 174  market      Fairholm consigned 32 linen at 8. 216 gold due in 3 turns.  (Sold below the volume that moves the price.)
 175  company     Payment landed: 50 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-175  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-175  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-175  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 175  market      The Landing bought 10 timber from the Company at 3.
 176  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
-176  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-176  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-176  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 176  rival       You agreed with The Sable Company to keep flax above 3. Nothing of it is consigned while the Company pays that or less, for 12 turns.  (An agreement in force is worth +2 with its party, and kept to its end adds to your good faith.)
 176  market      The Landing consigned 28 linen at 8 falling to 7. 187 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
 177  growth      Brightwater: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
@@ -682,244 +572,130 @@ The whole dispatch
 177  rival       The recall of raiders with Harrow Charter has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
 177  rival       The recall of raiders with Harrow Charter has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
 177  rival       An unflagged raider was sighted 0 tiles off Brightwater. Ships with cargo are its prey.
-177  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-177  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-177  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 177  rival       Harrow Charter agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.17 times what they give. That falls as their standing with you rises.)
 177  market      The Landing bought 10 arms from the Company at 13.
-178  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-178  loss        Fairholm lost 10 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-178  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-178  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 178  market      The Landing bought 10 arms from the Company at 13.
 179  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 179  growth      Carrick: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 179  company     Payment landed: 187 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-179  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-179  loss        Fairholm lost 10 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-179  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-179  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 179  market      Fairholm consigned 27 linen at 7. 160 gold due in 3 turns.  (Sold below the volume that moves the price.)
 179  market      The Landing bought 10 arms from the Company at 13.
-180  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-180  loss        Fairholm lost 10 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-180  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-180  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 180  rival       You took Harrow Charter's offer: they buy 5 horses a turn at 5 gold for 24 turns.  (They take a deal when what they get is worth at least 1.11 times what they give. That falls as their standing with you rises.)
 180  market      Brightwater consigned 27 dye at 13 falling to 12. 295 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 27 units moved the price by 1.)
-181  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-181  loss        Fairholm lost 5 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-181  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-181  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 182  company     Payment landed: 160 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-182  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-182  loss        Fairholm lost 5 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-182  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-182  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 182  market      The Landing bought 10 arms from the Company at 13.
 183  company     Payment landed: 295 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 183  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
 183  rival       The recall of raiders with The Sable Company has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
 183  rival       The recall of raiders with The Sable Company has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-183  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-183  loss        Fairholm lost 5 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-183  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-183  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 183  rival       The Sable Company agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.08 times what they give. That falls as their standing with you rises.)
 183  market      The Landing consigned 28 linen at 7 falling to 6. 163 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
 183  market      The Landing bought 10 arms from the Company at 13.
 184  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
-184  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-184  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-184  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-184  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 184  market      The Landing bought 10 arms from the Company at 13.
-185  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-185  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-185  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-185  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 185  market      The Landing bought 10 arms from the Company at 13.
 186  company     Payment landed: 163 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-186  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-186  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-186  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-186  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 186  market      The Landing bought 10 arms from the Company at 13.
-187  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-187  loss        Fairholm lost 5 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-187  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-187  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 187  market      Fairholm consigned 27 linen at 7 falling to 6. 158 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 27 units moved the price by 1.)
 187  market      The Landing bought 10 arms from the Company at 13.
 188  rival       The year you agreed to keep flax above 3 for The Sable Company is up.  (Your orders sell it to the Company again from now.)
-188  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-188  loss        Fairholm lost 5 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-188  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-188  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 188  market      Brightwater consigned 29 flax at 3. 74 gold due in 3 turns.  (Sold below the volume that moves the price.)
-189  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-189  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-189  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-189  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 189  rival       You agreed with Vane and Marlow to keep madder above 3. Nothing of it is consigned while the Company pays that or less, for 12 turns.  (An agreement in force is worth +2 with its party, and kept to its end adds to your good faith.)
 189  market      Brightwater consigned 27 dye at 12. 274 gold due in 3 turns.  (Sold below the volume that moves the price.)
 190  company     Payment landed: 158 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 190  rival       Vane and Marlow are at peace with you again.  (What they held against you has faded or mended.)
-190  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-190  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-190  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-190  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 190  rival       You took Vane and Marlow's offer: you sent 20 linen; they sent 12 cordage.  (They take a deal when what they get is worth at least 1.17 times what they give. That falls as their standing with you rises.)
 190  market      The Landing bought 10 arms from the Company at 13.
 191  growth      Dunhaven: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 191  company     Payment landed: 74 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-191  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-191  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-191  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-191  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 191  market      The Landing bought 10 arms from the Company at 13.
 192  build       The Landing finished its Sawmill.
 192  company     Payment landed: 274 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 192  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
-192  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-192  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-192  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-192  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 192  market      The Landing bought 10 arms from the Company at 13.
-193  loss        The Landing lost 4 horses, 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-193  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-193  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-193  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 193  market      The Landing bought 25 tooling from the Company at 11.
 194  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-194  loss        The Landing lost 4 horses to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-194  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-194  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-194  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+194  loss        The Landing lost 160 horses, 170 arms to spoilage over 40 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
+194  loss        Fairholm lost 136 horses to spoilage over 17 turns.  (Storage holds 200 of each good. Build storage or ship the surplus.)
 194  market      The Landing consigned 48 linen at 7 falling to 5. 264 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 48 units moved the price by 2.)
 195  market      The Landing consigned 44 horses by standing order at 5, falling to 4. 170 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 44 units moved the price by 1. horses now stands 2 below where it would be with nothing sold.)
 195  market      Fairholm consigned 170 horses by standing order at 4, falling to 2. 372 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically. 170 units moved the price by 2. horses now stands 4 below where it would be with nothing sold.)
-195  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-195  loss        Carrick lost 2 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 195  market      The Landing bought 24 timber from the Company at 3.
 196  growth      The Landing: a child came of age and set out for Brightwater.
 196  growth      Brightwater: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-196  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-196  loss        Carrick lost 1 horses to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 197  company     Payment landed: 264 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-197  loss        Brightwater lost 1 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-197  loss        Carrick lost 1 horses, 1 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 197  market      The Landing bought 24 timber from the Company at 4.
 197  market      Brightwater consigned 26 dye at 13 falling to 12. 285 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 26 units moved the price by 1.)
 197  market      The Landing bought 10 arms from the Company at 14.
 198  company     [The assessor] The Company demands a higher charge on consignments: 3 points more.  (Demands arrive on a schedule set by the charter and accelerate as they are accepted.)
 198  company     Payment landed: 542 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 198  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
-198  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-198  loss        Brightwater lost 3 madder to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-198  loss        Carrick lost 1 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+198  loss        Brightwater lost 27 madder to spoilage over 25 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 198  rival       Vane and Marlow agreed: your raiders kept out of their waters for 24 turns; you paid 40 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.23 times what they give. That falls as their standing with you rises.)
 198  company     [The assessor] You accepted the Company's demand. Its charge on consignments is now 18.5 per cent.  (Accepting a demand raises the charge permanently.)
 198  market      The Landing bought 24 timber from the Company at 4.
 198  market      The Landing bought 10 arms from the Company at 14.
-199  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-199  loss        Carrick lost 1 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 199  market      The Landing bought 8 timber from the Company at 4.
 199  market      The Landing bought 10 arms from the Company at 14.
 200  company     Payment landed: 285 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 200  event       Jory Lask put their name to the cause: coastal batteries count double.  (Signatories are bought with grievance. The next costs 1550.)
 200  loss        Wardens from Ashby rode against Fairholm's ground. The tile is lost for 6 turns.  (Ashby is hostile, and Fairholm works ground within 3 tiles of it with nobody under arms inside. An armed unit standing in Fairholm keeps them off.)
-200  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-200  loss        Carrick lost 1 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 200  market      The Landing bought 10 arms from the Company at 14.
 201  growth      Carrick: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 201  rival       The recall of raiders with Harrow Charter has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
 201  rival       The recall of raiders with Harrow Charter has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
 201  rival       The year you agreed to keep madder above 3 for Vane and Marlow is up.  (Your orders sell it to the Company again from now.)
-201  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-201  loss        Carrick lost 1 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 201  rival       Harrow Charter agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.11 times what they give. That falls as their standing with you rises.)
 201  market      The Landing bought 10 arms from the Company at 14.
 202  build       The Landing finished its Redoubt.
-202  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-202  loss        Carrick lost 1 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 202  market      Brightwater consigned 25 dye at 13 falling to 12. 265 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 25 units moved the price by 1.)
 202  market      The Landing bought 10 arms from the Company at 14.
-203  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-203  loss        Carrick lost 1 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+203  loss        The Landing lost 60 arms to spoilage over 6 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 203  market      The Landing bought 24 timber from the Company at 4.
 204  rival       The standing purchase of horses with Harrow Charter has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-204  loss        Carrick lost 1 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 204  market      The Landing bought 24 timber from the Company at 4.
 205  company     Payment landed: 265 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-205  loss        The Landing lost 8 linen to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-205  loss        Carrick lost 2 horses, 3 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 205  market      The Landing bought 24 timber from the Company at 4.
 205  market      The Landing bought 10 arms from the Company at 14.
-206  loss        The Landing lost 10 arms, 8 linen to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-206  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 206  market      The Landing bought 8 timber from the Company at 4.
 207  growth      The Landing: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 207  rival       The recall of raiders with The Sable Company has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
 207  rival       The recall of raiders with The Sable Company has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-207  loss        The Landing lost 8 linen to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-207  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 207  rival       The Sable Company agreed: your raiders kept out of their waters for 24 turns; you paid 40 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.14 times what they give. That falls as their standing with you rises.)
-208  loss        The Landing lost 8 linen to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-208  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
-209  loss        The Landing lost 8 linen to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-209  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+209  loss        The Landing lost 40 linen, 10 arms to spoilage over 5 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 209  rival       You took The Sable Company's offer: they buy 10 linen a turn at 6 gold for 24 turns.  (They take a deal when what they get is worth at least 1.08 times what they give. That falls as their standing with you rises.)
 209  market      The Landing consigned 40 linen at 7 falling to 6. 216 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 40 units moved the price by 1.)
 209  market      Brightwater consigned 28 dye at 14 falling to 13. 317 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
 210  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-210  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 210  rival       Vane and Marlow agreed: you paid 60 gold; a line for 48 turns.  (They take a deal when what they get is worth at least 1.20 times what they give. That falls as their standing with you rises.)
-211  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 212  company     Payment landed: 533 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 212  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
-212  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 212  market      The Landing bought 10 arms from the Company at 14.
 213  growth      Dunhaven: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 213  rival       The line with Harrow Charter has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-213  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-213  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 213  rival       Harrow Charter agreed: a line for 48 turns.  (They take a deal when what they get is worth at least 1.14 times what they give. That falls as their standing with you rises.)
 213  market      Brightwater consigned 25 flax at 3 falling to 2. 61 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 25 units moved the price by 1.)
 213  market      The Landing bought 10 arms from the Company at 14.
-214  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-214  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 214  market      The Landing bought 10 arms from the Company at 14.
-215  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-215  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 215  market      Brightwater consigned 28 dye at 14 falling to 13. 317 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
 215  market      The Landing bought 10 arms from the Company at 14.
 216  company     Payment landed: 61 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-216  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-216  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 216  rival       You took Harrow Charter's offer: you sent 20 horses; they sent 23 timber.  (They take a deal when what they get is worth at least 1.08 times what they give. That falls as their standing with you rises.)
 216  market      The Landing bought 10 arms from the Company at 14.
-217  loss        The Landing lost 10 arms, 4 linen to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-217  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 217  market      The Landing bought 10 arms from the Company at 14.
 218  growth      The Landing: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 218  company     Payment landed: 317 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-218  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-218  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 218  market      The Landing consigned 38 linen at 7 falling to 6. 206 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 38 units moved the price by 1.)
 218  market      The Landing bought 10 arms from the Company at 14.
 219  rival       The line with The Sable Company has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-219  loss        The Landing lost 10 arms to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-219  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+219  loss        The Landing lost 70 arms, 4 linen to spoilage over 7 turns.  (Storage holds 80 of each good. Build storage or ship the surplus.)
 219  rival       The Sable Company agreed: you paid 20 gold; a line for 48 turns.  (They take a deal when what they get is worth at least 1.08 times what they give. That falls as their standing with you rises.)
 219  market      The Landing bought 10 arms from the Company at 14.
 220  growth      Carrick: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-220  loss        Carrick lost 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 220  rival       You agreed with Harrow Charter to keep linen above 8. Nothing of it is consigned while the Company pays that or less, for 12 turns.  (An agreement in force is worth +2 with its party, and kept to its end adds to your good faith.)
 220  market      Brightwater consigned 32 dye at 13. 339 gold due in 3 turns.  (Sold below the volume that moves the price.)
 220  market      The Landing bought 10 arms from the Company at 14.
 221  company     Payment landed: 206 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-221  loss        Carrick lost 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 221  market      The Landing bought 10 arms from the Company at 14.
 222  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 222  company     [The assessor] The Company demands a higher charge on consignments: 3 points more.  (Demands arrive on a schedule set by the charter and accelerate as they are accepted.)
@@ -928,17 +704,14 @@ The whole dispatch
 222  predecessor Hal of Cold Harbour: "The ones who stepped off the ship had never met the ones who stepped on. A hundred years is four generations."  (Part 1 of 8 of the first ship's story. Each settlement of the Crew holds its own.)
 222  predecessor Isa of Ferrier: "It was a cook who found Bloom, looking for anything that would make the rations taste of something. The oil burned cleaner than anything we'd brought."  (Part 2 of 8 of the first ship's story. Each settlement of the Crew holds its own.)
 222  predecessor Oren of Long Reach: "The first cores came out of the stills by accident. Then on purpose. Then the Company wanted nothing else."  (Part 3 of 8 of the first ship's story. Each settlement of the Crew holds its own.)
-222  loss        Carrick lost 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 222  rival       Vane and Marlow agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.20 times what they give. That falls as their standing with you rises.)
 222  company     [The assessor] You accepted the Company's demand. Its charge on consignments is now 21.5 per cent.  (Accepting a demand raises the charge permanently.)
 222  market      The Landing bought 10 arms from the Company at 14.
 223  company     Payment landed: 339 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 223  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
-223  loss        Carrick lost 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 223  market      The Landing bought 10 arms from the Company at 14.
 223  war         The charter is torn up. 17 Company units will come in waves. You have 6 turns to muster.  (The fleet was sized by everything the Company has been told you did. It cannot grow now.)
 224  loss        The Landing lost 2 linen to spoilage.  (Storage holds 80 of each good. Build storage or ship the surplus.)
-224  loss        Carrick lost 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 224  market      The Landing bought 25 tooling from the Company at 12.
 224  market      Fairholm bought 25 tooling from the Company at 12.
 224  market      Brightwater consigned 32 dye at 13 falling to 12. 161 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 32 units moved the price by 1.)
@@ -946,144 +719,122 @@ The whole dispatch
 225  build       Fairholm finished its Linen works.
 225  rival       The recall of raiders with Harrow Charter has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
 225  rival       The recall of raiders with Harrow Charter has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-225  loss        Carrick lost 1 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 225  rival       Harrow Charter agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.02 times what they give. That falls as their standing with you rises.)
 226  growth      Brightwater: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-226  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 226  rival       You took Vane and Marlow's offer: they buy 10 linen a turn at 8 gold for 24 turns.  (They take a deal when what they get is worth at least 1.11 times what they give. That falls as their standing with you rises.)
 226  market      The Landing bought 7 timber from the Company at 3.
 227  build       The Landing finished its School.
 227  company     Payment landed: 161 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-227  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 227  market      Fairholm bought 24 timber from the Company at 3.
 227  market      Brightwater bought 25 tooling from the Company at 12.
 228  growth      The Landing: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 228  build       Brightwater finished its Warehouse.
 228  event       Ansel Marrow put their name to the cause: a consignment office can be built.  (Signatories are bought with grievance. The next costs 1800.)
-228  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 228  market      The Landing bought 24 timber from the Company at 4.
 228  market      Fairholm bought 6 timber from the Company at 4.
 228  market      Brightwater consigned 32 dye at 12 falling to 11. 151 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 32 units moved the price by 1.)
 229  war         A wave of 5 came down offshore. It will come ashore in 3 turns, somewhere on 11 tiles of coast near your settlements.  (Where a wave lands is not decided until it lands. Each turn rules some coast out.)
-229  war         The batteries at The Landing fired on the Company's a company landing craft and missed.
-229  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+229  war         The batteries at The Landing fired on the Company landing craft and missed.
 229  market      Brightwater bought 12 timber from the Company at 4.
-230  war         The batteries at The Landing fired on the Company's a company landing craft: 2 hits. It lies damaged off the shore.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
-230  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+230  war         The batteries at The Landing fired on the Company landing craft: 2 hits. It lies damaged off the shore.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
 230  market      Brightwater bought 12 timber from the Company at 3.
 231  build       Fairholm finished its School.
 231  company     Payment landed: 151 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 231  rival       The recall of raiders with The Sable Company has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
 231  rival       The recall of raiders with The Sable Company has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-231  war         The batteries at The Landing fired on the Company's a company landing craft: 1 hit. It lies damaged off the shore.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
-231  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+231  war         The batteries at The Landing fired on the Company landing craft: 1 hit. It lies damaged off the shore.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
 231  rival       The Sable Company agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.05 times what they give. That falls as their standing with you rises.)
 231  market      Brightwater bought 6 timber from the Company at 4.
 231  market      Dunhaven bought 25 tooling from the Company at 12.
 232  build       Dunhaven finished its Bulletin.
 232  rival       The year you agreed to keep linen above 8 for Harrow Charter is up.  (Your orders sell it to the Company again from now.)
 232  war         The Company landed 5 units on the coast.
-232  war         The batteries at The Landing fired on the Company's a company landing craft: 3 hits. It was driven off.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
-232  war         The Company's Company regulars attacked your battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 18 per cent, attack 8 against defence 36.)
+232  war         The batteries at The Landing fired on the Company landing craft: 3 hits. It was driven off.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
+232  war         The Company regulars attacked your battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 18 per cent, attack 8 against defence 36.)
 232  war         A siege train is battering the works at The Landing, 4 turns from a breach.
-232  war         The Company's Company horse attacked your battery at The Landing: 2 exchanges to 1. The battery was damaged, and stays damaged.  (Each exchange is won with chance 22 per cent, attack 10 against defence 36.)
-232  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+232  war         The Company horse attacked your battery at The Landing: 2 exchanges to 1. The battery was damaged, and stays damaged.  (Each exchange is won with chance 22 per cent, attack 10 against defence 36.)
 232  market      The Landing bought 25 tooling from the Company at 12.
 232  market      Brightwater consigned 32 dye at 12 falling to 11. 148 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 32 units moved the price by 1.)
 233  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 233  build       Dunhaven finished its School.
 233  rival       The standing purchase of linen with The Sable Company has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
 233  war         A siege train is battering the works at The Landing, 3 turns from a breach.
-233  war         The Company's Company horse attacked your battery at The Landing: 0 exchanges to 3. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 22 per cent, attack 10 against defence 36.)
-233  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+233  war         The Company horse attacked your battery at The Landing: 0 exchanges to 3. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 22 per cent, attack 10 against defence 36.)
 233  market      The Landing bought 24 timber from the Company at 3.
 233  market      The Landing consigned 38 linen at 7. 104 gold due in 3 turns.  (Sold below the volume that moves the price.)
 233  market      Fairholm consigned 34 linen at 7 falling to 6. 90 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 34 units moved the price by 1.)
-233  war         Your outrider attacked the Company's Company siege train: 3 exchanges to 0. The Company siege train was damaged.  (Each exchange is won with chance 63 per cent, attack 5 against defence 3.)
-233  war         A An outrider is now hardened.
-233  war         Your outrider attacked the Company's Company siege train: 2 exchanges to 1. The Company siege train was damaged.  (Each exchange is won with chance 63 per cent, attack 5 against defence 3.)
-233  war         Your outrider attacked the Company's Company siege train: 0 exchanges to 3. The outrider lost its horses and fights on as militia.  (Each exchange is won with chance 63 per cent, attack 5 against defence 3.)
-233  war         A An outrider is now hardened.
-233  war         Your outrider attacked the Company's Company siege train: 2 exchanges to 1. The Company siege train was damaged.  (Each exchange is won with chance 63 per cent, attack 5 against defence 3.)
+233  war         Your outrider attacked the Company siege train: 3 exchanges to 0. The Company siege train was damaged.  (Each exchange is won with chance 63 per cent, attack 5 against defence 3.)
+233  war         Your outrider is now hardened.
+233  war         Your outrider attacked the Company siege train: 2 exchanges to 1. The Company siege train was damaged.  (Each exchange is won with chance 63 per cent, attack 5 against defence 3.)
+233  war         Your outrider attacked the Company siege train: 0 exchanges to 3. The outrider lost its horses and fights on as militia.  (Each exchange is won with chance 63 per cent, attack 5 against defence 3.)
+233  war         Your outrider is now hardened.
+233  war         Your outrider attacked the Company siege train: 2 exchanges to 1. The Company siege train was damaged.  (Each exchange is won with chance 63 per cent, attack 5 against defence 3.)
 234  war         A siege train is battering the works at The Landing, 2 turns from a breach.
-234  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 234  market      The Landing bought 24 timber from the Company at 4.
-234  war         A An outrider is now hardened.
+234  war         Your outrider is now hardened.
 234  war         Your outrider attacked the Company's damaged siege train: 2 exchanges to 1. The damaged siege train was destroyed.  (Each exchange is won with chance 83 per cent, attack 5 against defence 1.)
-234  war         A An outrider is now sworn.
+234  war         Your outrider is now sworn.
 234  war         Your outrider attacked the Company's damaged siege train: 3 exchanges to 0. The damaged siege train was destroyed.  (Each exchange is won with chance 88 per cent, attack 7 against defence 1.)
 234  war         Your militia attacked the Company's damaged siege train: 2 exchanges to 1. The damaged siege train was destroyed.  (Each exchange is won with chance 83 per cent, attack 5 against defence 1.)
 235  company     Payment landed: 148 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 235  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
-235  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 235  market      The Landing bought 8 timber from the Company at 3.
 235  market      Fairholm bought 24 timber from the Company at 3.
 236  growth      Carrick: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 236  company     Payment landed: 194 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-236  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 236  rival       You agreed with The Sable Company to keep flax above 3. Nothing of it is consigned while the Company pays that or less, for 12 turns.  (An agreement in force is worth +2 with its party, and kept to its end adds to your good faith.)
 236  market      Fairholm bought 25 tooling from the Company at 12.
 236  market      Fairholm bought 24 timber from the Company at 3.
 236  market      Brightwater consigned 32 dye at 11 falling to 10. 135 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 32 units moved the price by 1.)
 237  build       The Landing finished its Bulletin.
 237  build       Brightwater finished its School.
-237  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 237  market      Fairholm bought 24 timber from the Company at 3.
 238  war         A wave of 5 came down offshore. It will come ashore in 3 turns, somewhere on 11 tiles of coast near your settlements.  (Where a wave lands is not decided until it lands. Each turn rules some coast out.)
-238  war         The batteries at The Landing fired on the Company's a company landing craft: 1 hit. It lies damaged off the shore.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
-238  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+238  war         The batteries at The Landing fired on the Company landing craft: 1 hit. It lies damaged off the shore.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
 238  market      Fairholm bought 8 timber from the Company at 3.
 239  growth      The Landing: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 239  growth      Dunhaven: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 239  company     Payment landed: 135 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-239  war         The batteries at The Landing fired on the Company's a company landing craft: 3 hits. It was driven off.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
-239  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+239  war         The batteries at The Landing fired on the Company landing craft: 3 hits. It was driven off.  (Batteries on a settlement fire on hostile ships beside it every turn. A ship with no speed left founders.)
 240  build       Fairholm finished its Bulletin.
 240  growth      Brightwater: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
-240  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 240  market      Brightwater bought 25 tooling from the Company at 12.
 240  market      Brightwater bought 12 timber from the Company at 3.
 240  market      Brightwater consigned 32 dye at 10 falling to 9. 126 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 32 units moved the price by 1.)
 241  war         The Company landed 5 units on the coast.
 241  war         A wave of 5 came down offshore. It will come ashore in 3 turns, somewhere on 11 tiles of coast near your settlements.  (Where a wave lands is not decided until it lands. Each turn rules some coast out.)
-241  war         A A battery is now hardened.
-241  war         The Company's Company regulars attacked your battery at The Landing: 1 exchanges to 2. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 18 per cent, attack 8 against defence 36.)
-241  war         The Company's Company horse attacked your battery at The Landing: 2 exchanges to 1. The battery was damaged, and stays damaged.  (Each exchange is won with chance 22 per cent, attack 10 against defence 36.)
-241  war         The Company's Company horse attacked your battery at The Landing: 2 exchanges to 1. The battery was damaged, and stays damaged.  (Each exchange is won with chance 22 per cent, attack 10 against defence 36.)
-241  war         The Company's Company regulars attacked your outrider at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 28 per cent, attack 8 against defence 20.3.)
-241  war         The Company's Company horse attacked your outrider at The Landing: 0 exchanges to 3. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 33 per cent, attack 10 against defence 20.3.)
-241  loss        Fairholm lost 9 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-241  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
-242  war         The Company's Company horse attacked your outrider at The Landing: 0 exchanges to 3. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 33 per cent, attack 10 against defence 20.3.)
-242  war         The Company's Company horse attacked your outrider at The Landing: 1 exchanges to 2. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 33 per cent, attack 10 against defence 20.3.)
-242  loss        Fairholm lost 10 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-242  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+241  war         Your battery is now hardened.
+241  war         The Company regulars attacked your battery at The Landing: 1 exchanges to 2. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 18 per cent, attack 8 against defence 36.)
+241  war         The Company horse attacked your battery at The Landing: 2 exchanges to 1. The battery was damaged, and stays damaged.  (Each exchange is won with chance 22 per cent, attack 10 against defence 36.)
+241  war         The Company horse attacked your battery at The Landing: 2 exchanges to 1. The battery was damaged, and stays damaged.  (Each exchange is won with chance 22 per cent, attack 10 against defence 36.)
+241  war         The Company regulars attacked your outrider at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 28 per cent, attack 8 against defence 20.3.)
+241  war         The Company horse attacked your outrider at The Landing: 0 exchanges to 3. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 33 per cent, attack 10 against defence 20.3.)
+241  note        Turn ended with 1 item folded. 2 people at The Landing have nothing to do.
+242  war         The Company horse attacked your outrider at The Landing: 0 exchanges to 3. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 33 per cent, attack 10 against defence 20.3.)
+242  war         The Company horse attacked your outrider at The Landing: 1 exchanges to 2. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 33 per cent, attack 10 against defence 20.3.)
 242  market      Dunhaven bought 25 tooling from the Company at 12.
 243  build       Dunhaven finished its Warehouse.
 243  company     Payment landed: 126 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-243  loss        Fairholm lost 10 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-243  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 244  war         The Company landed 5 units on the coast.
 244  war         A wave of 2 came down offshore. It will come ashore in 3 turns, somewhere on 11 tiles of coast near your settlements.  (Where a wave lands is not decided until it lands. Each turn rules some coast out.)
 244  war         The Company sacked Brightwater: the works are thrown down and half the store is gone.  (A settlement with no garrison left cannot keep the Company out.)
-244  loss        Fairholm lost 10 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-244  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+244  loss        Fairholm lost 39 horses to spoilage over 4 turns.  (Storage holds 200 of each good. Build storage or ship the surplus.)
 244  market      Fairholm consigned 28 hemp at 5 falling to 4. 54 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 28 units moved the price by 1.)
+244  note        Turn ended with 1 item folded. 2 people at The Landing have nothing to do.
 245  war         A siege train is battering the works at Fairholm, 4 turns from a breach.
 245  war         The Company sacked Fairholm: the works are thrown down and half the store is gone.  (A settlement with no garrison left cannot keep the Company out.)
-245  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 245  rival       You took The Sable Company's offer: you sent 5 cordage; they sent 8 metal.  (They take a deal when what they get is worth at least 1.05 times what they give. That falls as their standing with you rises.)
+245  note        Turn ended with 1 item folded. 2 people at The Landing have nothing to do.
 246  growth      Fairholm: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 246  rival       The recall of raiders with Vane and Marlow has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
 246  rival       The recall of raiders with Vane and Marlow has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
 246  predecessor Wren of Ashby: "The first cores went home in eight months instead of a hundred years. Everyone here can tell you what that felt like. None of us were there."  (Part 4 of 8 of the first ship's story. Each settlement of the Crew holds its own.)
-246  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 246  rival       Vane and Marlow agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.08 times what they give. That falls as their standing with you rises.)
 246  market      Fairholm bought 24 timber from the Company at 3.
+246  note        Turn ended with 1 item folded. 2 people at The Landing have nothing to do.
 247  company     Payment landed: 54 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 247  war         The Company landed 2 units on the coast.
 247  war         The Company sacked Dunhaven: the works are thrown down and half the store is gone.  (A settlement with no garrison left cannot keep the Company out.)
-247  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 247  market      Fairholm bought 6 timber from the Company at 3.
 247  market      Brightwater bought 12 timber from the Company at 3.
 247  market      Brightwater consigned 44 hemp at 4 falling to 3. 69 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 44 units moved the price by 1.)
@@ -1091,67 +842,55 @@ The whole dispatch
 248  growth      Carrick: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 248  build       Dunhaven finished its Palisade.
 248  rival       The year you agreed to keep flax above 3 for The Sable Company is up.  (Your orders sell it to the Company again from now.)
-248  war         The Company's Company regulars attacked your outrider at The Landing: 2 exchanges to 1. The outrider lost its horses and fights on as militia.  (Each exchange is won with chance 28 per cent, attack 8 against defence 20.3.)
-248  war         The Company's Company regulars attacked your damaged battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
-248  loss        Carrick lost 2 horses, 4 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+248  war         The Company regulars attacked your outrider at The Landing: 2 exchanges to 1. The outrider lost its horses and fights on as militia.  (Each exchange is won with chance 28 per cent, attack 8 against defence 20.3.)
+248  war         The Company regulars attacked your damaged battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
 248  market      Brightwater bought 12 timber from the Company at 3.
 249  rival       The recall of raiders with Harrow Charter has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
 249  rival       The recall of raiders with Harrow Charter has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-249  war         The Company's Company regulars attacked your damaged battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
+249  war         The Company regulars attacked your damaged battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
 249  war         A siege train is battering the works at The Landing, 3 turns from a breach.
-249  war         The Company's Company regulars attacked your damaged battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
-249  war         A A damaged battery is now hardened.
-249  war         The Company's Company regulars attacked your damaged battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
-249  war         A A damaged battery is now sworn.
-249  war         The Company's Company horse attacked your damaged battery at The Landing: 0 exchanges to 3. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 36 per cent, attack 10 against defence 18.)
-249  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+249  war         The Company regulars attacked your damaged battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
+249  war         Your damaged battery is now hardened.
+249  war         The Company regulars attacked your damaged battery at The Landing: 0 exchanges to 3. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
+249  war         Your damaged battery is now sworn.
+249  war         The Company horse attacked your damaged battery at The Landing: 0 exchanges to 3. The Company horse was broken and its survivors taken off.  (Each exchange is won with chance 36 per cent, attack 10 against defence 18.)
 249  rival       You agreed with Vane and Marlow to keep horses above 5. Nothing of it is consigned while the Company pays that or less, for 12 turns.  (An agreement in force is worth +2 with its party, and kept to its end adds to your good faith.)
 249  rival       Harrow Charter agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.08 times what they give. That falls as their standing with you rises.)
 249  market      Brightwater bought 12 timber from the Company at 3.
-249  war         Your outrider attacked the Company's Company siege train: 1 exchanges to 2. The outrider lost its horses and fights on as militia.  (Each exchange is won with chance 70 per cent, attack 7 against defence 3.)
-249  war         Your militia attacked the Company's Company siege train: 3 exchanges to 0. The Company siege train was damaged.  (Each exchange is won with chance 70 per cent, attack 7 against defence 3.)
-249  war         A Militia is now sworn.
+249  war         Your outrider attacked the Company siege train: 1 exchanges to 2. The outrider lost its horses and fights on as militia.  (Each exchange is won with chance 70 per cent, attack 7 against defence 3.)
+249  war         Your militia attacked the Company siege train: 3 exchanges to 0. The Company siege train was damaged.  (Each exchange is won with chance 70 per cent, attack 7 against defence 3.)
+249  war         Your militia is now sworn.
 249  war         Your militia attacked the Company's damaged siege train: 2 exchanges to 1. The damaged siege train was destroyed.  (Each exchange is won with chance 83 per cent, attack 5 against defence 1.)
 250  build       Fairholm finished its Palisade.
 250  growth      Brightwater: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 250  company     Payment landed: 69 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 250  growth      A settler took passage and came ashore at The Landing.  (Word of the colony travelled home with the freight.)
 250  rival       The standing purchase of linen with Vane and Marlow has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-250  loss        The Landing lost 1 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-250  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 250  market      The Landing consigned 49 linen at 7 falling to 6. 135 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 49 units moved the price by 1.)
 250  market      Brightwater bought 12 timber from the Company at 3.
-251  war         The Company's Company regulars attacked your damaged battery at The Landing: 2 exchanges to 1. The damaged battery was destroyed.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
-251  loss        The Landing lost 10 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-251  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+251  war         The Company regulars attacked your damaged battery at The Landing: 2 exchanges to 1. The damaged battery was destroyed.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
 251  market      Brightwater bought 12 timber from the Company at 3.
 252  market      Dunhaven consigned 25 timber by standing order at 1. 10 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically.)
-252  war         The Company's Company regulars attacked your damaged battery at The Landing: 2 exchanges to 1. The damaged battery was destroyed.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
-252  loss        The Landing lost 10 horses to spoilage.  (Storage holds 200 of each good. Build storage or ship the surplus.)
-252  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+252  war         The Company regulars attacked your damaged battery at The Landing: 2 exchanges to 1. The damaged battery was destroyed.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
+252  loss        The Landing lost 21 horses to spoilage over 3 turns.  (Storage holds 200 of each good. Build storage or ship the surplus.)
 252  rival       You took Harrow Charter's offer: they buy 10 horses a turn at 3 gold for 24 turns.  (They take a deal when what they get is worth at least 1.02 times what they give. That falls as their standing with you rises.)
 252  market      Brightwater bought 8 timber from the Company at 3.
 253  growth      Dunhaven: a child came of age and joined the roster, owing nothing.  (Banked food reached the granary threshold.)
 253  company     Payment landed: 135 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-253  war         A A damaged battery is now hardened.
-253  war         The Company's Company regulars attacked your damaged battery at The Landing: 1 exchanges to 2. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
-253  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+253  war         Your damaged battery is now hardened.
+253  war         The Company regulars attacked your damaged battery at The Landing: 1 exchanges to 2. The Company regulars was broken and its survivors taken off.  (Each exchange is won with chance 31 per cent, attack 8 against defence 18.)
 253  market      Brightwater consigned 50 dye at 10 falling to 9. 186 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 50 units moved the price by 1.)
 254  war         The last of the recall fleet is spent. The Company has no more to send.  (The fleet was finite from the day it was sized.)
-254  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 254  market      The Landing bought 10 arms from the Company at 15.
 255  market      Dunhaven consigned 30 timber by standing order at 1. 24 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically.)
 255  company     Payment landed: 10 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 255  rival       The recall of raiders with The Sable Company has run its length, kept by both.  (An agreement you were bound by, kept to its end, adds one to your good faith, which every party you have met weighs.)
 255  rival       The recall of raiders with The Sable Company has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-255  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 255  rival       The Sable Company agreed: your raiders kept out of their waters for 24 turns; you paid 20 gold; their raiders kept out of yours for 24 turns.  (They take a deal when what they get is worth at least 1.05 times what they give. That falls as their standing with you rises.)
 255  market      The Landing bought 10 arms from the Company at 15.
 256  build       Brightwater finished its Dye works.
 256  company     Payment landed: 186 gold for consigned freight.  (Consignments are paid when the crossing completes.)
-256  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 256  market      The Landing bought 10 arms from the Company at 15.
-257  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
 257  market      Fairholm consigned 27 bloom at 6 falling to 5. 126 gold due in 3 turns.  (The Company pays less the more of a good it has been sent. 27 units moved the price by 1.)
 257  market      Brightwater bought 25 tooling from the Company at 12.
 257  market      Brightwater bought 12 timber from the Company at 3.
@@ -1159,4 +898,4 @@ The whole dispatch
 258  market      Dunhaven consigned 30 timber by standing order at 1. 24 gold due in 3 turns.  (Surplus above the standing-order threshold is consigned automatically.)
 258  company     Payment landed: 24 gold for consigned freight.  (Consignments are paid when the crossing completes.)
 258  rival       The line with Vane and Marlow has run its length, kept by both.  (It adds nothing to your good faith: either it bound only them, or one kept with them has counted in the last 24 turns.)
-258  loss        Carrick lost 2 horses, 7 linen to spoilage.  (Storage holds 40 of each good. Build storage or ship the surplus.)
+258  loss        Carrick lost 267 horses, 428 linen to spoilage over 144 turns.  (Storage holds 40 of each good. Build storage or ship the surplus.)

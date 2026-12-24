@@ -295,10 +295,11 @@ body {
 #toast.goal .ic { flex: none; }
 /* the goal's own sheet: the ladder so far, met with a tick, the one in hand with a dot */
 .goal-sheet textarea { width: 100%; font: inherit; color: var(--ink); background: var(--surface-raised); border: var(--line-hair) solid var(--line); border-radius: var(--radius-md); padding: var(--space-4); resize: none; }
-.goal-rung { justify-content: flex-start; gap: var(--space-4); }
-.goal-rung .dot { flex: none; width: var(--ic-pill); height: var(--ic-pill); border-radius: var(--radius-pill); border: var(--line-hair) solid var(--line); box-sizing: border-box; }
-.goal-rung.now .dot { background: var(--accent); border-color: transparent; }
-.goal-rung.met { color: var(--ink-dim); }
+.goal-sheet .goal-rung { justify-content: flex-start; gap: var(--space-4); text-align: left; }
+.goal-sheet .goal-rung > span:last-child { flex: 1; min-width: 0; }
+.goal-sheet .goal-rung .dot { flex: none; width: var(--ic-pill); height: var(--ic-pill); border-radius: var(--radius-pill); border: var(--line-hair) solid var(--line); box-sizing: border-box; }
+.goal-sheet .goal-rung.now .dot { background: var(--accent); border-color: transparent; }
+.goal-sheet .goal-rung.met { color: var(--ink-dim); }
 
 /* ---- sheets slide over the map and go away ----------------------------------------------------- */
 #scrim { position: absolute; inset: 0; z-index: 5; background: var(--surface-scrim); display: none; }

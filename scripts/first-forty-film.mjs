@@ -1,4 +1,5 @@
-// The first turns as somebody new would play them, one picture a step: hold the ring while there is
+// The first turns as somebody new would play them, one picture a step (the shots of
+// docs/builds/first-forty-turns.md section 5 are made with this, into shots/first-forty): hold the ring while there is
 // one, found where the card says, then press whatever the orange button is. Pictures and a log of
 // what each screen said go to the folder named.
 //
@@ -16,7 +17,8 @@ const log = []
 let n = 0
 const snap = async (what) => {
   const r = await reading(page)
-  const name = `${String(++n).padStart(2, '0')}.jpg`
+  // a number in front, then what it shows, so the folder reads in order
+  const name = `${String(++n).padStart(2, '0')}-${what.replace(/"[^"]*$/, m => m).replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 44)}.jpg`
   await rig.shot(`${out}/${name}`)
   log.push({ name, what, ...r })
   console.log(name, what, '| T' + r.turn, '| goal:', r.goal, '| bar:', r.bar, r.sheet ? '| sheet ' + r.sheet : '', r.over ? '| OVER ' + r.over.slice(0, 80) : '')

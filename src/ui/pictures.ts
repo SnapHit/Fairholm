@@ -239,7 +239,7 @@ const QUEUE_ICONS: Record<string, IconName> = {
 
 /** The goals of the ladder (src/sim/guide.ts), by the icon that leads each one's card. */
 const GOAL_ICONS: Record<string, IconName> = {
-  ashore: 'sail', fed: 'food', building: 'frame', coast: 'sail', cargo: 'crate', shop: 'linen', newcomer: 'colonist', second: 'banner',
+  ashore: 'sail', fed: 'food', building: 'frame', coast: 'sail', cargo: 'crate', look: 'colonist', shop: 'linen', newcomer: 'colonist', second: 'banner',
   made: 'crate', met: 'map', agreement: 'treaty', grow: 'colonist', tooling: 'tooling', demand: 'coin', signatory: 'seal',
 }
 

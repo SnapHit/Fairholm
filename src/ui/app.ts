@@ -1003,6 +1003,8 @@ export class App {
       }
       case 'act': {
         const a = does.action as Action
+        // a step that is only to open something is noted as taken, and the thing is opened
+        if (a.t === 'markExplained') { const it = step.card; try { applyAction(this.state, a) } catch { /* nothing to note */ } this.refresh(); if (it) { this.openItem(it); if (a.key === 'settlementSeen') this.toast('Carry a person onto other ground, or into a building, to change their work.') } return }
         // founding is drawn, and asks first where there is no forest
         if (a.t === 'found') { if (this.sheetShowing()) this.closeSheet(); void this.found(a.unit, a.tile); return }
         const paid = this.state.company.payments.length
@@ -1598,6 +1600,8 @@ export class App {
     if (spec.kind !== 'settlement' || (this.sheet.kind === 'settlement' && this.sheet.id !== spec.id)) this.pick = null
     this.sheet = spec
     if (spec.kind === 'glossary') Telemetry.glossaryTap()
+    // the settlement's screen opened, by whatever way: the goal that asks for it is met
+    if (spec.kind === 'settlement' && !this.state.charters[0].explained['settlementSeen'] && this.state.settlements.some(x => x.owner === 0)) { try { applyAction(this.state, { t: 'markExplained', key: 'settlementSeen' }) } catch { /* nothing to note */ } }
     if (spec.kind === 'fold') Telemetry.foldOpened(this.state.turn)
     this.renderSheet()
   }

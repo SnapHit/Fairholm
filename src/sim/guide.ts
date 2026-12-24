@@ -37,7 +37,7 @@ import { partyInfo } from './diplomacy'
 import { signatoryCost } from './grievance'
 import { dist } from './worldgen'
 
-export type GoalId = 'ashore' | 'fed' | 'building' | 'coast' | 'cargo' | 'shop' | 'newcomer' | 'second' | 'made' | 'met' | 'agreement' | 'grow' | 'tooling' | 'demand' | 'signatory'
+export type GoalId = 'ashore' | 'fed' | 'building' | 'coast' | 'cargo' | 'look' | 'shop' | 'newcomer' | 'second' | 'made' | 'met' | 'agreement' | 'grow' | 'tooling' | 'demand' | 'signatory'
 
 /** What the player can do about a rung now: the card's words and choices, and how the orange button
  *  puts it. */
@@ -256,6 +256,26 @@ const RUNGS: Rung[] = [
         title: 'Your first cargo', label: 'Send your first cargo', settlement: st.id, opens: 'market',
         body: `${st.name} holds ${C.guide.cargo} ${c.good} it does not need. Send it to the Company, who pay for it when it lands, ${turns} turns from now. That is a consignment.`,
         choices: [{ label: `Send ${C.guide.cargo} ${c.good}`, action: { t: 'consign', settlement: st.id, good: c.good, amount: C.guide.cargo } }],
+      }
+    },
+  },
+  {
+    // the settlement's own screen, asked for once the first building is rising and there has been a
+    // few turns' quiet: opened unasked straight after founding it was a wall of numbers (DECISIONS.md
+    // 295), and nobody was ever told that a person can be carried to other work
+    id: 'look',
+    goal: s => `Look in on ${home(s)?.name ?? 'the settlement'}`,
+    why: () => 'Everyone has one job. On the settlement\'s screen a person carried onto other ground, or into a building, takes up that work instead.',
+    done: s => { const st = home(s); return !!s.charters[0].explained['settlementSeen'] || (!!st && s.turn - st.founded > C.guide.lookBy) },
+    open: s => { const st = home(s); return !!st && s.turn - st.founded >= C.guide.lookAfter },
+    // (taken as seen after a while whatever was opened, and then nothing is said)
+    met: s => s.charters[0].explained['settlementSeen'] ? `You have looked in on ${home(s)?.name ?? 'the settlement'}. A person carried to other ground or a building changes their work.` : '',
+    step(s) {
+      const st = home(s)!
+      return {
+        title: `See who does what at ${st.name}`, label: `Open ${st.name}`, settlement: st.id, opens: 'settlement', tile: st.tile,
+        body: 'Its screen shows the ground around it, who works each piece and what it gives. Carry a person onto other ground, or into a building, to change their work.',
+        choices: [{ label: `Open ${st.name}`, action: { t: 'markExplained', key: 'settlementSeen' } }],
       }
     },
   },
@@ -636,7 +656,14 @@ export function noteGoals(s: GameState, ctx: TurnContext | null) {
   for (const rung of RUNGS) {
     if (goals[rung.id] !== undefined || !rung.done(s)) continue
     goals[rung.id] = s.turn
-    if (!first && ctx) ctx.log({ kind: 'goal', text: rung.met(s), why: rung.why(s) })
+    const text = rung.met(s)
+    if (!first && ctx && text) ctx.log({ kind: 'goal', text, why: rung.why(s) })
+  }
+  // the hand over, said once (DECISIONS.md 291): the orange button has been the next step, and from
+  // here it is End turn, so the player is told where what needs them is said now
+  if (goals['opening'] === undefined && goals['ashore'] !== undefined && !led(s)) {
+    goals['opening'] = s.turn
+    if (!first && ctx) ctx.log({ kind: 'goal', text: 'You have the run of the place now. From here the cards at the foot of the screen say what needs you: tap one to see what can be done about it.', why: 'While the first goals were being met the orange button was the next step. It is End turn from now on, and the goal at the top goes on saying what to aim for.' })
   }
 }
 
