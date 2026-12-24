@@ -2,12 +2,13 @@
 // value (remaining systems proposal section 7) and is credited here when payments land.
 
 import { C, difficultyOf } from './constants'
-import type { GameState, Settlement, Colonist, Tile, TileGood, BuildingLine, Standing, TurnContext, Speciality } from './state'
+import type { GameState, Settlement, Colonist, Tile, TileGood, BuildingLine, Standing, TurnContext, Speciality, GoodId } from './state'
 import { pulledBack } from './ledger'
 import type { System } from './turn'
 import { neighbours8 } from './worldgen'
 import { isBlockaded } from './military'
 import { isCoastalSettlement } from './settlement'
+import { namePerson, tradeHelps, nameOf, firstName, TRADES } from './people'
 
 /** The tiles a settlement's people work: the eight around its own, which is worked free and never by
  *  a colonist (DECISIONS.md 9 and 200). Art brief section 3. */
@@ -33,7 +34,8 @@ export function tileOffers(t: Tile): TileGood[] {
   return out
 }
 
-/** Yield of one tile for one good, with all modifiers. A master of the good doubles it. */
+/** Yield of one tile for one good, with all modifiers. A master of the good doubles it, and somebody
+ *  whose trade it was makes one more (SHIP-4). */
 export function tileYield(s: GameState, tileIdx: number, good: TileGood, worker: Colonist | null): number {
   const t = s.world.tiles[tileIdx]
   const base = C.terrain.yields[t.terrain]
@@ -64,14 +66,17 @@ export function tileYield(s: GameState, tileIdx: number, good: TileGood, worker:
     if (t.improved && !t.forest) v += C.terrain.ploughBonus
   }
   if (worker && worker.standing === 'master' && worker.speciality === good) v *= C.terrain.masterMultiply
+  if (worker && good !== 'gold' && tradeHelps(worker, good)) v += C.people.tradeBonus
   return Math.floor(v)
 }
 
 /** Output of one building worker per turn, before tier multiplier. */
 export function workerOutput(worker: Colonist, line: BuildingLine): number {
   const base = C.labour.baseBuildingOutput
-  if (worker.standing === 'master') return worker.speciality === line ? base * C.labour.masterMultiplier : base
-  return Math.max(0, base - C.labour.standingPenalty[worker.standing])
+  // what they did before adds one, whatever their standing (SHIP-4)
+  const trade = tradeHelps(worker, line) ? C.people.tradeBonus : 0
+  if (worker.standing === 'master') return (worker.speciality === line ? base * C.labour.masterMultiplier : base) + trade
+  return Math.max(0, base - C.labour.standingPenalty[worker.standing]) + trade
 }
 
 export function clerksRequired(pop: number): number {
@@ -117,8 +122,40 @@ export function landingSettlement(s: GameState): Settlement | null {
   return (coastal.length ? coastal : own).slice().sort((a, b) => d(a.tile, landing) - d(b.tile, landing))[0]
 }
 
-export function makeColonist(s: GameState, standing: Standing, speciality: Speciality | null = null): Colonist {
-  return { id: s.nextId++, standing, speciality, job: { kind: 'idle' }, arrived: s.turn }
+/** Everybody is made here, whoever they are and however they come: down in the lander, woken in
+ *  the ship, by passage, by coming of age, by joining from the Crew or a rival, or out of a cold
+ *  camp. So everybody has a name, a face and a trade (src/sim/people.ts, SHIP-4). `young` is a child
+ *  of the place come of age: a young face, and no trade. */
+export function makeColonist(s: GameState, standing: Standing, speciality: Speciality | null = null, opts: { young?: boolean } = {}): Colonist {
+  const c: Colonist = { id: s.nextId++, standing, speciality, job: { kind: 'idle' }, arrived: s.turn }
+  return C.flags.people ? namePerson(s, c, opts) : c
+}
+
+/** What somebody's trade would add at a settlement as it stands, in a few words for the choice of
+ *  who to wake and the line that says they came: "one more flax a turn", or why it is nothing yet.
+ *  `good` is what there would be more of, where there would be. */
+export function addsHere(s: GameState, st: Settlement, c: Colonist): { words: string; good: GoodId | 'frame' | null } {
+  if (!c.trade || !C.flags.people) return { words: 'no trade', good: null }
+  const trade = TRADES[c.trade]
+  for (const work of trade.works) {
+    const def = (C.buildings.lines as Record<string, { output: GoodId | 'frame' | null } | undefined>)[work]
+    if (def) {
+      if (st.buildings[work as BuildingLine] > 0 && def.output) return { words: `one more ${def.output} a turn`, good: def.output }
+      continue
+    }
+    const good = work as TileGood
+    if (workableTiles(s, st).some(t => tileYield(s, t, good, null) > 0 && (s.world.tiles[t].worked === null || s.world.tiles[t].worked === st.id))) return { words: `one more ${good} a turn`, good }
+  }
+  const first = trade.works[0]
+  const line = (C.buildings.lines as Record<string, { names: [string, string, string] } | undefined>)[first]
+  return { words: line ? `nothing here yet: there is no ${line.names[0].toLowerCase()}` : `nothing here yet: no ${trade.makes} on this ground`, good: null }
+}
+
+/** Somebody's name and what they did before, as one sentence for the dispatch: "Tilda Marsh was a
+ *  weaver: one more linen a turn." Empty where they have no trade. */
+export function tradeLine(s: GameState, st: Settlement, c: Colonist): string {
+  if (!c.trade || !C.flags.people) return ''
+  return ` ${firstName(c)} was ${TRADES[c.trade].was}: ${addsHere(s, st, c).words}.`
 }
 
 /** Credit Word for consigned value. Called by the market when a consignment is made. */
@@ -131,7 +168,7 @@ export function wordForValue(s: GameState, value: number): number {
 }
 
 /** Pick a job for a new arrival based on the settlement's purpose and what is free. */
-export function defaultJob(s: GameState, st: Settlement): Colonist['job'] {
+export function defaultJob(s: GameState, st: Settlement, who?: Colonist): Colonist['job'] {
   const purpose = st.orders.purpose
   const tiles = workableTiles(s, st)
   const free = tiles.filter(t => {
@@ -150,6 +187,16 @@ export function defaultJob(s: GameState, st: Settlement): Colonist['job'] {
   // a settlement keeps itself fed first
   const fed = foodBalance(s, st)
   if (fed < C.labour.eats) { const j = want('food'); if (j) return j }
+  // then their own trade, where there is the work for it here: ground that grows what they grew, or
+  // the workshop they worked in with a place free and something to work (SHIP-4)
+  if (who?.trade && C.flags.people) for (const work of TRADES[who.trade].works) {
+    const def = (C.buildings.lines as Record<string, { input: GoodId | null } | undefined>)[work]
+    if (!def) { if (work === 'food' && fed >= C.labour.eats * C.people.fedEnough) continue; const j = want(work as TileGood); if (j) return j; continue }
+    const line = work as BuildingLine
+    if (st.buildings[line] === 0 || buildingWorkers(st, line) >= C.labour.workersPerBuilding || !def.input || st.stock[def.input] < C.labour.baseBuildingOutput) continue
+    if (line === 'carpenter' && !st.building && !st.buildQueue.length) continue
+    return { kind: 'building', line }
+  }
   // then, while something is being built: someone in the carpenter's shop whenever it stands empty
   // with timber to work, and someone in the forest while there is not timber enough for the frame
   // still to make. The shop was staffed only while timber was short until 21 November 2026, so a
@@ -228,7 +275,12 @@ export const labourSystem: System = {
       ch.gold += gold
       ch.word += word
       s.company.payments = s.company.payments.filter(p => p.due > s.turn)
-      if (gold > 0) ctx.log({ kind: 'company', text: `Payment landed: ${Math.round(gold)} gold for consigned freight.`, why: 'Consignments are paid when the crossing completes.' })
+      const hold = due.every(p => p.hold)
+      const cut = Math.round(due.reduce((n, p) => n + (p.cut ?? 0), 0))
+      // what it is all for, said once, the first time the Company takes its cut (SHIP-3)
+      const first = C.flags.ship && cut > 0 && !ch.explained['owed']
+      if (first) ch.explained['owed'] = true
+      if (gold > 0) ctx.log({ kind: 'company', text: `${hold ? `The ship paid ${Math.round(gold)} gold for what you sent up.` : `Payment landed: ${Math.round(gold)} gold for consigned freight.`}${first ? ` The Company kept ${cut} of it: you owe it for your passage here, and the game is to grow strong enough, one day, to stop paying.` : ''}`, why: hold ? 'What goes up to the ship while it is overhead is paid at the end of the turn. After it leaves, freight is paid when it has crossed.' : 'Consignments are paid when the crossing completes.' })
     }
     // immigration
     // passages stop for good once the charter is torn up and won, and while the settlement they
@@ -241,9 +293,9 @@ export const labourSystem: System = {
       ch.word -= passageCost(s)
       ch.passages++
       const col = makeColonist(s, 'debtor')
-      col.job = defaultJob(s, dest)
+      col.job = defaultJob(s, dest, col)
       dest.colonists.push(col)
-      ctx.log({ kind: 'growth', text: `A settler took passage and came ashore at ${dest.name}.`, why: 'Word of the colony travelled home with the freight.', settlement: dest.id })
+      ctx.log({ kind: 'growth', text: `${C.flags.people ? nameOf(col) : 'A settler'} took passage and came ashore at ${dest.name}.${tradeLine(s, dest, col)}`, why: 'Word of the colony travelled home with the freight.', settlement: dest.id, face: col.face })
     }
     // education
     for (const st of s.settlements) {
@@ -266,7 +318,7 @@ export const labourSystem: System = {
       } else {
         student.standing = up
       }
-      ctx.log({ kind: 'growth', text: `${st.name}: a colonist completed schooling and now stands ${student.standing}.`, settlement: st.id })
+      ctx.log({ kind: 'growth', text: `${st.name}: ${C.flags.people ? nameOf(student) : 'a colonist'} completed schooling and now stands ${student.standing}.`, settlement: st.id, face: student.face })
     }
   },
   queueItems: () => [],

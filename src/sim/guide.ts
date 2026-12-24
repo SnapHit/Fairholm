@@ -28,7 +28,7 @@ import { C, difficultyOf } from './constants'
 import type { GameState, Settlement, Unit, QueueItem, QueueChoice, DerivedQueue, GoodId, TileGood, BuildingLine, PartyId, TurnContext } from './state'
 import type { System } from './turn'
 import { landing, compass, nearbyFrontier, settlerFrom, bestSites, unseenLandNear, siteReport } from './autopilot'
-import { foundingProblem } from './settlement'
+import { foundingProblem, previewFlows } from './settlement'
 import { foodBalance, goldPassageCost, passageCost, buildingWorkers, tileOffers, tileYield, workerOutput } from './labour'
 import { canConsign, cargoGood, MADE_GOODS } from './market'
 import { firstBuildChoices, isFirstChoice, foodFix, refineFix, FIRST_BUILDING_WORDS } from './problems'
@@ -36,6 +36,10 @@ import { diplomacyOf, hasMet, charterParty, crewParty, lineCrossedAt } from './l
 import { partyInfo } from './diplomacy'
 import { signatoryCost } from './grievance'
 import { dist } from './worldgen'
+import { overhead, turnsLeft, wakeCard, wakeProblem } from './ship'
+import { nameOf } from './people'
+import { consignPreview } from './market'
+import { differs } from './autopilot'
 
 export type GoalId = 'ashore' | 'fed' | 'building' | 'coast' | 'cargo' | 'look' | 'shop' | 'newcomer' | 'second' | 'made' | 'met' | 'agreement' | 'grow' | 'tooling' | 'demand' | 'signatory'
 
@@ -66,6 +70,9 @@ interface Rung {
   why(s: GameState): string
   /** How far along it is, where that helps: "flax 14 of 25". */
   progress?(s: GameState): string | null
+  /** What brings it about, or why it stands still and what would move it, in a few words the goal
+   *  line can carry: a goal always has a way to it (SHIP-3). */
+  how?(s: GameState): string | null
   /** Whether it is met, from the state as it stands. */
   done(s: GameState): boolean
   /** Whether it can be worked toward at all now. A rung that is not is passed over. */
@@ -133,6 +140,22 @@ function goodGroundHere(s: GameState, u: Unit): boolean {
   // bare ground only where nothing with forest can be walked to, which is when the map marks it
   const best = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
   return best === undefined || siteReport(s, best).forest === 0
+}
+
+/** How many are asleep in the ship or on their way down from it. */
+function asleep(s: GameState): number {
+  const ship = overhead(s)
+  return ship ? ship.asleep.length + ship.coming.length : 0
+}
+
+/** Whether the ground the second settlement would be sent to is of another kind than the first's,
+ *  so that the goal says "different ground" only where the map will mark some (SHIP-8). */
+function secondDiffers(s: GameState): boolean {
+  const st = home(s)
+  if (!st) return true
+  const u = settler(s)
+  const site = bestSites(s, u ? { tile: u.tile } : st, 1, { walk: true, seen: true })[0]
+  return site === undefined || differs(s, st.tile, site)
 }
 
 /** Whether ore has been seen anywhere: without it, tooling can only ever be bought. */
@@ -206,6 +229,12 @@ const RUNGS: Rung[] = [
       const id = st.building?.id ?? st.buildQueue[0]
       return id ? `frame ${Math.min(C.buildings.costs[id.tier]!.frame, Math.floor((st.building?.frame ?? 0) + st.frame))} of ${C.buildings.costs[id.tier]!.frame}` : null
     },
+    how(s) {
+      const st = home(s)
+      if (!st || !(st.building ?? st.buildQueue[0])) return null
+      const made = previewFlows(s, st).made.frame ?? 0
+      return made > 0 ? `the carpenters make ${made} frame a turn` : 'nobody is making frame: put somebody in the carpenter\'s shop, and somebody on timber'
+    },
     done: s => { const st = home(s); return !!st && (st.conditions['built'] !== undefined || Object.values(st.buildings).reduce((n, t) => n + t, 0) > C.guide.foundedWith || mine(s).length > 1) },
     open: s => !!home(s),
     met: s => `${home(s)?.name ?? 'The settlement'} has put up its first building.`,
@@ -236,26 +265,78 @@ const RUNGS: Rung[] = [
     },
   },
   {
+    // while the ship is overhead somebody new is somebody woken: the first lesson in how people come
+    // (SHIP-1). With no ship, in a game from before it or after it has gone, it is a passage
+    id: 'newcomer',
+    goal: s => { const n = asleep(s); return n ? `Wake one of the ${n} asleep in the ship` : 'Bring out somebody new' },
+    why: s => asleep(s)
+      ? `The lander carried the first of you. The rest are asleep in the ship overhead, which leaves in ${turnsLeft(s)} turns. Food to spare lets one more come down, and whoever is still asleep when it goes, goes home with it.`
+      : 'Every pair of hands is another job done. Word of your cargoes brings settlers out by itself, and gold buys a passage sooner.',
+    progress: s => { const ship = overhead(s); return asleep(s) ? (ship!.coming.length ? `${nameOf(ship!.coming[0])} comes down next turn` : null) : `Word ${Math.floor(s.charters[0].word)} of ${passageCost(s)}` },
+    how(s) {
+      if (!asleep(s)) return `Word of your cargoes brings one, or ${goldPassageCost(s)} gold buys a passage`
+      const p = wakeProblem(s)
+      return p?.kind === 'wait' ? `the next can be woken in ${p.turns} turn${p.turns === 1 ? '' : 's'}` : p?.kind === 'food' ? 'food to spare lets one more come down: put one more on food' : null
+    },
+    done: s => s.charters[0].passages > 0 || everyone(s) > difficultyOf(s.settings.difficulty).startingColonists,
+    open: s => { const st = home(s); return !!st && (asleep(s) ? s.turn >= st.founded + C.ship.firstWake : s.telemetry.firstConsignment !== null || s.charters[0].gold >= goldPassageCost(s)) },
+    met: () => 'Somebody new has come ashore.',
+    step(s) {
+      const st = home(s)!
+      if (asleep(s)) {
+        const w = wakeCard(s)
+        return w && w.step ? { title: w.title, body: w.body, label: w.step.label, choose: w.step.choose, choices: w.choices, settlement: w.settlement, tile: w.tile, opens: w.opens } : null
+      }
+      const cost = goldPassageCost(s)
+      if (s.charters[0].gold < cost) return null
+      return {
+        title: 'A passage can be paid for', label: `Pay a passage · ${cost} gold`, settlement: st.id,
+        body: `${cost} gold brings a settler out to ${st.name} now. Word of your cargoes brings them too, one for every ${passageCost(s)} Word, without costing anything.`,
+        choices: [{ label: `Pay a passage · ${cost} gold`, action: { t: 'buyPassage' } }],
+      }
+    },
+  },
+  {
+    // the first cargo is what there is to send (SHIP-2): a hold of twenty five stood at "flax 10 of 25"
+    // for turns on end, and on ground with no crop there was no cargo at all. While the ship is
+    // overhead it takes food and timber too, and pays at the end of the turn
     id: 'cargo',
-    goal: () => 'Send your first cargo to the Company',
-    why: () => 'The Company pays for what you send home, and word of it brings settlers out. It pays less the more of one thing it is sent.',
+    goal: s => overhead(s) ? 'Send the ship something for its hold' : 'Send your first cargo to the Company',
+    why: s => overhead(s)
+      ? 'The ship overhead is provisioning for the crossing home, and takes what you can spare: food and timber as well as crops. It pays at the end of the turn, and less the more of one thing it is sent.'
+      : 'The Company pays for what you send home, and word of it brings settlers out. It pays less the more of one thing it is sent.',
     progress(s) {
       const st = home(s)
       const c = st ? cargoGood(s, st) : null
-      return c ? `${c.good} ${Math.min(C.guide.cargo, Math.floor(c.held))} of ${C.guide.cargo}` : null
+      return c ? `${c.good} ${Math.min(C.ship.cargo, Math.floor(c.held))} of ${C.ship.cargo}` : null
+    },
+    how(s) {
+      const st = home(s)
+      const c = st ? cargoGood(s, st) : null
+      if (!st || !c) return 'nothing here to spare yet: somebody on a crop would grow some'
+      const made = (st.lastProduced[c.good] ?? 0)
+      return c.held >= C.ship.cargo ? null : made > 0 ? `${st.name} makes about ${made} ${c.good} a turn` : `what ${st.name} can spare grows turn by turn`
     },
     done: s => s.telemetry.firstConsignment !== null,
-    open: s => { const st = home(s); return !!st && canConsign(s, st).ok && cargoGood(s, st) !== null },
-    met: () => 'Your first cargo is on its way. The Company pays when it lands.',
+    open: s => { const st = home(s); return !!st && canConsign(s, st).ok && cargoGood(s, st) !== null && (!overhead(s) || s.turn >= st.founded + C.ship.cargoAfter) },
+    met: s => overhead(s) ? 'Your first cargo has gone up to the ship. It pays at the end of the turn.' : 'Your first cargo is on its way. The Company pays when it lands.',
     step(s) {
       const st = home(s)!
       const c = cargoGood(s, st)
-      if (!c || c.held < C.guide.cargo) return null
+      if (!c || c.held < C.ship.cargo) return null
+      const n = Math.min(Math.floor(c.held), C.market.lotSize)
+      const p = consignPreview(s, c.good, n)
+      const falls = p.after < p.first ? ` It pays ${p.first} each now and ${p.after} after this much: the more of one thing is sent, the less each is worth.` : ` It pays ${p.first} each.`
+      if (overhead(s)) return {
+        title: 'Your first cargo', label: `Send ${n} ${c.good} to the ship`, settlement: st.id, opens: 'market',
+        body: `${st.name} can spare ${n} ${c.good}, and the ship overhead will take it for its hold.${falls} The gold comes at the end of this turn.`,
+        choices: [{ label: `Send ${n} ${c.good} to the ship`, action: { t: 'consign', settlement: st.id, good: c.good, amount: n } }],
+      }
       const turns = C.market.crossingTurns[s.settings.crossing]
       return {
         title: 'Your first cargo', label: 'Send your first cargo', settlement: st.id, opens: 'market',
-        body: `${st.name} holds ${C.guide.cargo} ${c.good} it does not need. Send it to the Company, who pay for it when it lands, ${turns} turns from now. That is a consignment.`,
-        choices: [{ label: `Send ${C.guide.cargo} ${c.good}`, action: { t: 'consign', settlement: st.id, good: c.good, amount: C.guide.cargo } }],
+        body: `${st.name} holds ${n} ${c.good} it does not need. Send it to the Company, who pay for it when it lands, ${turns} turns from now. That is a consignment.${falls}`,
+        choices: [{ label: `Send ${n} ${c.good}`, action: { t: 'consign', settlement: st.id, good: c.good, amount: n } }],
       }
     },
   },
@@ -289,6 +370,7 @@ const RUNGS: Rung[] = [
     // And after the first cargo, where there can be one: the crop is sold as it grows once, and then the
     // player is shown what it is worth made up, which is the order the lesson is learned in
     open: s => { const st = home(s); return !!st && (s.telemetry.firstConsignment !== null || !canConsign(s, st).ok || cargoGood(s, st) === null) && (Object.keys(MADE_FROM) as GoodId[]).some(g => st.stock[g] >= C.onboarding.refiningUnlockCrop || st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)) },
+    how: () => 'it wants a workshop for the crop, somebody in it, and somebody growing the crop',
     met: s => { const m = making(s); return m ? `${m.st.name} is making ${C.buildings.lines[m.line].output}, which pays far more than ${C.buildings.lines[m.line].input}.` : 'You are making something from what you grow.' },
     step(s) {
       const st = home(s)!
@@ -302,28 +384,14 @@ const RUNGS: Rung[] = [
     },
   },
   {
-    id: 'newcomer',
-    goal: () => 'Bring out somebody new',
-    why: () => 'Every pair of hands is another job done. Word of your cargoes brings settlers out by itself, and gold buys a passage sooner.',
-    progress: s => `Word ${Math.floor(s.charters[0].word)} of ${passageCost(s)}`,
-    done: s => s.charters[0].passages > 0 || everyone(s) > difficultyOf(s.settings.difficulty).startingColonists,
-    open: s => !!home(s) && (s.telemetry.firstConsignment !== null || s.charters[0].gold >= goldPassageCost(s)),
-    met: () => 'Somebody new has come ashore.',
-    step(s) {
-      const cost = goldPassageCost(s)
-      const st = home(s)!
-      if (s.charters[0].gold < cost) return null
-      return {
-        title: 'A passage can be paid for', label: `Pay a passage · ${cost} gold`, settlement: st.id,
-        body: `${cost} gold brings a settler out to ${st.name} now. Word of your cargoes brings them too, one for every ${passageCost(s)} Word, without costing anything.`,
-        choices: [{ label: `Pay a passage · ${cost} gold`, action: { t: 'buyPassage' } }],
-      }
-    },
-  },
-  {
     id: 'second',
-    goal: () => 'Found a second settlement on different ground',
-    why: () => 'Ground of another kind grows what this one cannot, and two places can send each other what they lack.',
+    goal: s => secondDiffers(s) ? 'Found a second settlement on different ground' : 'Found a second settlement',
+    why: s => secondDiffers(s) ? 'Ground of another kind grows what this one cannot, and two places can send each other what they lack.' : 'No ground of another kind has been seen within a walk. A second place still works ground the first cannot reach, and the boat may yet find better.',
+    how(s) {
+      const st = home(s)
+      if (!st || settler(s)) return settler(s) ? 'somebody is on the way' : null
+      return st.colonists.length < C.founding.fromPeople ? `${st.name} can spare somebody once it has ${C.founding.fromPeople} people` : null
+    },
     done: s => mine(s).length > 1,
     open: s => { const st = home(s); return !!st && (st.conditions['built'] !== undefined || s.turn - st.founded >= C.guide.secondBy) && (settler(s) !== undefined || st.colonists.length >= C.founding.fromPeople) },
     met: s => `${mine(s)[1]?.name ?? 'A second settlement'} is founded: your second settlement.`,
@@ -370,18 +438,27 @@ const RUNGS: Rung[] = [
     id: 'made',
     goal: () => 'Send a cargo of something made',
     why: () => 'See what the Company pays for it beside what it paid for the crop. Its price falls too, the more of it is sent.',
-    progress(s) { const m = madeCargo(s); return m ? `${m.good} ${Math.min(C.guide.cargo, Math.floor(m.st.stock[m.good]))} of ${C.guide.cargo}` : null },
+    progress(s) { const m = madeCargo(s); return m ? `${m.good} ${Math.min(C.ship.cargo, Math.floor(m.st.stock[m.good]))} of ${C.ship.cargo}` : null },
+    how(s) {
+      const m = madeCargo(s)
+      if (!m || m.st.stock[m.good] >= C.ship.cargo) return m && !canConsign(s, m.st).ok ? `${m.st.name} is inland: its orders can ship what it makes to the coast` : null
+      const line = MADE_FROM_OUT[m.good]!
+      const raw = C.buildings.lines[line].input!
+      const made = m.st.lastProduced[m.good] ?? 0
+      return made > 0 ? `${m.st.name} makes ${made} a turn` : `the workshop at ${m.st.name} has no ${raw} to work: put somebody on ${raw}`
+    },
     done: s => !!s.charters[0].unlocked.soldMade,
     open: s => madeCargo(s) !== null,
     met: () => 'A cargo of your own making is on its way to the Company.',
     step(s) {
       const m = madeCargo(s)
-      if (!m || m.st.stock[m.good] < C.guide.cargo || !canConsign(s, m.st).ok) return null
+      if (!m || m.st.stock[m.good] < C.ship.cargo || !canConsign(s, m.st).ok) return null
       const raw = C.buildings.lines[MADE_FROM_OUT[m.good]!].input!
+      const n = Math.min(Math.floor(m.st.stock[m.good]), C.market.lotSize)
       return {
-        title: `A cargo of ${m.good}`, label: `Send ${C.guide.cargo} ${m.good}`, settlement: m.st.id, opens: 'market',
-        body: `${m.st.name} holds ${C.guide.cargo} ${m.good}. The Company pays ${s.market.tables[0][m.good].price} for it, and ${s.market.tables[0][raw].price} for the ${raw} it is made from.`,
-        choices: [{ label: `Send ${C.guide.cargo} ${m.good}`, action: { t: 'consign', settlement: m.st.id, good: m.good, amount: C.guide.cargo } }],
+        title: `A cargo of ${m.good}`, label: `Send ${n} ${m.good}`, settlement: m.st.id, opens: 'market',
+        body: `${m.st.name} holds ${n} ${m.good}. The Company pays ${s.market.tables[0][m.good].price} for it, and ${s.market.tables[0][raw].price} for the ${raw} it is made from.`,
+        choices: [{ label: `Send ${n} ${m.good}`, action: { t: 'consign', settlement: m.st.id, good: m.good, amount: n } }],
       }
     },
   },
@@ -391,6 +468,7 @@ const RUNGS: Rung[] = [
     why: () => 'Other charters came down when you did, and people were here before any of you. Whoever goes exploring finds them.',
     done: s => s.charters.some(c => !c.player && hasMet(s, charterParty(c.id))) || s.predecessors.some(p => hasMet(s, crewParty(p.id))),
     open: s => C.flags.diplomacy && !!home(s),
+    how: s => { const b = boat(s); return b && (b.order !== null || b.path.length > 0) ? 'the boat is out looking' : 'whoever goes exploring finds them' },
     met: () => 'You have met a neighbour. Who you know, under the menu, keeps what each of them thinks of you.',
     step(s) {
       const b = boat(s)
@@ -406,6 +484,7 @@ const RUNGS: Rung[] = [
     why: () => 'You are not alone on this coast. What is agreed is remembered, and a neighbour kept faith with is worth more than one fought.',
     done: s => { const d = diplomacyOf(s); return d.agreements.length > 0 || d.kept + d.broken > 0 },
     open: s => C.flags.diplomacy && C.flags.diplomacyTable && neighbour(s) !== null,
+    how: () => 'their sheet, under Who you know, is where a deal is put to them',
     met: () => 'You have an agreement with a neighbour.',
     step(s) {
       const p = neighbour(s)
@@ -418,6 +497,11 @@ const RUNGS: Rung[] = [
     goal: s => `Grow ${home(s)?.name ?? 'the settlement'} to ${C.guide.growTo} people`,
     why: () => `A bigger place does more at once, and at ${C.buildings.popGate[2]} people it can put up better buildings.`,
     progress: s => `${Math.max(0, ...mine(s).map(st => st.colonists.length))} of ${C.guide.growTo}`,
+    how(s) {
+      if (asleep(s)) return 'wake those still asleep in the ship while it is here'
+      const st = home(s)
+      return `${goldPassageCost(s)} gold buys a passage, Word brings one at ${passageCost(s)}${st ? `, food banked raises one at ${C.labour.granaryThreshold}` : ''}`
+    },
     done: s => mine(s).some(st => st.colonists.length >= C.guide.growTo),
     open: s => !!home(s),
     met: s => `${mine(s).find(st => st.colonists.length >= C.guide.growTo)?.name ?? 'A settlement'} has ${C.guide.growTo} people.`,
@@ -428,6 +512,7 @@ const RUNGS: Rung[] = [
     goal: () => 'Make your own tooling',
     why: () => 'The better buildings need tooling, and the Company charges what it likes for it. Ore becomes metal in a smelter, and metal becomes tooling in a toolworks.',
     progress: s => mine(s).some(st => st.buildings.toolworks > 0) ? 'the toolworks stands' : mine(s).some(st => st.buildings.smelter > 0) ? 'the smelter stands' : 'ore is in sight',
+    how: s => mine(s).some(st => st.buildings.toolworks > 0) ? 'it wants metal, and somebody in the toolworks' : mine(s).some(st => st.buildings.smelter > 0) ? 'build a toolworks beside the smelter' : 'found on the ore, or put somebody on it, and build a smelter',
     done: s => mine(s).some(st => (st.lastProduced.tooling ?? 0) > 0),
     open: s => !!home(s) && oreSeen(s),
     met: () => 'You make your own tooling now.',
@@ -439,6 +524,7 @@ const RUNGS: Rung[] = [
     why: () => 'The Company raises its charge on what you send, a little at a time. Accepting costs gold for good, and refusing costs a good and is remembered.',
     done: s => !!s.charters[0].unlocked.demands && s.company.demand === null,
     open: s => s.company.demand !== null,
+    how: () => 'its card says what each answer costs',
     met: () => "You have answered the Company's first demand.",
     step: () => null,
   },
@@ -447,6 +533,7 @@ const RUNGS: Rung[] = [
     goal: () => 'Get a first name behind the cause',
     why: () => 'People of standing will put their names to a break with the Company, once enough grievance has gathered in your meeting houses.',
     progress: s => `grievance ${Math.floor(s.charters[0].grievance)} of ${signatoryCost(s.charters[0].signatories.length)}`,
+    how: s => mine(s).some(st => buildingWorkers(st, 'meeting') > 0) ? 'it gathers each turn in your meeting houses' : 'put somebody in a meeting house to gather it',
     done: s => s.charters[0].signatories.length > 0,
     open: s => C.flags.grievance && mine(s).some(st => st.colonists.length >= C.onboarding.grievanceUnlockPop || buildingWorkers(st, 'meeting') > 0),
     met: () => 'The first name is behind the cause.',
@@ -504,12 +591,20 @@ function current(s: GameState): { rung: Rung; step: StepSpec | null } | null {
 }
 
 /** The goal line: the words, why, and how far along. The charter's own when the ladder is done. */
-export interface Goal { id: GoalId | 'charter'; words: string; why: string; progress: string | null; waiting: boolean }
+export interface Goal {
+  id: GoalId | 'charter'; words: string; why: string; progress: string | null; waiting: boolean
+  /** What brings it about, or what would move it, where there is nothing to tap for it now. */
+  how: string | null
+  /** The ship's leaving, in its last few turns: said with the goal, whatever the goal is. */
+  ship: string | null
+}
 
 export function goalOf(s: GameState): Goal {
   const c = current(s)
-  if (!c) return { id: 'charter', words: s.intent, why: 'The charter that paid your way is a debt. Grievance gathered against the Company, and the names behind it, are how it ends.', progress: null, waiting: false }
-  return { id: c.rung.id, words: c.rung.goal(s), why: c.rung.why(s), progress: c.rung.progress?.(s) ?? null, waiting: c.step === null }
+  const left = turnsLeft(s)
+  const ship = overhead(s) && left <= C.ship.warns ? `The ship leaves in ${left} turn${left === 1 ? '' : 's'}` : null
+  if (!c) return { id: 'charter', words: s.intent, why: 'The charter that paid your way is a debt. Grievance gathered against the Company, and the names behind it, are how it ends.', progress: null, waiting: false, how: null, ship }
+  return { id: c.rung.id, words: c.rung.goal(s), why: c.rung.why(s), progress: c.rung.progress?.(s) ?? null, waiting: c.step === null, how: c.rung.how?.(s) ?? null, ship }
 }
 
 /** Every rung as a sheet would list it: met, the one the player is on, open and waiting its turn, or
@@ -649,10 +744,24 @@ export function nextStep(s: GameState, q: DerivedQueue): NextStep {
 /** The goals met since they were last looked at, written down once each with their line in the
  *  dispatch. Called by `applyAction` after every action. A game with no record yet (a new one, or
  *  one saved before the ladder) is given one silently, so nothing already done is announced. */
-export function noteGoals(s: GameState, ctx: TurnContext | null) {
+export function noteGoals(s: GameState, ctx: TurnContext | null, turnEnded = false) {
   if (!C.flags.guide) return
   const first = s.goals === undefined
   const goals = s.goals ?? (s.goals = {})
+  // a goal that is set aside says so (SHIP-3): once a turn, the goal the line was on is looked at
+  // again, and where it has given way unmet to an earlier one, or cannot be gone on with, one line
+  // says which and what comes first. Until 24 December 2026 "Grow The Landing to 8 people" vanished
+  // at four of eight and nothing said why
+  if (turnEnded || first) {
+    const now = current(s)
+    const at = now ? RUNGS.indexOf(now.rung) : -1
+    const was = (goals['on'] ?? 0) - 1
+    const old = was >= 0 && was !== at ? RUNGS[was] : undefined
+    if (old && !first && ctx && goals[old.id] === undefined && !old.done(s) && (!old.open(s) || (at >= 0 && at < was && was >= C.guide.openingRungs))) {
+      ctx.log({ kind: 'note', text: `Set aside for now: ${old.goal(s)}${old.progress?.(s) ? ` (${old.progress(s)})` : ''}. ${at >= 0 ? `First: ${RUNGS[at].goal(s)}.` : 'It comes back when it can be gone on with.'}`, why: 'One goal is asked of you at a time. One set aside comes back by itself when the one before it is met.' })
+    }
+    goals['on'] = at + 1
+  }
   for (const rung of RUNGS) {
     if (goals[rung.id] !== undefined || !rung.done(s)) continue
     goals[rung.id] = s.turn

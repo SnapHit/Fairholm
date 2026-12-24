@@ -39,6 +39,9 @@ import { mark } from './ledger'
 import { declareWar, nameAim, takeSurrender } from './conquest'
 import { chooseFall, warOn, type FallChoice } from './war'
 import { noteGoals } from './guide'
+import { raiseShip, wake } from './ship'
+import { nameOf } from './people'
+import { tradeLine } from './labour'
 
 export type Action =
   | { t: 'assignWorker'; settlement: number; colonist: number; job: Job }
@@ -59,6 +62,8 @@ export type Action =
   | { t: 'buy'; settlement: number; good: GoodId; amount: number }
   | { t: 'buyImported'; settlement: number; line: BuildId['line'] }
   | { t: 'buyPassage' }
+  /** Wake one of those asleep aboard the ship, by their number: they come down next turn. */
+  | { t: 'wake'; sleeper: number }
   | { t: 'educate'; settlement: number; colonist: number }
   /** With `order`, the new unit starts under it: a colonist sent out to look for ground (decision 195). */
   | { t: 'equip'; settlement: number; colonist: number; as: LandKind; order?: UnitOrder }
@@ -273,7 +278,7 @@ export function applyAction(s: GameState, a: Action): GameState {
   // first time: contact, and the first meeting it leads to (src/sim/diplomacy.ts)
   noteContact(s, reveal(s))
   // a goal of the ladder met by this is written down once, with its line in the dispatch
-  noteGoals(s, ctx)
+  noteGoals(s, ctx, a.t === 'endTurn')
   return s
 }
 
@@ -407,9 +412,14 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       ch.gold -= cost
       ch.passages++
       const col = makeColonist(s, 'debtor')
-      col.job = defaultJob(s, dest)
+      col.job = defaultJob(s, dest, col)
       dest.colonists.push(col)
-      ctx.log({ kind: 'growth', text: `You paid ${cost} gold for a passage. A settler came ashore at ${dest.name}, owing the Company for the trip.`, settlement: dest.id })
+      ctx.log({ kind: 'growth', face: col.face, text: `You paid ${cost} gold for a passage. ${C.flags.people ? nameOf(col) : 'A settler'} came ashore at ${dest.name}, owing the Company for the trip.${tradeLine(s, dest, col)}`, settlement: dest.id })
+      s.actionsThisTurn++
+      return s
+    }
+    case 'wake': {
+      wake(s, a.sleeper, ctx)
       s.actionsThisTurn++
       return s
     }
@@ -501,6 +511,8 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
           s.telemetry.founded = s.turn
           s.company.nextDemandTurn = s.turn + Math.max(C.market.demandFirstTurn, difficultyOf(s.settings.difficulty).turnsBetweenDemands)
           ctx.log({ kind: 'event', text: `The lander beached and ${st.name} was founded from what came out of it. The boat it carried is yours. The Company has written the lander off against your passage.`, why: 'The first metal in the colony is the thing that brought you.', settlement: st.id })
+          // the ship that brought them stays a year, with its hold and its sleepers (src/sim/ship.ts)
+          raiseShip(s, st, ctx)
         } else {
           ctx.log({ kind: 'event', text: `${st.name} was founded from the lander.`, settlement: st.id })
         }
@@ -512,12 +524,13 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       if (a.tile !== undefined && a.tile !== u.tile) throw new Error('A colonist founds where it stands.')
       const problem = foundingProblem(s, u.tile)
       if (problem) throw new Error(`Not here: ${problem}.`)
+      const founder = u.colonist
       const st = foundSettlement(s, u.tile, 0, [u.colonist], a.name)
       s.units = s.units.filter(x => x !== u)
       const count = s.settlements.filter(x => x.owner === 0).length
       if (count === 2 && s.telemetry.secondSettlement === null) s.telemetry.secondSettlement = s.turn
       if (count >= 2) s.charters[0].unlocked.orders = true
-      ctx.log({ kind: 'event', text: `${st.name} was founded. It runs itself: ${ordersWords(s, st)}.`, why: 'A settlement works to its standing orders, read from the ground it was founded on. They can be changed on its sheet.', settlement: st.id })
+      ctx.log({ kind: 'event', face: founder.face, text: `${founder.name ? `${founder.name} founded ${st.name}` : `${st.name} was founded`}. It runs itself: ${ordersWords(s, st)}.`, why: 'A settlement works to its standing orders, read from the ground it was founded on. They can be changed on its sheet.', settlement: st.id })
       crossedLines(s, st.tile, st.name, ctx)
       s.actionsThisTurn++
       return s

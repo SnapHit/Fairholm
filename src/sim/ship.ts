@@ -1,0 +1,236 @@
+// The ship overhead. docs/builds/first-forty-turns.md section 6, DECISIONS.md SHIP-1 to SHIP-3.
+//
+// The vessel that brought the player holds off the planet, and nobody sees it land (setting brief
+// section 7). For a year after the first founding it is still up there, and three things follow:
+//
+// - **Its hold takes cargo.** What is consigned while it is overhead is paid at the end of that
+//   turn, not after the crossing (`holdDue`, read by `consign` in src/sim/market.ts). It is
+//   provisioning for the crossing home, so it takes food and timber as well as anything the Company
+//   buys (`shipTakes`, `spare`). A hold is small: what goes into it presses on the price harder than
+//   freight sent the long way (`C.ship.holdWeight`), so the price is seen to fall
+// - **Its sleepers are still aboard.** The lander carried the first of the player's people. The rest
+//   are asleep in the ship, and one can be woken whenever the Landing grows more food than it eats
+//   and the cradle is free (`wakeProblem`). The player chooses who, from up to three (`offered`),
+//   each with a face, a name, a trade and what that trade would add here. They come down next turn
+// - **Then it goes.** Three turns' warning, then a line in the dispatch. Whoever is still asleep
+//   goes home with it, and freight takes the crossing from then on
+//
+// The ship is made at the first founding (`raiseShip`, called by the `found` action), so a game
+// saved after its first founding and before 24 December 2026 has none, and loses nothing.
+// Behind `C.flags.ship`: off, nothing stays overhead and the game runs as it did.
+
+import { C } from './constants'
+import type { GameState, Settlement, Colonist, Ship, GoodId, TradeId, TurnContext, QueueItem, QueueChoice, TileGood } from './state'
+import type { System } from './turn'
+import { makeColonist, defaultJob, foodBalance, addsHere, tradeLine, workableTiles, tileYield, buildingWorkers, goldPassageCost, landingSettlement } from './labour'
+import { nameOf, firstName, TRADES } from './people'
+import { seedRng, shuffle } from './rng'
+import { foodFix } from './problems'
+import { cargoGood, canConsign, consignPreview } from './market'
+
+/** The ship, while it is overhead; null before the first founding, after it has left, and with the
+ *  flag off. */
+export function overhead(s: GameState): Ship | null {
+  return C.flags.ship && s.ship && s.ship.left === undefined ? s.ship : null
+}
+
+/** How many turns it has left, or nought. */
+export function turnsLeft(s: GameState): number {
+  const ship = overhead(s)
+  return ship ? Math.max(0, ship.until - s.turn) : 0
+}
+
+/** The player's first settlement, where the sleepers come down. */
+function landingOf(s: GameState): Settlement | null {
+  return s.settlements.find(st => st.owner === 0 && st.tile === s.charters[0].landing) ?? s.settlements.find(st => st.owner === 0) ?? null
+}
+
+/** The trades the sleepers are given, to suit the ground they will wake on: somebody for its crop
+ *  where it has one, a farmhand, a joiner, and one whose trade has no work here yet, so that who to
+ *  wake is a choice between kinds of help and never between better and worse. In an order the seed
+ *  shuffles. */
+function sleeperTrades(s: GameState, st: Settlement): TradeId[] {
+  const grows = (g: TileGood) => workableTiles(s, st).some(t => tileYield(s, t, g, null) > 0)
+  const crop = (['flax', 'hemp', 'madder'] as TileGood[]).find(grows)
+  const shop: TradeId = crop === 'flax' ? 'weaver' : crop === 'hemp' ? 'ropemaker' : crop === 'madder' ? 'dyer' : grows('ore') ? 'miner' : grows('horses') ? 'stockman' : 'weaver'
+  const list: TradeId[] = [crop ? 'grower' : grows('timber') ? 'forester' : 'stockman', 'farmhand', 'joiner', shop]
+  return shuffle(seedRng(`${s.seed}:sleepers`), list)
+}
+
+/** The ship takes up its year overhead: called when the first settlement is founded. */
+export function raiseShip(s: GameState, st: Settlement, ctx: TurnContext | null) {
+  if (!C.flags.ship || s.ship) return
+  const n = C.ship.sleepers[s.settings.difficulty]
+  const trades = sleeperTrades(s, st)
+  const asleep: Colonist[] = []
+  for (let k = 0; k < n; k++) {
+    const c = makeColonist(s, 'debtor')
+    if (C.flags.people) c.trade = trades[k % trades.length]
+    asleep.push(c)
+  }
+  s.ship = { until: s.turn + C.ship.stays, asleep, coming: [], woke: null, woken: 0, sent: null }
+  // the lander's own decking is the first frame the settlement has (SHIP-6)
+  st.frame += C.ship.landerFrame
+  if (ctx) ctx.log({ kind: 'event', text: `The ship that brought you is still overhead, and will be for ${C.ship.stays} turns. ${n === 1 ? 'One more of your people is' : `${n} more of your people are`} asleep aboard: food to spare at ${st.name} lets one be woken and brought down. Its hold takes what you can spare and pays the same turn.`, why: 'It is provisioning for the crossing home. Whoever is still asleep when it leaves goes home with it.', settlement: st.id })
+}
+
+/** Who is offered to be woken: the first few of those asleep. */
+export function offered(s: GameState): Colonist[] {
+  return overhead(s)?.asleep.slice(0, C.ship.shown) ?? []
+}
+
+/** Why nobody can be woken now, or null when somebody can: `wait` is the turns until the cradle is
+ *  free, `food` that the Landing grows no more than it eats. */
+export function wakeProblem(s: GameState): { kind: 'none' | 'coming' | 'wait' | 'food'; turns?: number } | null {
+  const ship = overhead(s)
+  const st = landingOf(s)
+  if (!ship || !st || !ship.asleep.length) return { kind: 'none' }
+  if (ship.coming.length) return { kind: 'coming' }
+  const free = ship.woke === null ? st.founded + C.ship.firstWake : ship.woke + C.ship.thaw
+  if (s.turn < free) return { kind: 'wait', turns: free - s.turn }
+  if (s.turn >= ship.until) return { kind: 'none' }
+  if (foodBalance(s, st) < C.ship.wakeFood) return { kind: 'food' }
+  return null
+}
+
+/** Wake somebody: they come down at the start of the next turn. */
+export function wake(s: GameState, id: number, ctx: TurnContext | null) {
+  const ship = overhead(s)
+  if (!ship) throw new Error('The ship has gone.')
+  const problem = wakeProblem(s)
+  if (problem) throw new Error(problem.kind === 'food' ? 'There is no food to spare for another mouth.' : problem.kind === 'wait' ? `The cradle is not free for ${problem.turns} more turn${problem.turns === 1 ? '' : 's'}.` : 'Nobody can be woken now.')
+  const at = ship.asleep.findIndex(c => c.id === id)
+  if (at < 0 || at >= C.ship.shown) throw new Error('Nobody of that number is asleep aboard.')
+  const c = ship.asleep.splice(at, 1)[0]
+  ship.coming.push(c)
+  ship.woke = s.turn
+  ship.woken++
+  if (ctx) ctx.log({ kind: 'growth', face: c.face, text: `${nameOf(c)} is being woken aboard the ship, and comes down next turn.`, why: `The ship keeps one cradle warm at a time: the next can be woken in ${C.ship.thaw} turns, while there is food to spare.` })
+}
+
+/** The choices of who to wake, each with a face, what they did before and what it would add here. */
+export function wakeChoices(s: GameState): QueueChoice[] {
+  const st = landingOf(s)
+  if (!st) return []
+  return offered(s).map(c => ({
+    label: `Wake ${nameOf(c)}`,
+    hint: `${c.trade ? `${firstName(c)} was ${TRADES[c.trade].was}` : firstName(c)}: ${addsHere(s, st, c).words}.`,
+    face: c.face,
+    action: { t: 'wake', sleeper: c.id },
+  }))
+}
+
+/** The card that asks who to wake, or the one that says food is what stands in the way, or nothing. */
+export function wakeCard(s: GameState): Omit<QueueItem, 'key' | 'group' | 'type' | 'magnitude' | 'since'> | null {
+  const ship = overhead(s)
+  const st = landingOf(s)
+  if (!ship || !st || !ship.asleep.length) return null
+  const problem = wakeProblem(s)
+  const n = ship.asleep.length
+  const left = turnsLeft(s)
+  const asleep = `${n === 1 ? 'One is' : `${n} are`} still asleep in the ship, which leaves in ${left} turn${left === 1 ? '' : 's'}.`
+  if (!problem) return {
+    title: 'Somebody can be woken', settlement: st.id, tile: st.tile,
+    body: `${asleep} ${st.name} grows food to spare, so one more can come down. Choose who: each brings what they did before.`,
+    choices: wakeChoices(s), step: { label: 'Choose who to wake', choose: true },
+    explain: 'The lander carried the first of you. The rest are asleep in the ship overhead until there is food for them.',
+  }
+  if (problem.kind !== 'food') return null
+  const fix = foodFix(s, st)
+  return fix ? {
+    title: `No food to spare at ${st.name}`, settlement: st.id, tile: st.tile, opens: 'settlement',
+    body: `${asleep} Nobody can be woken while ${st.name} grows no more food than it eats. One more on food, and one more can come down.`,
+    choices: [fix], step: { label: fix.label },
+  } : null
+}
+
+/** What the ship would take from a settlement now: the good, how much can be spared, and what it
+ *  pays before and after. Null where nothing worth sending is held, or the ship is not there. */
+export function holdOffer(s: GameState, st: Settlement): { good: GoodId; amount: number; first: number; after: number; gold: number } | null {
+  if (!overhead(s) || !canConsign(s, st).ok) return null
+  const c = cargoGood(s, st)
+  if (!c || c.held < C.ship.cargo) return null
+  const amount = Math.min(Math.floor(c.held), C.market.lotSize)
+  const p = consignPreview(s, c.good, amount)
+  return { good: c.good, amount, first: p.first, after: p.after, gold: Math.round(p.gross * (1 - s.company.charge)) }
+}
+
+/** How much of a good a settlement can spare for the ship beyond what the Company's market would
+ *  take from it: food past a little kept back, and timber past what the build under way still needs
+ *  and a few turns of the carpenters' work. */
+export function spare(s: GameState, st: Settlement, g: 'food' | 'timber'): number {
+  if (!overhead(s)) return 0
+  if (g === 'food') return Math.max(0, Math.floor(st.foodStore - C.ship.keepFood))
+  const cost = st.building && !st.building.id.imported ? (C.buildings.costs[st.building.id.tier]?.frame ?? 0) - st.building.frame : st.buildQueue.length ? C.buildings.costs[st.buildQueue[0].tier]?.frame ?? 0 : 0
+  const need = Math.max(0, cost - st.frame)
+  const hands = Math.max(1, buildingWorkers(st, 'carpenter'))
+  return Math.max(0, Math.floor(st.stock.timber - need - hands * C.labour.baseBuildingOutput * C.ship.keepTimberTurns))
+}
+
+/** The ship as a system: who comes down, when it leaves, and its cards. */
+export const shipSystem: System = {
+  id: 'ship',
+  enabled: c => c.flags.ship,
+  resolve(s: GameState, ctx: TurnContext) {
+    const ship = overhead(s)
+    if (!ship) return
+    const st = landingSettlement(s) ?? landingOf(s)
+    // whoever was woken last turn comes down, and is put to the work they know where there is some
+    if (st) for (const c of ship.coming.splice(0)) {
+      c.arrived = s.turn
+      c.job = defaultJob(s, st, c)
+      st.colonists.push(c)
+      const left = ship.asleep.length
+      ctx.log({ kind: 'growth', face: c.face, settlement: st.id, text: `${nameOf(c)} came down from the ship to ${st.name}.${tradeLine(s, st, c)}${left ? ` ${left} still asleep aboard.` : ' Nobody is left asleep aboard.'}`, why: 'Food to spare lets one more be woken while the ship is overhead.' })
+    }
+    if (s.turn >= ship.until) {
+      ship.left = s.turn
+      ship.lost = ship.asleep.length
+      const lost = ship.asleep.splice(0)
+      const turns = C.market.crossingTurns[s.settings.crossing]
+      ctx.log({ kind: 'event', text: `The ship has left for home${lost.length ? `, with ${lost.length === 1 ? nameOf(lost[0]) : `${lost.length} of your people`} still asleep aboard` : ''}. From now on what you send crosses in a freight lander and is paid ${turns} turns later, and new people come by Word of your cargoes, by gold, or by food banked.`, why: `It stayed ${C.ship.stays} turns after you founded, provisioning for the crossing.` })
+    }
+  },
+  queueItems(s: GameState): QueueItem[] {
+    const out: QueueItem[] = []
+    const ship = overhead(s)
+    const st = landingOf(s)
+    if (!st) return out
+    // until the goal that teaches each of these has been met, the goal's own card says it
+    const taught = (goal: string) => !C.flags.guide || s.goals?.[goal] !== undefined
+    if (ship) {
+      const left = turnsLeft(s)
+      const w = taught('newcomer') ? wakeCard(s) : null
+      if (w) out.push({ ...w, key: 'wake', group: 'wake', type: 5, magnitude: C.ship.rank.wake, since: s.turn })
+      if (taught('cargo') && (ship.sent === null || s.turn - ship.sent >= C.ship.rest)) {
+        const o = holdOffer(s, st)
+        if (o) out.push({
+          key: 'hold', group: 'hold', type: 5, magnitude: C.ship.rank.hold, since: s.turn, settlement: st.id, opens: 'market',
+          title: `The ship will take ${o.amount} ${o.good}`,
+          body: `Its hold pays ${o.first} each for ${o.good} now${o.after < o.first ? `, and ${o.after} after this much: the more of one thing it is sent, the less it pays for the next` : ''}. ${o.gold} gold, paid at the end of the turn.`,
+          choices: [{ label: `Send ${o.amount} ${o.good} · ${o.gold} gold`, action: { t: 'consign', settlement: st.id, good: o.good, amount: o.amount } }],
+        })
+      }
+      if (left <= C.ship.warns && !s.charters[0].explained['shipLeaving']) {
+        const n = ship.asleep.length
+        out.push({
+          key: 'shipLeaving', group: 'shipLeaving', type: 5, magnitude: C.ship.rank.leaving, since: s.turn, settlement: st.id,
+          title: `The ship leaves in ${left} turn${left === 1 ? '' : 's'}`,
+          body: `${n ? `${n === 1 ? `${nameOf(ship.asleep[0])} is` : `${n} of your people are`} still asleep aboard, and will go home with it. ` : ''}Until it goes, what you send it is paid the same turn. After that, freight takes ${C.market.crossingTurns[s.settings.crossing]} turns to cross.`,
+          choices: [{ label: 'Understood', action: { t: 'markExplained', key: 'shipLeaving' } }],
+        })
+      }
+    }
+    // the purse pays for something as soon as it is full enough, and the offer stays while it can be
+    // paid for (SHIP-3): a passage, once nobody is left to wake for nothing
+    const cost = goldPassageCost(s)
+    const dest = landingSettlement(s)
+    if (dest && taught('newcomer') && s.charters[0].gold >= cost && !(ship && ship.asleep.length + ship.coming.length > 0) && !(s.declaration?.declared && s.declaration.won)) out.push({
+      key: 'passage', group: 'passage', type: 5, magnitude: C.ship.rank.passage, since: s.turn, settlement: dest.id,
+      title: 'A passage can be paid for',
+      body: `${cost} gold brings a settler out to ${dest.name} now, owing the Company for the trip. The next will cost ${cost + C.labour.goldPassageStep}. Word of your cargoes brings them too, for nothing.`,
+      choices: [{ label: `Pay a passage · ${cost} gold`, action: { t: 'buyPassage' } }],
+    })
+    return out
+  },
+}

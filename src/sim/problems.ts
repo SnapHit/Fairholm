@@ -1186,13 +1186,13 @@ function suggestBuild(s: GameState, lk: Look): { id: BuildId; why: string } | nu
   const full = (Object.entries(lk.after) as [GoodId, number][]).find(([g, n]) => g !== 'food' && n >= lk.cap * 0.8)
   if (store && full) return { id: store, why: `the store is nearly full of ${full[0]}, and it holds ${C.buildings.storage[store.tier]} of each good` }
   const school = want('school')
-  if (school && st.colonists.some(c => c.standing === 'debtor' || c.standing === 'contracted')) return { id: school, why: 'a school teaches debtors and those under contract, who make less in a workshop' }
+  if (school && st.colonists.some(c => c.standing === 'debtor' || c.standing === 'contracted')) return { id: school, why: `a debtor makes ${C.labour.baseBuildingOutput - C.labour.standingPenalty.debtor} a turn in a workshop where a free hand makes ${C.labour.baseBuildingOutput}, and a school teaches them out of it one at a time` }
   const wharf = want('wharf')
-  if (wharf && st.buildings.wharf === 0) return { id: wharf, why: 'ships are built and mended at a wharf' }
+  if (wharf && st.buildings.wharf === 0) return { id: wharf, why: 'a second boat, built there, carries what one settlement has to another along the coast' }
   const sawmill = carpenter && carpenter.tier === 2 ? carpenter : null
   if (sawmill) return { id: sawmill, why: 'it makes frame faster than the carpenter\'s shop' }
   const works = want('works')
-  if (works && works.tier === 1) return { id: works, why: 'works are what hold a settlement when the Company comes for it' }
+  if (works && works.tier === 1) return { id: works, why: 'a wall is what turns a raid away, and one day the Company will come for the place' }
   const stable = want('stable')
   if (stable && st.stock.horses >= 2) return { id: stable, why: `it breeds ${C.buildings.stableHorseBonus} more horses a turn from the ${st.stock.horses} held here` }
   const press = want('press')

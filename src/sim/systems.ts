@@ -17,8 +17,10 @@ import { contractsSystem } from './table'
 import { wordSystem } from './word'
 import { conquestSystem } from './conquest'
 import { guideSystem } from './guide'
+import { shipSystem } from './ship'
 
 export const SYSTEMS: System[] = [
+  shipSystem,           // 1a whoever was woken aboard the ship comes down, and the ship leaves when its year is up (docs/builds/first-forty-turns.md section 6)
   settlementSystem,     // 2 production, 3 consumption, 4 growth, 5 construction
   ordersSystem,         // 6 orders
   contractsSystem,      // 6a standing purchases and payments agreed at the table, before the market sells what is left

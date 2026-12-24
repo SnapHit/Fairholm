@@ -135,7 +135,7 @@ export const C = {
      *  takes off, is doubled with it, so that a settlement selling what two workers make holds its
      *  price and only a colony that sends more than that walks it down. */
     goods: {
-      food:        { open: 2,  floor: 1, ceiling: 3,  volumeToShift: 125, recovery: 6,   drift: 0,     spread: 2,  traded: false, predecessor: false },
+      food:        { open: 2,  floor: 1, ceiling: 3,  volumeToShift: 40,  recovery: 6,   drift: 0,     spread: 2,  traded: false, predecessor: false },
       timber:      { open: 2,  floor: 1, ceiling: 4,  volumeToShift: 100, recovery: 6,   drift: 0,     spread: 2,  traded: true,  predecessor: false },
       gold:        { open: 22, floor: 2, ceiling: 24, volumeToShift: 20,  recovery: 0,   drift: 0,     spread: 6,  traded: true,  predecessor: false },
       horses:      { open: 6,  floor: 2, ceiling: 14, volumeToShift: 45,  recovery: 4,   drift: 0,     spread: 4,  traded: true,  predecessor: true },
@@ -544,6 +544,10 @@ export const C = {
     rivalClearance: 4,
     /** A site nobody has seen yet scores this much less than one in known ground. */
     unseenSitePenalty: 5,
+    /** For the player's second settlement, ground that gives something the first does not counts
+     *  this much more, where a good on it gives at least this much a turn (SHIP-8). */
+    differentBonus: 8,
+    differentYield: 2,
     /** A sally is made at these odds or better: against a siege train, and against anything else. */
     sallyOdds: { siege: 0.45, other: 0.55 },
     /** A good standing below this share of its baseline is held by a rule of its own, and sold
@@ -1052,6 +1056,59 @@ export const C = {
   },
 
   // -------------------------------------------------------------------------------------------
+  // The ship overhead (docs/builds/first-forty-turns.md section 6, DECISIONS.md SHIP-1 to SHIP-3):
+  // the vessel that brought the player stays a year after the first founding, with a hold that pays
+  // the turn it is filled and the rest of the passengers asleep aboard
+  // -------------------------------------------------------------------------------------------
+  ship: {
+    /** How long it stays after the first founding: a year. */
+    stays: 12,
+    /** It says it is leaving this many turns ahead. */
+    warns: 3,
+    /** How many are still asleep aboard when the lander comes down, by the charter's terms. */
+    sleepers: { generous: 4, standard: 3, hard: 2, punitive: 1 } as Record<Difficulty, number>,
+    /** How many of them are offered at once. */
+    shown: 3,
+    /** The first can be woken this many turns after founding, and the next this many turns after the
+     *  last: the ship keeps one cradle warm at a time. */
+    firstWake: 1,
+    thaw: 3,
+    /** Somebody can be woken while the Landing grows this much more food than it eats. */
+    wakeFood: 1,
+    /** What is sent to the hold is paid this many turns on: at the end of the turn it is sent. */
+    holdPays: 1,
+    /** A hold is small: each unit sent to it presses on its price as this many sent the long way. */
+    holdWeight: 2,
+    /** The ship takes food as well, down to this much kept back, and timber past what the build
+     *  under way still needs and this many turns of the carpenters' work. */
+    keepFood: 10,
+    keepTimberTurns: 3,
+    /** The least worth sending, the first cargo included, and the most at once. */
+    cargo: 10,
+    /** The first cargo is asked for this many turns after founding, and the hold does not ask again
+     *  for this many turns after something was sent. */
+    cargoAfter: 2,
+    rest: 2,
+    /** The frame the lander's own decking comes to, which goes into the first building. */
+    landerFrame: 12,
+    /** Where the ship's cards stand among the things that are merely possible: the leaving first,
+     *  then who to wake, then the hold, then a passage. */
+    rank: { leaving: 4, wake: 3, hold: 2, passage: 1 },
+  },
+
+  // -------------------------------------------------------------------------------------------
+  // People (docs/builds/first-forty-turns.md section 6, DECISIONS.md SHIP-4): names, faces, trades
+  // -------------------------------------------------------------------------------------------
+  people: {
+    /** What a trade adds to what its holder makes at that work, each turn, whatever their standing. */
+    tradeBonus: 1,
+    /** A farmhand is put to something else while the place already grows this many times what one eats to spare. */
+    fedEnough: 4,
+    /** How often each trade comes among people at large. */
+    tradeWeights: { farmhand: 3, forester: 2, joiner: 2, grower: 3, weaver: 1, ropemaker: 1, dyer: 1, distiller: 1, stockman: 1, miner: 1, smelter: 1, toolmaker: 1 },
+  },
+
+  // -------------------------------------------------------------------------------------------
   // Feel brief: gesture, level of detail, audio
   // -------------------------------------------------------------------------------------------
   feel: {
@@ -1229,6 +1286,12 @@ export const C = {
      *  the top card and the orange button. Off, the goal line is the charter's own, nothing is held
      *  back, the first cargo and the second settlement have the cards they had, and the game runs. */
     guide: true,
+    /** The ship overhead (src/sim/ship.ts): its hold, its sleepers and its leaving. Off, nothing
+     *  stays overhead after a founding, freight always takes the crossing, and the game runs. */
+    ship: true,
+    /** Names, faces and trades (src/sim/people.ts). Off, nobody is named, a trade adds nothing, and
+     *  the game runs as it did. */
+    people: true,
     diplomacy: true,
     /** The deal table, word with a deadline and the rivals' dealings with each other, phase 2 of
      *  the diplomacy build (src/sim/table.ts, word.ts, between.ts). Off, the first meetings leave

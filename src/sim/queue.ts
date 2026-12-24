@@ -142,12 +142,16 @@ export function bulkFix(g: QueueGroup): { label: string; keys: string[]; same: s
   return { label: same ? `${same}, all ${fixable.length}` : `Fix all ${fixable.length}`, keys: fixable.map(it => it.key), same }
 }
 
+/** Chances that stay for as long as they can be taken, where others lapse after two turns: the
+ *  ship's (who to wake, its hold, its leaving) and a passage the purse can pay for (SHIP-3). */
+const STAYS = new Set(['wake', 'hold', 'shipLeaving', 'passage'])
+
 export function deriveQueue(s: GameState, systems: System[]): DerivedQueue {
   const items = [...collectQueueItems(s, systems), ...unitItems(s)]
     // opportunities that have appeared twice lapse, section 8
     // (an offer from another charter has its own deadline, and stays until that is up)
     // (nor the card of the goal the player is on, which stays until the goal is met)
-    .filter(it => it.type !== 5 || it.group === 'offer' || it.key.startsWith('word:') || it.group === 'goal' || (s.opportunitiesShown[it.key] ?? 0) <= C.queue.opportunityReturns)
+    .filter(it => it.type !== 5 || it.group === 'offer' || it.key.startsWith('word:') || it.group === 'goal' || STAYS.has(it.group) || (s.opportunitiesShown[it.key] ?? 0) <= C.queue.opportunityReturns)
     // one new thing at a time: what belongs to a later goal waits for it (src/sim/guide.ts)
     .filter(it => !holdsBack(s, it))
   const groups = new Map<string, QueueGroup>()

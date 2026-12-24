@@ -87,6 +87,36 @@ export interface Colonist {
   speciality: Speciality | null
   job: Job
   arrived: number              // turn
+  /** Who they are (src/sim/people.ts, SHIP-4): a name, the face they are painted with, by its place
+   *  in the table of faces, and what they did before, which adds one to what they make at that work.
+   *  All three absent in a game saved before 24 December 2026, and given when it is loaded, worked
+   *  out from the seed and the order of their numbers so that they never change. A child who came of
+   *  age here has no trade. */
+  name?: string
+  face?: number
+  trade?: TradeId | null
+}
+
+/** What somebody did before they signed (src/sim/people.ts). */
+export type TradeId = 'farmhand' | 'forester' | 'joiner' | 'grower' | 'weaver' | 'ropemaker' | 'dyer' | 'distiller' | 'stockman' | 'miner' | 'smelter' | 'toolmaker'
+
+/** The ship that brought the player, still overhead for a year after the first founding
+ *  (src/sim/ship.ts, SHIP-1). */
+export interface Ship {
+  /** The turn it leaves. */
+  until: number
+  /** Who is still asleep aboard, in the order they are offered. */
+  asleep: Colonist[]
+  /** Who has been woken and comes down at the start of the next turn. */
+  coming: Colonist[]
+  /** The turn somebody was last woken, and how many have been. */
+  woke: number | null
+  woken: number
+  /** The turn something was last sent up to its hold. */
+  sent: number | null
+  /** The turn it left, once it has, and how many went home asleep. */
+  left?: number
+  lost?: number
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -592,7 +622,9 @@ export interface Market {
   tables: PriceTable[]         // indexed by charter
 }
 
-export interface Payment { due: number; gold: number; word: number }
+/** `cut` is what the Company's charge took of it, and `hold` marks one the ship overhead pays, for the
+ *  line that says it landed. Both absent in a payment from before 24 December 2026. */
+export interface Payment { due: number; gold: number; word: number; cut?: number; hold?: boolean }
 
 export interface Transit { to: number; good: GoodId; amount: number; due: number }
 
@@ -652,6 +684,8 @@ export interface DispatchEntry {
   /** On a line about spoilage: the turn its run of losses began and what has been lost in it, so a
    *  loss that comes every turn is one line that grows and not one line a turn (DECISIONS.md 297). */
   run?: { since: number; lost: Partial<Record<GoodId, number>> }
+  /** On a line about one person: the face they are painted with (src/sim/people.ts). */
+  face?: number
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -747,6 +781,12 @@ export interface GameState {
    *  the player is on is never stored: it is the first not here that the state leaves open. Absent
    *  in a game saved before 24 December 2026, and worked out from the state when it is loaded. */
   goals?: Record<string, number>
+  /** The ship overhead, from the first founding until it leaves, and after. Absent before the first
+   *  founding, and for good in a game that had founded before 24 December 2026 (src/sim/ship.ts). */
+  ship?: Ship
+  /** How many people have been given each face so far, by the face's place in the table
+   *  (src/sim/people.ts). Absent in a game saved before names, and counted when it is loaded. */
+  people?: number[]
   /** Undo support: id of the last action applied this turn, for the dispatch. */
   actionsThisTurn: number
   /** Goods on the road between settlements under a surplus rule, orders.ts */
@@ -770,6 +810,9 @@ export interface QueueChoice {
   label: string
   action: unknown              // an Action, typed loosely here to avoid a cycle
   hint?: string
+  /** Where the choice is a person: the face they are painted with, and what they did before. */
+  face?: number
+  note?: string
 }
 
 export interface QueueItem {

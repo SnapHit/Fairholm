@@ -13,6 +13,7 @@ import { isCoastalSettlement, storageCapacity, surplusRuleFor } from './settleme
 import { demandAnswered, COMPANY } from './ledger'
 import { companyOn, points, demandLeft, demandTime, demandWords, demandChoices, goodsForDemand, goodsWords, riseInGoods, counterProblem, buyTime, type Counter } from './company'
 import { isBlockaded } from './military'
+import { overhead, spare } from './ship'
 
 export function initMarket(charters: number): Market {
   const tables: PriceTable[] = []
@@ -91,11 +92,14 @@ export function consign(s: GameState, st: Settlement, g: GoodId, amount: number,
   const e = table[g]
   const p = C.market.goods[g]
   const result: SaleResult = { units: 0, gold: 0, word: 0, first: e.price, last: e.price, due: s.turn }
-  if (!p.traded) return result
+  // while the ship is overhead it is the ship's hold that takes it: food as well, which the Company
+  // never buys, paid at the end of the turn, and pressing harder on the price (src/sim/ship.ts)
+  const ship = overhead(s)
+  if (!p.traded && !(ship && g === 'food')) return result
   if (isEmbargoed(s, g) && !viaOffice) return result
   // a price the player has agreed to keep up: nothing is sold at or under it (src/sim/word.ts)
   if (heldAbove(s, g)) return result
-  amount = Math.min(amount, st.stock[g])
+  amount = Math.min(amount, g === 'food' ? Math.floor(st.foodStore) : st.stock[g])
   if (amount <= 0) return result
   const smuggling = !!(s.declaration?.declared && !s.declaration.won)
   const rate = (1 - s.company.charge) * (1 - freightLoss(s, st)) * (smuggling ? C.market.smugglerRate : 1)
@@ -105,29 +109,38 @@ export function consign(s: GameState, st: Settlement, g: GoodId, amount: number,
     const value = e.price * lot
     result.gold += value * rate
     result.word += wordForValue(s, value)
-    e.pressure += lot
-    if (automatic) e.autoPressure = (e.autoPressure ?? 0) + lot
+    e.pressure += lot * (ship ? C.ship.holdWeight : 1)
+    if (automatic) e.autoPressure = (e.autoPressure ?? 0) + lot * (ship ? C.ship.holdWeight : 1)
     e.soldThisTurn += lot
     result.last = e.price
     recompute(e, g)
     remaining -= lot
     result.units += lot
   }
-  st.stock[g] -= amount
+  if (g === 'food') st.foodStore -= amount
+  else st.stock[g] -= amount
+  const cut = Math.round(result.gold / rate * (1 - freightLoss(s, st)) * (smuggling ? C.market.smugglerRate : 1) * s.company.charge)
   result.gold = Math.round(result.gold)
   result.word = Math.round(result.word * 10) / 10
-  const due = s.turn + C.market.crossingTurns[s.settings.crossing]
+  const due = s.turn + (ship ? C.ship.holdPays : C.market.crossingTurns[s.settings.crossing])
   result.due = due
-  s.company.payments.push({ due, gold: result.gold, word: result.word })
+  s.company.payments.push({ due, gold: result.gold, word: result.word, cut, ...(ship ? { hold: true } : {}) })
+  if (ship) ship.sent = s.turn
   if (s.telemetry.firstConsignment === null) s.telemetry.firstConsignment = s.turn
   // the first cargo of something made from a crop is a goal of its own (src/sim/guide.ts)
   if (MADE_GOODS.includes(g)) s.charters[0].unlocked.soldMade = true
   if (ctx) {
     const fell = result.first - e.price
+    // the lesson the economy rests on, in one plain sentence the first time a price is seen to fall
+    const first = fell > 0 && C.flags.ship && !s.charters[0].explained['priceFell']
+    if (first) s.charters[0].explained['priceFell'] = true
+    const lesson = first ? ` The more of one thing is sent, the less each is worth, until the price mends: send different things, or make something dearer of it.` : ''
     ctx.log({
       kind: 'market',
-      text: `${st.name} consigned ${amount} ${g} at ${result.first}${fell > 0 ? ` falling to ${e.price}` : ''}. ${result.gold} gold due in ${due - s.turn} turns.`,
-      why: fell > 0 ? `The Company pays less the more of a good it has been sent. ${amount} units moved the price by ${fell}.` : 'Sold below the volume that moves the price.',
+      text: ship
+        ? `${st.name} sent ${amount} ${g} up to the ship at ${result.first}${fell > 0 ? ` falling to ${e.price}` : ''}. ${result.gold} gold at the end of the turn.${lesson}`
+        : `${st.name} consigned ${amount} ${g} at ${result.first}${fell > 0 ? ` falling to ${e.price}` : ''}. ${result.gold} gold due in ${due - s.turn} turns.${lesson}`,
+      why: fell > 0 ? `${ship ? 'The ship' : 'The Company'} pays less the more of a good it has been sent. ${amount} units moved the price by ${fell}.` : 'Sold below the volume that moves the price.',
       settlement: st.id,
     })
   }
@@ -146,7 +159,7 @@ export function consignPreview(s: GameState, g: GoodId, amount: number, charter 
     const lot = Math.min(C.market.lotSize, remaining)
     last = e.price
     gross += e.price * lot
-    e.pressure += lot
+    e.pressure += lot * (charter === 0 && overhead(s) ? C.ship.holdWeight : 1)
     recompute(e, g)
     remaining -= lot
   }
@@ -174,6 +187,17 @@ export function cargoGood(s: GameState, st: Settlement): { good: GoodId; held: n
     const held = g === 'horses' ? st.stock[g] - C.guide.cargoStud : st.stock[g]
     if (held <= 0 && !made) continue
     if (!best || held > best.held) best = { good: g, held: Math.max(0, held) }
+  }
+  // while the ship is overhead it takes food and timber too, what can be spared of them: so there is
+  // always something to send, and a place with no crop has its first cargo as soon as one with a
+  // crop does (SHIP-2). Whatever is worth most is what goes
+  if (overhead(s)) {
+    const worth = (c: { good: GoodId; held: number }) => c.held * s.market.tables[0][c.good].price
+    for (const g of ['food', 'timber'] as const) {
+      const c = { good: g as GoodId, held: spare(s, st, g) }
+      if (c.held >= C.ship.cargo && (!best || best.held < C.ship.cargo || worth(c) > worth(best))) best = c
+      else if (!best && c.held > 0) best = c
+    }
   }
   return best
 }

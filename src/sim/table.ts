@@ -20,7 +20,7 @@ import type { System } from './turn'
 import { C } from './constants'
 import { sellPrice, buyPrice, isInputHere } from './market'
 import { surplusRuleFor, syncWorkedTiles } from './settlement'
-import { defaultJob } from './labour'
+import { defaultJob, makeColonist } from './labour'
 import { livesBy, pressures } from './rivals'
 import { compass } from './autopilot'
 import { isArmed, isHull, makeUnit, findPath } from './units'
@@ -638,7 +638,7 @@ function handOver(s: GameState, st: Settlement, to: number) {
   if (to === 0) {
     const n = Math.max(1, Math.floor(st.abstractPop / T().cedePeople))
     st.colonists = []
-    for (let i = 0; i < n; i++) st.colonists.push({ id: s.nextId++, standing: 'free', speciality: null, job: { kind: 'idle' }, arrived: s.turn })
+    for (let i = 0; i < n; i++) st.colonists.push(makeColonist(s, 'free'))
     st.abstractPop = 0
     st.seen = null
     st.orders.reviewed = false

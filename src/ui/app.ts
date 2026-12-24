@@ -81,7 +81,7 @@ export class App {
   queue: DerivedQueue = { shown: [], folded: [], crisis: false }
   /** The one next step, worked out with the queue (src/sim/guide.ts): the goal line at the top, the
    *  card the bar leads with and the orange button all read this, so they cannot disagree. */
-  next: NextStep = { goal: { id: 'charter', words: '', why: '', progress: null, waiting: false }, led: false, card: null, button: null }
+  next: NextStep = { goal: { id: 'charter', words: '', why: '', progress: null, waiting: false, how: null, ship: null }, led: false, card: null, button: null }
   /** Where the map stood before a sheet lifted a place into the strip above itself: when the sheet
    *  goes the map goes back there, unless the player has moved it since. A first meeting took the
    *  map to the stranger's shore and left it there, and a sheet over the new settlement left it under
