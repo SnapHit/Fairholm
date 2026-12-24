@@ -223,6 +223,39 @@ export function defaultJob(s: GameState, st: Settlement, who?: Colonist): Coloni
   return roomInAWorkshop(st, need) ?? { kind: 'idle' }
 }
 
+/** Somebody who has just come takes their place among the people here, at the work they were said to be
+ *  of use at (decision 349). It is the first work `defaultJob` finds them, but that where the workshop of
+ *  their own trade is full they take the place of whoever makes least in it, if they would make more, and
+ *  whoever that was goes where the newcomer would have gone. Two testers each woke a joiner for "one more
+ *  frame a turn here"; the shop had both its hands already, he was sent to cut timber, and the frame a
+ *  turn stayed where it was. "Cheated?" one of them wrote. Answers with what is said of whoever gave
+ *  up their place, for the line that says the newcomer came, or nothing. */
+export function settleIn(s: GameState, st: Settlement, c: Colonist): string {
+  let said = ''
+  c.job = defaultJob(s, st, c)
+  if (c.trade && C.flags.people) for (const work of TRADES[c.trade].works) {
+    const line = (C.buildings.lines as Record<string, unknown>)[work] ? work as BuildingLine : null
+    // on the land there is always a tile for them, or there is none for anybody
+    if (!line) { if (c.job.kind === 'tile' && c.job.good === work) break; continue }
+    if (c.job.kind === 'building' && c.job.line === line) break
+    const def = C.buildings.lines[line]
+    if (st.buildings[line] === 0 || !def.input || st.stock[def.input] < C.labour.baseBuildingOutput) continue
+    const hands = st.colonists.filter(o => o.job.kind === 'building' && o.job.line === line && !tradeHelps(o, line))
+    // (with a place free there and somebody wanted on food first, food comes first)
+    if (buildingWorkers(st, line) < C.labour.workersPerBuilding) break
+    if (!hands.length) continue
+    const least = hands.sort((a, b) => workerOutput(a, line) - workerOutput(b, line))[0]
+    if (workerOutput(least, line) >= workerOutput(c, line)) continue
+    const freed = c.job
+    c.job = least.job
+    least.job = freed
+    said = ` ${firstName(least)} makes room for ${firstName(c)} and ${freed.kind === 'tile' ? `goes to work on ${freed.good}` : freed.kind === 'building' ? `goes to the ${C.buildings.lines[freed.line].names[Math.max(0, st.buildings[freed.line] - 1)].toLowerCase()}` : 'waits for other work'}.`
+    break
+  }
+  st.colonists.push(c)
+  return said
+}
+
 /** The workshops a newcomer can be put in, in the order the industry purpose fills them. */
 const WORKSHOPS: BuildingLine[] = ['carpenter', 'smelter', 'toolworks', 'armoury', 'linenWorks', 'ropeWorks', 'dyeWorks', 'still', 'finishing']
 
@@ -295,9 +328,8 @@ export const labourSystem: System = {
       ch.word -= passageCost(s)
       ch.passages++
       const col = makeColonist(s, 'debtor')
-      col.job = defaultJob(s, dest, col)
-      dest.colonists.push(col)
-      ctx.log({ kind: 'growth', text: `${C.flags.people ? nameOf(col) : 'A settler'} took passage and came ashore at ${dest.name}.${tradeLine(s, dest, col)}`, why: 'Word of the colony travelled home with the freight.', settlement: dest.id, face: col.face })
+      const room = settleIn(s, dest, col)
+      ctx.log({ kind: 'growth', text: `${C.flags.people ? nameOf(col) : 'A settler'} took passage and came ashore at ${dest.name}.${tradeLine(s, dest, col)}${room}`, why: 'Word of the colony travelled home with the freight.', settlement: dest.id, face: col.face })
     }
     // education
     for (const st of s.settlements) {

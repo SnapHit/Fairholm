@@ -27,9 +27,9 @@ import { isArmed, isHull, makeUnit, findPath } from './units'
 import { neighbours8, isLand, dist } from './worldgen'
 import {
   charterParty, partyOf, hasMet, recordOf, record, ensureDiplomacy, diplomacyOf, agree, inForce, agreementsWith,
-  breakAgreement, bindsYou, AGREED, agreementName,
+  breakAgreement, bindsYou, AGREED, agreementName, remember,
 } from './ledger'
-import { partyInfo, standing } from './diplomacy'
+import { partyInfo, standing, giftWeight } from './diplomacy'
 import { goToWar, livingRivals, rivalView } from './between'
 import { warOn, warWith, beginWar, endWar, concedes, settleOccupations, besidePoints, captured, companyCut, goneIfLast } from './war'
 
@@ -672,6 +672,15 @@ export function strike(s: GameState, id: PartyId, deal: Deal, ctx: TurnContext, 
   const info = partyInfo(s, id)!
   const you = s.charters[0]
   const done: string[] = []
+  // any deal struck is the deal the goal asked for: two hundred tiles of map and twenty gold were not one,
+  // since nothing about them lasts, and the goal stood for twenty seven turns more (decision 354)
+  you.unlocked.dealt = true
+  // and one worth more to them than they would have said yes for is remembered for it, as a gift is: what
+  // was handed over past that, and not what was promised, which counts for itself while it is in force
+  let handed = 0
+  eachTerm(deal, (t, side) => { if (side !== 'ask' && (t.kind === 'gold' || t.kind === 'goods' || t.kind === 'maps')) handed += termWorth(s, id, t, side).gets })
+  const over = theirOffer ? 0 : giftWeight(s, id, Math.min(handed, w.gets - w.need))
+  if (over >= 1) { remember(s, id, 'generous', 'A deal better than they would have asked', over, C.diplomacy.gift.turns, 'gift'); record(s, id).gifts.push(s.turn) }
   const hb = handedBack(s, id, deal)
   const handedBackNames = [...hb.toYou.map(st => `${st.name} comes back to you`), ...hb.toThem.map(st => `${st.name} goes back to them`)]
   eachTerm(deal, (t, side) => {

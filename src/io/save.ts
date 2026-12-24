@@ -41,6 +41,8 @@ export interface SaveState {
   /** The ship overhead, and how many people have each face. Absent in saves from before 24 December 2026. */
   ship?: GameState['ship']
   people?: GameState['people']
+  /** Who has put their name down for a passage. Absent in saves from before 25 December 2026. */
+  applicants?: GameState['applicants']
   /** The old places and what was done at each. Absent in saves from before 24 December 2026, which
    *  are given theirs on ground nobody has seen at the first action after loading. */
   finds?: GameState['finds']
@@ -99,6 +101,7 @@ export function toSave(s: GameState, now = Date.now()): SaveState {
     goals: s.goals,
     ship: s.ship,
     people: s.people,
+    applicants: s.applicants,
     finds: s.finds,
     savedAt: now,
   }
@@ -146,6 +149,7 @@ export function fromSave(save: SaveState, now = Date.now()): GameState {
     goals: save.goals,
     ship: save.ship,
     people: save.people,
+    applicants: save.applicants,
     finds: save.finds,
   }
   restoreFinds(s)

@@ -325,6 +325,35 @@ function soon(app: App, label: string, what: string, cls = ''): HTMLElement {
   return b
 }
 
+/** What can be done with another charter: an offer, a gift, an agent, and war or peace. */
+function partyActs(app: App, s: GameState, id: PartyId): HTMLElement {
+  const problem = giftProblem(s, id)
+  const hasAgent = recordOf(s, id).agent !== null
+  const agentTerm = { kind: 'agent' as const }
+  const agentWhy = termProblem(s, id, agentTerm, 'give')
+  return h('div', { class: 'party-acts' },
+    C.flags.diplomacyTable ? button('Make an offer', () => app.openTable(id), 'primary') : soon(app, 'Make an offer', 'Making an offer'),
+    button('Send a gift', () => { if (problem) app.toast(problem); else app.open({ kind: 'gift', party: id }) }, C.flags.diplomacyTable ? '' : 'primary'),
+    !C.flags.diplomacyTable || !C.flags.diplomacyAgents ? soon(app, 'Place an agent', 'Placing an agent with a charter')
+      : hasAgent ? button('Call your agent home', () => { const a = agreementsWith(s, id).find(x => x.term === 'agent'); if (a) app.dispatch({ t: 'endAgreement', agreement: a.id }, 'Your agent is coming home') })
+      : button('Place an agent', () => { if (agentWhy) app.toast(agentWhy); else app.openTable(id, { give: [...draftFor(id).give.filter(x => x.kind !== 'agent'), agentTerm], ask: draftFor(id).ask, both: draftFor(id).both }) }),
+    !C.flags.diplomacyWar ? soon(app, 'Declare war', 'Declaring war with an aim', 'danger')
+      : s.charters[partyOf(id).n].relation === 'war' ? button('Offer peace', () => app.openTable(id, { give: [], ask: [], both: [{ kind: 'truce' }] }))
+      : button('Declare war', () => { const why = declareProblem(s, id); if (why) app.toast(why); else app.open({ kind: 'war', party: id }) }, 'danger'))
+}
+
+/** What was agreed with a party this turn, at the head of their sheet, in their speaker's voice: the table
+ *  shut on a deal well haggled for and nothing said it had gone through (decision 354). */
+function agreedNow(s: GameState, id: PartyId): HTMLElement | null {
+  const info = partyInfo(s, id)
+  if (!info) return null
+  const heads = [`${info.name} agreed: `, `You took ${info.name}'s offer: `]
+  const d = [...s.dispatch].reverse().find(x => x.turn === s.turn && x.kind === 'rival' && heads.some(t => x.text.startsWith(t)))
+  if (!d) return null
+  const what = d.text.slice(heads.find(t => d.text.startsWith(t))!.length)
+  return h('div', { class: 'agreed-box' }, icon('tick', 'tile'), h('div', {}, h('b', {}, '“Agreed.”'), h('span', {}, what.charAt(0).toUpperCase() + what.slice(1))))
+}
+
 /** A party's sheet, mockup 3: face, standing, the ledger, agreements in force, what it wants and
  *  lives by, and four actions. Gifts are here now; offers, agents and war arrive with their phases
  *  and show as not yet until then. A settlement of the Crew has its own sheet (the predecessor
@@ -349,6 +378,8 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
     panel.append(h('p', { class: 'muted' }, `${info.name} lost its last settlement on this coast on turn ${recordOf(s, id).gone}. Its ships and people have gone home, and there is no one here to deal with.`), ledgerSection(s, id))
     return panel
   }
+  const agreed = agreedNow(s, id)
+  if (agreed) panel.append(agreed)
   panel.append(standingMeter(s, id))
   // a war with them stands at the head of the sheet: what it is for, how it goes, and how to end it
   const war = info.kind === 'charter' && C.flags.diplomacyWar ? warSection(app, s, id) : null
@@ -363,6 +394,9 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
   // word from them that is waiting comes first: it has a deadline
   const word = C.flags.diplomacyTable ? waitingWord(app, s, id) : null
   if (word) panel.append(word)
+  // what can be done with them, before what there is to read about them: it stood at the foot of the sheet,
+  // half under the bar, and a tester thought it cut off (decision 354)
+  if (info.kind === 'charter') panel.append(partyActs(app, s, id))
   panel.append(goodFaithLine(s), ledgerSection(s, id))
   const report = agentSection(s, id)
   if (report) panel.append(report)
@@ -380,18 +414,6 @@ export function partySheet(app: App, s: GameState, id: PartyId): HTMLElement {
     if (s.company.demand) panel.append(button('Its demand', () => app.open({ kind: 'demand' }), 'primary'))
     return panel
   }
-  const hasAgent = recordOf(s, id).agent !== null
-  const agentTerm = { kind: 'agent' as const }
-  const agentWhy = termProblem(s, id, agentTerm, 'give')
-  panel.append(h('div', { class: 'party-acts' },
-    C.flags.diplomacyTable ? button('Make an offer', () => app.openTable(id), 'primary') : soon(app, 'Make an offer', 'Making an offer'),
-    button('Send a gift', () => { if (problem) app.toast(problem); else app.open({ kind: 'gift', party: id }) }, C.flags.diplomacyTable ? '' : 'primary'),
-    !C.flags.diplomacyTable || !C.flags.diplomacyAgents ? soon(app, 'Place an agent', 'Placing an agent with a charter')
-      : hasAgent ? button('Call your agent home', () => { const a = agreementsWith(s, id).find(x => x.term === 'agent'); if (a) app.dispatch({ t: 'endAgreement', agreement: a.id }, 'Your agent is coming home') })
-      : button('Place an agent', () => { if (agentWhy) app.toast(agentWhy); else app.openTable(id, { give: [...draftFor(id).give.filter(x => x.kind !== 'agent'), agentTerm], ask: draftFor(id).ask, both: draftFor(id).both }) }),
-    !C.flags.diplomacyWar ? soon(app, 'Declare war', 'Declaring war with an aim', 'danger')
-      : s.charters[partyOf(id).n].relation === 'war' ? button('Offer peace', () => app.openTable(id, { give: [], ask: [], both: [{ kind: 'truce' }] }))
-      : button('Declare war', () => { const why = declareProblem(s, id); if (why) app.toast(why); else app.open({ kind: 'war', party: id }) }, 'danger')))
   return panel
 }
 

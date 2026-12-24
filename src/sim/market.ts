@@ -184,7 +184,7 @@ export function cargoGood(s: GameState, st: Settlement): { good: GoodId; held: n
       const l = C.buildings.lines[line]
       return (l.input === g || l.secondInput === g) && st.buildings[line] > 0 && st.colonists.some(c => c.job.kind === 'building' && c.job.line === line)
     })
-    if (worked) continue
+    if (worked || inputSoon(st, g)) continue
     const made = st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)
     const held = g === 'horses' ? st.stock[g] - C.guide.cargoStud : st.stock[g]
     // grown here, or enough of it held to fill a hold: a handful that only came in, a little metal
@@ -248,6 +248,18 @@ export function isInputHere(st: Settlement, g: GoodId): boolean {
   return false
 }
 
+/** Whether a workshop that works a good is going up here, or is in the build order, and none stands yet:
+ *  what it will work is kept for it. The flax a tester had chosen not to sell, with the linen shop half
+ *  up, was sold for them two turns later by the standing orders, and offered to them again by the orange
+ *  button in between (decision 353). */
+export function inputSoon(st: Settlement, g: GoodId): boolean {
+  return [st.building?.id, ...st.buildQueue].some(id => {
+    if (!id || id.imported || st.buildings[id.line] > 0) return false
+    const l = C.buildings.lines[id.line]
+    return l.input === g || l.secondInput === g
+  })
+}
+
 /** How much of a good a settlement's standing orders would consign this turn with `stock` in store,
  *  good by good: a good's own rule where the player set one, else the settlement's; a hold holds,
  *  office or no office. The market step's own rule, so anything that looks ahead to it (the
@@ -260,7 +272,8 @@ export function standingSale(s: GameState, st: Settlement, g: GoodId, stock: num
   // keep twice the threshold of an input a building here needs. Horses are both capability and
   // cargo: a stud is kept at twice the threshold and the rest are sold, or a settlement whose
   // ground is pasture earns nothing (DECISIONS.md 151)
-  const keep = isInputHere(st, g) || g === 'horses' ? threshold * 2 : threshold
+  // and one a workshop going up here will work is all kept, but for what the store cannot hold
+  const keep = inputSoon(st, g) ? Math.max(threshold, storageCapacity(st) - C.market.standingLot) : isInputHere(st, g) || g === 'horses' ? threshold * 2 : threshold
   const surplus = stock - keep
   // enough above the threshold to be worth sending, or whatever is above it when the store is full
   // and the rest would spoil
@@ -357,6 +370,8 @@ export const marketSystem: System = {
         if (surplus > 0) {
           const r = consign(s, st, g, surplus, null, office, true)
           if (r.units > 0) {
+            // the first time anything is sold unasked is when the player is told that it is (353)
+            if (!s.charters[0].unlocked.soldItself) { s.charters[0].unlocked.soldItself = true; if (!s.settlements.some(x => x.owner === 0 && x.orders.reviewed)) st.conditions['reviewOrders'] = s.turn }
             // what the sale did to the price, and what it will pay: a machine that sells for the
             // player says exactly what a player's own consignment says, so the lesson is never missed
             const fell = r.first - r.last

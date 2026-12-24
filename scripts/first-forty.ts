@@ -154,6 +154,10 @@ function orangePlayer(seed: string, turns: number): Orange | null {
   for (let t = 0; t <= turns; t++) {
     for (let k = 0; k < 8; k++) {
       const mark = snapshot(s)
+      // past the opening the button is the goal's own step for a few turns, and one of those opens a
+      // neighbour's sheet and does nothing by itself: seen, and the turn ended (decision 357)
+      const step = nextStep(s, queue(s))
+      if (step.button?.does.kind === 'card' && !step.card?.choices.length) break
       const label = takeStep(s, queue(s), a => { tried(s, a as Action) })
       if (label === null) break
       out.presses++

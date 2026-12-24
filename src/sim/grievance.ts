@@ -30,7 +30,7 @@ export const SIGNATORIES: Signatory[] = [
 
 export function signatoryList(): Signatory[] { return SIGNATORIES }
 
-export function signatoryCost(n: number): number { return C.grievance.signatoryFirstCost + n * C.grievance.signatoryStep }
+export function signatoryCost(n: number): number { return n === 0 ? C.grievance.signatoryFirst : C.grievance.signatoryFirstCost + n * C.grievance.signatoryStep }
 
 /** Grievance a settlement gathers this turn. Two at the meeting house, each worth three, the press
  * multiplies, the bulletin multiplies more, capped per settlement. */

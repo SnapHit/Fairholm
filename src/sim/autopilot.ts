@@ -9,11 +9,12 @@
 // returns the choice and lets rivals.ts make it.
 
 import { C } from './constants'
-import type { GameState, Unit, TileGood, Settlement, QueueItem } from './state'
+import type { GameState, Unit, TileGood, Settlement, QueueItem, QueueChoice, Colonist, UnitOrder } from './state'
 import type { Action } from './actions'
 import type { System } from './turn'
 import { foundingProblem } from './settlement'
-import { tileOffers, tileYield, foodBalance, clerksRequired } from './labour'
+import { tileOffers, tileYield, foodBalance, clerksRequired, workerOutput } from './labour'
+import { TRADES, nameOf } from './people'
 import { neighbours8, isLand, isCoastal, sailingDistance, landingViable, dist } from './worldgen'
 import { findPath, enterCost } from './units'
 import { sightOf } from './fog'
@@ -138,7 +139,7 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
   const w = s.world.width, h = s.world.height
   const tiles = s.world.tiles
   const r = C.autopilot.settleRange
-  const found: { i: number; score: number }[] = []
+  const found: { i: number; score: number; marked: boolean }[] = []
   const own = opts.seen ? s.settlements.filter(st => st.owner === 0) : []
   const second = own.length === 1 ? own[0].tile : null
   for (let dz = -r.max; dz <= r.max; dz++) for (let dx = -r.max; dx <= r.max; dx++) {
@@ -152,6 +153,9 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
     // the player is shown only ground they have seen: marking a place in the fog would tell them
     // what lies under it
     if (opts.seen && !t.explored) continue
+    // nor on top of an old place that stands there: the ring for the second settlement was drawn over a
+    // wreck, with the field just marked for its crop three tiles the other way (decision 350)
+    if (opts.seen && (s.finds?.places ?? []).some(f => f.tile === i)) continue
     if (foundingProblem(s, i) !== null) continue
     if (s.settlements.some(st => st.owner > 0 && dist(w, st.tile, i) < C.autopilot.rivalClearance)) continue
     if (s.predecessors.some(p => p.territory.includes(i))) continue
@@ -162,9 +166,9 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
     // the goal asks for different ground, and the place marked used to be next door (decision 319)
     const other = second !== null && differs(s, second, i) ? C.autopilot.differentBonus : 0
     // and for the player, ground they marked at an old place, near enough to be worked from here
-    const marked = opts.seen && markedReach(s, i) ? C.guide.markedBonus : 0
-    const score = siteScore(s, i) + (isCoastal(w, h, tiles, i) ? C.autopilot.coastalSiteBonus : 0) - d - (t.explored ? 0 : C.autopilot.unseenSitePenalty) + other + marked
-    found.push({ i, score })
+    const marked = !!opts.seen && markedReach(s, i)
+    const score = siteScore(s, i) + (isCoastal(w, h, tiles, i) ? C.autopilot.coastalSiteBonus : 0) - d - (t.explored ? 0 : C.autopilot.unseenSitePenalty) + other + (marked ? C.guide.markedBonus : 0)
+    found.push({ i, score, marked })
   }
   // best first; equal scores keep the order of the scan, which is the order the settlers always took
   found.sort((a, b) => b.score - a.score)
@@ -173,7 +177,9 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
   // asked about first, and a place the map had marked was then one the game told the player off for.
   // Only where no ground in reach has forest is bare ground marked, and its card says so
   if (opts.seen) {
-    const wooded = found.filter(f => siteReport(s, f.i).forest > 0)
+    // (ground beside a place they marked will do without: another settlement makes the frame for it,
+    // decision 338, and it was marked to be built beside)
+    const wooded = found.filter(f => f.marked || siteReport(s, f.i).forest > 0)
     if (wooded.length) { found.length = 0; found.push(...wooded) }
   }
   const walker = opts.walk ? walkerAt(from.tile) : null
@@ -189,7 +195,7 @@ export function bestSites(s: GameState, from: Pick<Settlement, 'tile'>, n = 3, o
 
 /** Whether a settlement at a tile would have in reach ground the player marked at an old place. Read
  *  from the state as it is stored, since src/sim/finds.ts reads this file. */
-function markedReach(s: GameState, tile: number): boolean {
+export function markedReach(s: GameState, tile: number): boolean {
   return (s.finds?.places ?? []).some(f => f.done?.choice === 'mark' && f.tile !== tile && dist(s.world.width, f.tile, tile) <= 1)
 }
 
@@ -213,24 +219,58 @@ export function differs(s: GameState, homeTile: number, site: number): boolean {
   return false
 }
 
-/** Who a settlement could send out to found: someone idle past the clerks the ledger needs, else the
- *  one whose work is worth least, a body on food only where the settlement stays fed without them,
- *  and never a master. Only from a settlement of `C.founding.fromPeople` or more. -1 when nobody. */
-export function settlerFrom(s: GameState, st: Settlement): number {
-  if (st.colonists.length < C.founding.fromPeople) return -1
-  const idle = st.colonists.map((c, i) => c.job.kind === 'idle' ? i : -1).filter(i => i >= 0)
-  const clerks = clerksRequired(st.colonists.length)
-  if (idle.length > clerks) return idle[clerks]
+/** Everybody a settlement could send out to found, whoever is least missed first: someone idle past the
+ *  clerks the ledger needs, then by what their work is worth, a body on food only where the settlement
+ *  stays fed without them, and never a master, nor whoever is at school while there is anybody else.
+ *  Only from a settlement of `C.founding.fromPeople` or more. */
+export function settlersFrom(s: GameState, st: Settlement): number[] {
+  if (st.colonists.length < C.founding.fromPeople) return []
+  const spare = st.colonists.map((c, i) => c.job.kind === 'idle' ? i : -1).filter(i => i >= 0).slice(clerksRequired(st.colonists.length))
   const fed = foodBalance(s, st)
-  let pick = -1, pv = Infinity
+  const working: { i: number; v: number }[] = []
   st.colonists.forEach((c, i) => {
     if (c.standing === 'master' || c.job.kind === 'idle') return
     const makes = c.job.kind === 'tile' ? tileYield(s, c.job.tile, c.job.good, c) : 0
     if (c.job.kind === 'tile' && c.job.good === 'food' && fed - makes < 0) return
-    const v = c.job.kind === 'tile' ? makes * (c.job.good === 'food' ? 3 : 1) : 6
-    if (v < pv) { pv = v; pick = i }
+    working.push({ i, v: c.job.kind === 'tile' ? makes * (c.job.good === 'food' ? 3 : 1) : 6 })
   })
-  return pick
+  const all = [...spare, ...working.sort((a, b) => a.v - b.v).map(x => x.i)]
+  const others = all.filter(i => st.education?.colonist !== st.colonists[i].id)
+  return others.length ? others : all
+}
+
+/** Who a settlement can best spare to found: the first of those it could send. -1 when nobody. */
+export function settlerFrom(s: GameState, st: Settlement): number {
+  return settlersFrom(s, st)[0] ?? -1
+}
+
+/** What somebody does at a settlement now, as the end of a sentence: what is lost there if they go. */
+export function worksAs(s: GameState, c: Colonist): string {
+  if (c.job.kind === 'tile') return `makes ${tileYield(s, c.job.tile, c.job.good, c)} ${c.job.good} a turn here`
+  if (c.job.kind === 'building') {
+    const line = c.job.line, out = C.buildings.lines[line].output
+    return out ? `makes ${workerOutput(c, line)} ${out} a turn here` : line === 'school' ? 'teaches here' : line === 'meeting' ? 'sits in the meeting house here' : 'has work here'
+  }
+  return 'has nothing to do here'
+}
+
+/** Whoever is sent out is chosen by the player, by face, as whoever is woken is (decision 350): up to
+ *  three, the least missed first, each with what they were and what stops if they go. Both testers of
+ *  the last round were sent somebody they would have kept: "It picked Tilda to leave. I liked Tilda."
+ *  `first` is who goes first in the list, where the asking card has its own reason for one. */
+export function sendChoices(s: GameState, st: Settlement, opts: { first?: number; order?: UnitOrder } = {}): QueueChoice[] {
+  const could = settlersFrom(s, st)
+  const all = opts.first !== undefined && opts.first >= 0 ? [opts.first, ...could.filter(i => i !== opts.first)] : could
+  return all.slice(0, C.founding.offered).map(i => {
+    const c = st.colonists[i]
+    const does = worksAs(s, c)
+    return {
+      label: `Send ${nameOf(c)}`,
+      hint: `${c.trade && C.flags.people ? `Was ${TRADES[c.trade].was}, and ${does}` : `${does[0].toUpperCase()}${does.slice(1)}`}.`,
+      face: c.face,
+      action: { t: 'equip', settlement: st.id, colonist: i, as: 'colonist', ...(opts.order ? { order: opts.order } : {}) },
+    }
+  })
 }
 
 /** Where a settlement could found a new one: the opportunity card, on the biggest settlement that can
@@ -249,8 +289,7 @@ export function foundingChances(s: GameState): QueueItem[] {
   if (own.some(x => s.turn - x.founded < C.queue.reviewOrdersAfter)) return []
   const w = s.world.width
   for (const st of own.slice().sort((a, b) => b.colonists.length - a.colonists.length)) {
-    const who = settlerFrom(s, st)
-    if (who < 0) continue
+    if (settlerFrom(s, st) < 0) continue
     // bare ground only where there is nowhere left near by to look for some with forest (decision 335)
     const site = woodedSite(s, st) ?? (bareWillDo(s, st) ? bestSites(s, st, 1, { walk: true, seen: true })[0] : undefined)
     const explain = 'A colonist sent out walks to new ground and founds a settlement there. Ground of another kind grows what this one cannot.'
@@ -258,28 +297,36 @@ export function foundingChances(s: GameState): QueueItem[] {
       const d = dist(w, st.tile, site)
       return [{
         key: `canFound:${st.id}`, group: 'canFound', type: 5, title: `${st.name} can found a new settlement`,
-        body: `Someone can be spared, and ${siteReport(s, site).forest > 0 ? 'good ground' : 'the best ground in reach, which has no forest of its own,'} lies ${d} tiles ${compass(w, st.tile, site)}. Send them out, then hold one of the marked places and let go.`,
+        body: `Someone can be spared, and ${groundWords(s, site)} lies ${d} tiles ${compass(w, st.tile, site)}. Whoever you send stands on the map with it marked: hold it, and let go.`,
         explain, settlement: st.id, magnitude: 1, since: s.turn, opens: 'settlement',
-        choices: [{ label: 'Send someone out', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist' } }],
+        choices: sendChoices(s, st), step: { label: 'Choose who goes', choose: true },
       }]
     }
     // nothing fit seen yet: one goes out to look, and stops when they see some
     if (!canLookFrom(s, st.tile)) continue
     return [{
       key: `canFound:${st.id}`, group: 'canFound', type: 5, title: `${st.name} could found a new settlement`,
-      body: `Someone can be spared, but no other ground with forest to build with has been seen within a walk of ${st.name}. Send them out to look: they stop when they see some.`,
+      body: `Someone can be spared, but no other ground with forest to build with has been seen within a walk of ${st.name}. Whoever you send looks by themselves, and stops when they see some.`,
       explain, settlement: st.id, magnitude: 1, since: s.turn, opens: 'settlement',
-      choices: [{ label: 'Send someone out to look', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist', order: { kind: 'explore', until: 'site' } } }],
+      choices: sendChoices(s, st, { order: { kind: 'explore', until: 'site' } }), step: { label: 'Choose who goes to look', choose: true },
     }]
   }
   return []
+}
+
+/** What a place to found is called on a card: ground with forest is good ground; ground beside a place the
+ *  player marked is that; anything else is the best there is. */
+export function groundWords(s: GameState, site: number): string {
+  const near = (s.finds?.places ?? []).find(f => f.done?.choice === 'mark' && f.tile !== site && dist(s.world.width, f.tile, site) <= 1)
+  if (near) return `the ground beside the ${near.kind === 'adit' ? 'old adit' : 'old field'} you marked`
+  return siteReport(s, site).forest > 0 ? 'good ground' : 'the best ground in reach, which has no forest of its own,'
 }
 
 /** The best ground within a walk that the game would send somebody to: with forest in sight to build
  *  with. Undefined where none has been seen, when there may still be some to look for (decision 335). */
 export function woodedSite(s: GameState, from: Pick<Settlement, 'tile'>): number | undefined {
   const site = bestSites(s, from, 1, { walk: true, seen: true })[0]
-  return site !== undefined && siteReport(s, site).forest > 0 ? site : undefined
+  return site !== undefined && (siteReport(s, site).forest > 0 || markedReach(s, site)) ? site : undefined
 }
 
 /** Whether bare ground will have to do: none with forest has been seen within a walk, and there is
@@ -302,6 +349,18 @@ export function unseenLandNear(s: GameState, tile: number, r: number): boolean {
     if (!t.explored && isLand(t) && t.terrain !== 'mountain') return true
   }
   return false
+}
+
+/** The way a ship told to explore nearby would sail next, or null where there is no unseen water near home
+ *  it can get to: the one test for the order that sails it and for every card that offers it. The card
+ *  counted water it could see and not reach, so "Explore nearby" was offered, taken, and offered again
+ *  the turn after, having done nothing (decision 353). */
+export function sweepWay(s: GameState, u: Unit): number[] | null {
+  for (const to of nearbyFrontier(s, u).slice(0, C.orders.exploreNearTries)) {
+    const path = to === u.tile ? null : findPath(s, u, u.tile, to, 120)
+    if (path && path.length) return path
+  }
+  return null
 }
 
 /** Where a ship exploring nearby goes next (DECISIONS.md 200): known water within

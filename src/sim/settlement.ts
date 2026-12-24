@@ -134,6 +134,14 @@ export function previewFlows(s: GameState, st: Settlement): Flows {
   return { made, used, byLine, food }
 }
 
+/** What a settlement grows past what it eats, as the turn will reckon it: less for everyone where there
+ *  are more than it holds together, more with resolve. `foodBalance` (src/sim/labour.ts) counts the
+ *  ground alone, and until 25 December 2026 it was what the screen, the hunger card and the count for
+ *  waking somebody read: a crowded settlement said it was fed, and starved (decision 352). */
+export function foodFlow(s: GameState, st: Settlement): number {
+  return previewFlows(s, st).food - st.colonists.length * C.labour.eats
+}
+
 /** Which lines this settlement could add to its build order right now. */
 export function buildable(s: GameState, st: Settlement): BuildId[] {
   const out: BuildId[] = []
@@ -483,7 +491,7 @@ function consume(s: GameState, st: Settlement, food: number, ctx: TurnContext) {
         const lost = st.colonists.sort((a, b) => b.arrived - a.arrived)[0]
         st.colonists = st.colonists.filter(c => c !== lost)
         st.hunger = 0
-        ctx.log({ kind: 'loss', face: lost.face, text: `${st.name} lost ${lost.name ?? 'a colonist'} to hunger.`, why: 'Food eaten exceeded food grown for three turns and nothing was banked.', settlement: st.id })
+        ctx.log({ kind: 'loss', face: lost.face, text: `${lost.name ?? 'A colonist'} died of hunger at ${st.name}.`, why: 'More was eaten there than was grown for three turns running, and nothing was banked.', settlement: st.id })
       }
     }
   }
@@ -605,8 +613,6 @@ export const settlementSystem: System = {
       consume(s, st, food, ctx)
       grow(s, st, ctx)
       construct(s, st, ctx)
-      if (!st.orders.reviewed && s.turn - st.founded >= C.queue.reviewOrdersAfter && s.settlements.filter(x => x.owner === 0).length > 1) st.conditions['reviewOrders'] = st.conditions['reviewOrders'] ?? s.turn
-      else delete st.conditions['reviewOrders']
       // what is not working here, hunger, spoilage, the build order, idleness and the rest, is read
       // from the state as it stands by src/sim/problems.ts, which also notes since when
     }
@@ -616,11 +622,17 @@ export const settlementSystem: System = {
     for (const st of s.settlements) {
       if (st.owner !== 0) continue
       const c = st.conditions
-      if (c.reviewOrders !== undefined) out.push({
-        key: `reviewOrders:${st.id}`, group: 'reviewOrders', type: 5, title: `What ${st.name} does by itself`,
+      // said once a game, the turn after something is first sold unasked, with the other way of it to
+      // choose. It came ten turns later, once for every settlement, under a title that said nothing and
+      // with only "Carry on like that" to press (decision 353)
+      if (c.reviewOrders !== undefined && !st.orders.reviewed) out.push({
+        key: `reviewOrders:${st.id}`, group: 'reviewOrders', type: 5, title: `${st.name} sells what it can spare by itself`, short: 'Selling by itself',
         body: `Every turn, without being asked: ${ordersWords(s, st)}. These are its standing orders, and you can change them whenever you like.`, settlement: st.id, magnitude: 1, since: c.reviewOrders, opens: 'orders',
-        choices: [{ label: 'Carry on like that', action: { t: 'reviewOrders', settlement: st.id } }],
-        explain: 'A settlement inside its standing orders never asks you anything. It surfaces only when an order cannot be met.',
+        choices: [
+          { label: 'Let it go on selling', hint: 'Gold comes in without you, and the store never fills and spoils.', action: { t: 'reviewOrders', settlement: st.id } },
+          { label: 'Keep everything instead', hint: 'Nothing leaves until you send it yourself.', action: { t: 'reviewOrders', settlement: st.id, hold: true } },
+        ],
+        step: { label: 'Choose what it does', choose: true },
       })
       if (c.growthAsk !== undefined) out.push({
         key: `growthAsk:${st.id}`, group: 'growthAsk', type: 5, title: `${st.name} has a new colonist`,

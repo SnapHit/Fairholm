@@ -25,21 +25,21 @@
 // tests/problems.test.ts.
 
 import type { GameState, Settlement, Colonist, Job, GoodId, TileGood, BuildingLine, BuildId, QueueItem, QueueChoice, Unit } from './state'
-import { firstName } from './people'
+import { firstName, nameOf as personName, tradeHelps } from './people'
 import { GOODS, BUILDING_LINES } from './state'
 import type { System } from './turn'
 import { C, difficultyOf } from './constants'
-import { tileYield, workableTiles, workerOutput, buildingWorkers, foodBalance, clerksRequired, defaultJob } from './labour'
+import { tileYield, workableTiles, workerOutput, buildingWorkers, clerksRequired, defaultJob } from './labour'
 import {
   previewFlows, storageCapacity, surplusRuleFor, canStart, buildingName, effectiveTier, outputModifier,
   isCoastalSettlement, buildable, crowded, frameAsked, frameShort, type Flows,
 } from './settlement'
 import { canConsign, isEmbargoed, heldAbove, dumpedGoods, buyPrice, standingSale, isInputHere, ordersSell } from './market'
-import { shipRuleState, shipsUnder, frameComing, roadTurns } from './orders'
+import { shipRuleState, shipsUnder, frameComing, roadTurns, feederFor, foodComing } from './orders'
 import { offerRuleState, MANUFACTURED } from './predecessors'
 import { isLand, dist } from './worldgen'
 import { isHull, isIrregular } from './units'
-import { bestSites, compass, unseenLandNear, settlerFrom } from './autopilot'
+import { bestSites, compass, unseenLandNear, settlerFrom, sendChoices, groundWords } from './autopilot'
 import { diplomacyOf, priceFloor } from './ledger'
 import { partyInfo } from './diplomacy'
 import { makeGoodPlan } from './table'
@@ -64,7 +64,7 @@ export interface Problem extends Omit<QueueItem, 'since'> {
 /** The groups a settlement's problems come in, whose since-when the turn notes in its conditions. */
 export const SETTLEMENT_PROBLEMS = [
   'hunger', 'spoilage', 'buildStalled', 'buildBlocked', 'buildEmpty', 'inputWasted', 'workerWasted',
-  'idle', 'crowded', 'masterMisplaced', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'schoolEmpty', 'machineStarved',
+  'idle', 'crowded', 'masterMisplaced', 'shopEmpty', 'schoolStalled', 'schoolFutile', 'schoolIdle', 'schoolEmpty', 'machineStarved',
   'purposeLost', 'orderUnsat', 'orderBlocked',
   // war and conquest (build brief "diplomacy and conquest", section 8)
   'garrison', 'empty', 'held',
@@ -97,6 +97,14 @@ function specialityWords(sp: TileGood | BuildingLine): string {
 /** What to call somebody on a button: their name, or "someone" where they have none. */
 function who(c: Colonist): string {
   return C.flags.people && c.name ? firstName(c) : 'someone'
+}
+
+/** The button that puts somebody in a workshop, by name: "Staff the linen shop" took somebody from other
+ *  work and never said whom, and a word like staff was one more to learn (decision 351). */
+function putIn(st: Settlement, line: BuildingLine, c: Colonist): string {
+  const said = `Put ${who(c)} in the ${nameOf(st, line)}`
+  const makes = C.buildings.lines[line].output
+  return said.length <= C.guide.buttonChars || !makes ? said : `Put ${who(c)} to making ${makes}`
 }
 
 /** What a colonist does now, for the end of a sentence naming them. */
@@ -161,7 +169,7 @@ function look(s: GameState, st: Settlement, dumping: Set<GoodId>): Look {
     if (tile.worked !== null && tile.worked !== st.id) return false
     return !st.colonists.some(c => c.job.kind === 'tile' && c.job.tile === t)
   })
-  return { st, flows, cap: capacity, fb: foodBalance(s, st), mod: outputModifier(s, st), after, sale, spoils, dumped, free }
+  return { st, flows, cap: capacity, fb: flows.food - st.colonists.length * C.labour.eats, mod: outputModifier(s, st), after, sale, spoils, dumped, free }
 }
 
 /** The best free tile for a good, for a worker or for anyone. */
@@ -198,12 +206,23 @@ function makesNow(s: GameState, lk: Look, c: Colonist): number {
 
 interface Spare { index: number; colonist: Colonist; words: string; gives: number }
 
+/** A workshop here with something to work and nobody in it, by its name: somebody is wanted there. */
+function emptyShop(s: GameState, st: Settlement): string | null {
+  for (const [g, line] of Object.entries(REFINES) as [GoodId, BuildingLine][]) {
+    if (st.buildings[line] === 0 || buildingWorkers(st, line) > 0) continue
+    if (st.stock[g] >= C.labour.baseBuildingOutput || st.colonists.some(c => c.job.kind === 'tile' && c.job.good === g)) return nameOf(st, line)
+  }
+  return null
+}
+
 /** Who could be moved to a job at least cost: someone idle past the clerks the ledger needs, then
  *  someone working for nothing, then someone making a good this settlement is letting go (selling
  *  by standing order, dumping or spoiling), or, for a building, the input it works where enough is
  *  held for some turns of it, then someone on food where the settlement stays fed without them. For
  *  food itself, anyone not already on it. The one who would make the most there, then the one who
- *  makes least now. Null when nobody is spare. */
+ *  makes least now. Last of all whoever is at their own trade, and after them whoever the player put
+ *  where they are by hand: a tester's joiner, carried to the carpenter's shop, was the one taken out of
+ *  it for the next workshop, and nothing said so (decision 351). Null when nobody is spare. */
 function spareFor(s: GameState, lk: Look, job: Job, exclude: number[] = []): Spare | null {
   const st = lk.st
   const idle = st.colonists.filter(c => c.job.kind === 'idle').length
@@ -213,6 +232,8 @@ function spareFor(s: GameState, lk: Look, job: Job, exclude: number[] = []): Spa
   const frameWaits = frameWanted(s, st) > 0
   st.colonists.forEach((c, i) => {
     if (exclude.includes(i)) return
+    const keeps = (c.job.kind === 'tile' && tradeHelps(c, c.job.good)) || (c.job.kind === 'building' && tradeHelps(c, c.job.line)) ? C.problems.tradeKeeps : 0
+    const placed = c.placed !== undefined && s.turn - c.placed < C.problems.placedFor ? C.problems.placedKeeps : 0
     if (c.job.kind === job.kind && (job.kind === 'building' ? c.job.kind === 'building' && c.job.line === job.line : c.job.kind === 'tile' && job.kind === 'tile' && c.job.tile === job.tile)) return
     const there = gives(s, lk, c, job)
     if (there <= 0) return
@@ -239,7 +260,7 @@ function spareFor(s: GameState, lk: Look, job: Job, exclude: number[] = []): Spa
       if (g === 'food') {
         if (forFood || lk.fb - now < 0) return
         score = 500
-        score += there * 10 - now
+        score += there * 10 - now - keeps - placed
         if (score > bestScore) { bestScore = score; best = { index: i, colonist: c, words: `${person(c)} ${doing(st, c)}`, gives: there } }
         return
       }
@@ -253,7 +274,7 @@ function spareFor(s: GameState, lk: Look, job: Job, exclude: number[] = []): Spa
       if (!forFood) return
       score = 100
     }
-    score += there * 10 - now
+    score += there * 10 - now - keeps - placed
     if (score > bestScore) { bestScore = score; best = { index: i, colonist: c, words: `${person(c)} ${doing(st, c)}`, gives: there } }
   })
   return best
@@ -611,10 +632,21 @@ function frameWanted(s: GameState, st: Settlement): number {
 function hunger(s: GameState, lk: Look, out: Problem[]) {
   const st = lk.st
   if (!(lk.fb < 0 && st.foodStore + lk.fb * 2 < 0)) return
+  // how long before somebody is lost to it, which the card never said: somebody who let it stand to see
+  // what hunger does lost one of two people, and found out from a line among the payments (decision 352)
+  const lasts = Math.floor(st.foodStore / -lk.fb)
+  const until = lasts + C.labour.starvationTurns - st.hunger
+  // fed by another settlement: quiet while what is on the road gets here before that
+  const coming = st.fedBy !== undefined ? foodComing(s, st) : null
+  if (coming && coming.turns < until) return
+  const from = st.fedBy === undefined ? feederFor(s, st) : null
+  // asked, and with nothing to send: a player who thinks this place is fed is told that it is not
+  const asked = st.fedBy !== undefined && !coming ? s.settlements[st.fedBy] : undefined
+  const road = from ? roadTurns(s, from, st) : 0
+  const feed: QueueChoice | null = from ? { label: `Have ${from.name} send food`, action: { t: 'askFood', settlement: st.id, from: from.id } } : null
   const eaten = st.colonists.length * C.labour.eats
   const tile = bestTile(s, lk, 'food')
   const sp = tile !== null ? spareFor(s, lk, { kind: 'tile', tile, good: 'food' }) : null
-  const turns = Math.floor(st.foodStore / -lk.fb)
   // with no free ground for food, someone on other ground that would grow food switches to it there
   // (decision 197)
   let swap: { index: number; tile: number; from: TileGood; gives: number } | null = null
@@ -627,12 +659,50 @@ function hunger(s: GameState, lk: Look, out: Problem[]) {
   const sw = swap as { index: number; tile: number; from: TileGood; gives: number } | null
   out.push({
     key: `hunger:${st.id}`, group: 'hunger', type: 1, title: `${st.name} is running short of food`,
-    body: `It eats ${eaten} a turn and grows ${lk.flows.food}${st.foodStore > 0 ? `, and its store lasts ${plural(turns, 'turn')}` : ', and its store is empty'}.${sp ? ` ${cap(sp.words)} could go to the best open ground and grow ${sp.gives} a turn.` : sw ? ` No open ground grows food, but the one on ${sw.from} could grow ${sw.gives} food a turn on the same ground.` : tile === null ? ' No open ground here grows food.' : ''}`,
+    body: `It eats ${eaten} a turn and grows ${lk.flows.food}${st.foodStore > 0 ? `, and its store lasts ${plural(lasts, 'turn')}` : ', and its store is empty'}.${st.colonists.length > 1 ? ` In ${plural(Math.max(1, until), 'turn')} somebody here dies of hunger.` : ''}${asked ? ` ${asked.name} was asked to send food, and has none to spare.` : ''}${from ? ` ${from.name} grows more than it eats and could send what is short, each turn it is: ${plural(road, 'turn')} on the road.` : ''}${sp ? ` ${cap(sp.words)} could go to the best open ground and grow ${sp.gives} a turn.` : sw ? ` No open ground grows food, but the one on ${sw.from} could grow ${sw.gives} food a turn on the same ground.` : tile === null ? ' No open ground here grows food.' : ''}`,
     explain: `Each person eats ${C.labour.eats === 1 ? 'one' : C.labour.eats} food a turn. Put more people on food tiles, or fewer on everything else.`,
     settlement: st.id, magnitude: st.colonists.length, opens: 'settlement', short: 'Running short of food', good: 'food',
-    choices: sp && tile !== null ? [{ label: `Put ${who(sp.colonist)} on food`, action: assign(st, sp.index, { kind: 'tile', tile, good: 'food' }) }]
-      : sw ? [{ label: `Switch one from ${sw.from} to food`, action: assign(st, sw.index, { kind: 'tile', tile: sw.tile, good: 'food' }) }] : [],
+    // food from another settlement first, where it gets here in time: it leaves everybody at the work they
+    // have, and a place that makes one thing well need not grow what it eats
+    choices: ((local: QueueChoice[]) => feed ? (road < until ? [feed, ...local] : [...local, feed]) : local)(
+      sp && tile !== null ? [{ label: `Put ${who(sp.colonist)} on food`, action: assign(st, sp.index, { kind: 'tile', tile, good: 'food' }) }]
+      : sw ? [{ label: `Switch one from ${sw.from} to food`, action: assign(st, sw.index, { kind: 'tile', tile: sw.tile, good: 'food' }) }] : []),
   })
+}
+
+/** A workshop standing empty beside the crop it works, once the settlement has found its feet: what is
+ *  grown there is sold or sent on as it grows. Somebody here who can be spared, or else somebody from a
+ *  bigger place, chosen by the player. A tester's flower field, the point of the second settlement, was
+ *  sold raw for fifteen turns past an empty still, and nothing said so (decision 352). An opportunity:
+ *  said twice, and then let be. */
+function shopEmpty(s: GameState, lk: Look, out: Problem[]) {
+  const st = lk.st
+  if (s.turn - st.founded < C.queue.reviewOrdersAfter) return
+  for (const [g, line] of Object.entries(REFINES) as [GoodId, BuildingLine][]) {
+    const def = C.buildings.lines[line]
+    const makes = def.output as GoodId
+    if (st.buildings[line] === 0 || buildingWorkers(st, line) > 0 || !C.market.goods[g].traded || !C.market.goods[makes].traded) continue
+    const made = (lk.flows.made as Record<string, number>)[g] ?? 0
+    if (made < C.labour.baseBuildingOutput && st.stock[g] < C.problems.inputTurns) continue
+    const name = nameOf(st, line)
+    const pays = (x: GoodId) => s.market.tables[0][x].price
+    if (pays(makes) <= pays(g)) continue
+    const sp = spareFor(s, lk, { kind: 'building', line })
+    // nobody here to spare: somebody from the nearest place big enough to send one
+    const from = sp ? null : s.settlements.filter(x => x.owner === 0 && x !== st && !x.occupied && settlerFrom(s, x) >= 0)
+      .sort((a, b) => dist(s.world.width, st.tile, a.tile) - dist(s.world.width, st.tile, b.tile))[0] ?? null
+    if (!sp && !from) continue
+    const send = from ? sendChoices(s, from, { order: { kind: 'goto', tile: st.tile, job: { kind: 'building', line } } }) : []
+    out.push({
+      key: `shopEmpty:${st.id}:${line}`, group: 'shopEmpty', type: 5, title: `The ${name} at ${st.name} stands empty`, short: 'Standing empty', line,
+      body: `${st.name} makes ${made > 0 ? `${made} ${g} a turn` : g}, and with nobody in the ${name} it is let go at ${pays(g)} each. As ${makes} it fetches ${pays(makes)}. ${sp ? `${cap(sp.words)} can best be spared for it.` : `Nobody there can be spared. Somebody from ${from!.name} could go and live there.`}`,
+      explain: 'What is made from a crop pays more than the crop, and its price falls more slowly.',
+      settlement: st.id, magnitude: 2, opens: 'settlement',
+      choices: sp ? [{ label: putIn(st, line, sp.colonist), action: assign(st, sp.index, { kind: 'building', line }) }] : send,
+      ...(sp ? {} : { step: { label: 'Choose who goes', choose: true } }),
+    })
+    return
+  }
 }
 
 function spoilage(s: GameState, lk: Look, out: Problem[]) {
@@ -649,7 +719,7 @@ function spoilage(s: GameState, lk: Look, out: Problem[]) {
     const bname = nameOf(st, use.line)
     const def = C.buildings.lines[use.line]
     root = ` ${buildingWorkers(st, use.line) === 0 ? `Nobody works the ${bname}` : `The ${bname} has room for one more`}, which turns ${g} into ${def.output === 'frame' ? 'frame' : def.output}: ${use.sp.words} could go there and make ${use.sp.gives} a turn.`
-    choices.push({ label: `Staff the ${bname}`, action: assign(st, use.sp.index, { kind: 'building', line: use.line }) })
+    choices.push({ label: putIn(st, use.line, use.sp.colonist), action: assign(st, use.sp.index, { kind: 'building', line: use.line }) })
     line = use.line
     break
   }
@@ -881,7 +951,7 @@ function buildStalled(s: GameState, lk: Look, out: Problem[]): boolean {
       why = `Nobody works the ${nameOf(st, 'carpenter')}, so no frame is made.${timber <= 0 ? ' There is no timber to make it from either.' : ''}`
       if (sp) {
         why += ` ${cap(sp.words)} could go there and make ${sp.gives} frame a turn.`
-        choices.push({ label: `Staff the ${nameOf(st, 'carpenter')}`, action: assign(st, sp.index, { kind: 'building', line: 'carpenter' }) })
+        choices.push({ label: putIn(st, 'carpenter', sp.colonist), action: assign(st, sp.index, { kind: 'building', line: 'carpenter' }) })
       } else if (!help) {
         // nobody spare: the move that costs least, and what it costs (decision 197)
         const lb = leastBad(s, lk, { kind: 'building', line: 'carpenter' })
@@ -948,7 +1018,7 @@ function buildStalled(s: GameState, lk: Look, out: Problem[]): boolean {
     }
     if (st.buildings.toolworks > 0 && buildingWorkers(st, 'toolworks') < C.labour.workersPerBuilding && st.stock.metal > 0) {
       const sp = spareFor(s, lk, { kind: 'building', line: 'toolworks' })
-      if (sp) { line = 'toolworks'; choices.push({ label: `Staff the ${nameOf(st, 'toolworks')}`, action: assign(st, sp.index, { kind: 'building', line: 'toolworks' }) }) }
+      if (sp) { line = 'toolworks'; choices.push({ label: putIn(st, 'toolworks', sp.colonist), action: assign(st, sp.index, { kind: 'building', line: 'toolworks' }) }) }
     }
   }
   // nothing can be done now: it can be left, and its card is quiet until something can be (decision
@@ -989,11 +1059,11 @@ function inputWasted(s: GameState, lk: Look, out: Problem[], frameStalled: boole
   const bname = nameOf(st, 'carpenter')
   out.push({
     key: `inputWasted:${st.id}`, group: 'inputWasted', type: 4,
-    title: `${st.name} sells timber while its ${buildingName(b.id).toLowerCase()} waits for frame`,
-    body: `Its orders send ${sold} timber away this turn. ${workers === 0 ? `Nobody works the ${bname}.` : `The ${bname} has room for one more.`} ${cap(sp.words)} could go there and make ${sp.gives} frame a turn from timber.`,
+    title: `${workers === 0 ? 'Nobody is' : 'More hands could be'} making frame at ${st.name}`,
+    body: `The ${buildingName(b.id).toLowerCase()} waits for frame, which the ${bname} makes from timber, and the timber is being sold: ${sold} this turn. ${cap(sp.words)} could go there and make ${sp.gives} frame a turn.`,
     explain: 'A good a building here works is worth more worked than sold raw, and nothing at all spoiled.',
     settlement: st.id, magnitude: 2, opens: 'settlement', short: workers === 0 ? 'Standing empty' : 'Room for one more', line: 'carpenter', good: 'timber',
-    choices: [{ label: `Staff the ${bname}`, action: assign(st, sp.index, { kind: 'building', line: 'carpenter' }) }],
+    choices: [{ label: putIn(st, 'carpenter', sp.colonist), action: assign(st, sp.index, { kind: 'building', line: 'carpenter' }) }],
   })
 }
 
@@ -1120,17 +1190,27 @@ function crowding(s: GameState, lk: Look, out: Problem[]) {
   const who = spare >= 0 ? spare : st.colonists.reduce((best, c, i) => c.standing !== 'master' && (best < 0 || c.arrived >= st.colonists[best].arrived) ? i : best, -1)
   const walking = s.units.some(u => u.owner === 0 && u.kind === 'colonist' && !!u.colonist)
   const site = who >= 0 && !walking ? bestSites(s, st, 1, { walk: true, seen: true })[0] : undefined
-  const other = s.settlements.filter(x => x.owner === 0 && x !== st && !x.occupied && !crowded(s, x, 1)).sort((a, b) => dist(w, st.tile, a.tile) - dist(w, st.tile, b.tile))[0]
+  // the nearest with a workshop standing empty for want of a hand first, since somebody is wanted there
+  const wants = (x: Settlement) => emptyShop(s, x) !== null ? 0 : 1
+  const other = s.settlements.filter(x => x.owner === 0 && x !== st && !x.occupied && !crowded(s, x, 1)).sort((a, b) => wants(a) - wants(b) || dist(w, st.tile, a.tile) - dist(w, st.tile, b.tile))[0]
+  // who goes is the player's to choose (decision 350), and so is where: to new ground, or to live at a
+  // place they have, which nobody was offered and one tester had to guess at
+  const there = other ? { kind: 'goto' as const, tile: other.tile } : undefined
+  const shop = other ? emptyShop(s, other) : null
   const choices: QueueChoice[] = who < 0 ? []
-    : site !== undefined ? [{ label: 'Send someone out to found', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist' } }]
-    : other ? [{ label: `Send someone to ${other.name}`, action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist', order: { kind: 'goto', tile: other.tile } } }]
+    : site !== undefined ? [
+      ...sendChoices(s, st, { first: who }),
+      ...(other ? [{ label: `Send somebody to ${other.name} instead`, hint: `${personName(st.colonists[who])} goes to live there. ${shop ? `Its ${shop} stands empty.` : `It has ${plural(other.colonists.length, 'person', 'people')}, and room for more.`}`, action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist', order: there } }] : []),
+    ]
+    : other ? sendChoices(s, st, { first: who, order: there })
     : []
-  const way = site !== undefined ? ` Good ground for a new settlement lies ${dist(w, st.tile, site)} tiles ${compass(w, st.tile, site)}.` : other && who >= 0 ? ` ${other.name} has room.` : ' Nowhere to send anybody has been seen yet: whoever goes exploring may find ground for a second place.'
+  const way = site !== undefined ? ` ${cap(groundWords(s, site))} for a new settlement lies ${dist(w, st.tile, site)} tiles ${compass(w, st.tile, site)}.` : other && who >= 0 ? ` ${other.name} has room${shop ? `, and its ${shop} stands empty` : ''}.` : ' Nowhere to send anybody has been seen yet: whoever goes exploring may find ground for a second place.'
   out.push({
-    key: `crowded:${st.id}`, group: 'crowded', type: 3, title: `${st.name} has more people than it holds together`, short: 'Too many people for one place',
+    key: `crowded:${st.id}`, group: 'crowded', type: 3, title: `${st.name} has more people than it holds together`, short: `Too many at ${st.name}`,
     body: `It has ${st.colonists.length}, and past ${limit} everyone here makes ${C.grievance.unresolvedPenalty} less a turn, until grievance gathered in the meeting house has given the place resolve, which is slow. Somebody sent to live elsewhere mends it at once.${way}`,
     explain: 'A place grows past what it holds together sooner than it gathers resolve. More settlements, not one great one, is how a charter grows.',
     settlement: st.id, magnitude: st.colonists.length - limit, opens: 'settlement', choices,
+    ...(choices.length ? { step: { label: 'Choose who goes', choose: true } } : {}),
   })
 }
 
@@ -1284,6 +1364,30 @@ export function firstBuildChoices(s: GameState, st: Settlement): { id: BuildId; 
   return out
 }
 
+/** The better buildings a settlement that has outgrown its first could put up, up to three (decision 357):
+ *  the second kind of a workshop somebody works in, what is made for sale first and the carpenter's shop
+ *  after it, where the tooling is held or the purse could buy it. Each with what it brings and takes, and
+ *  the turns at the frame made now. */
+export function betterChoices(s: GameState, st: Settlement): { id: BuildId; name: string; brings: string; turns: number; action: unknown }[] {
+  const lk = look(s, st, new Set())
+  const cost = C.buildings.costs[2]!
+  const short = Math.max(0, cost.tooling - st.stock.tooling)
+  const gold = short * buyPrice(s, 'tooling')
+  if (short > 0 && (!canConsign(s, st).ok || gold > s.charters[0].gold)) return []
+  if (!timberToBeHad(s, lk)) return []
+  const rate = Math.max(1, (lk.flows.made as Record<string, number>).frame ?? 0)
+  const turns = Math.max(1, Math.ceil((cost.frame - st.frame) / rate))
+  // not while there is a first building it would do well to have, nor where the frame for it is years off: it
+  // stood at "frame 14 of 80, 2 more a turn" with everything else a settlement wants behind it
+  if (turns > C.guide.betterWithin || suggestBuild(s, lk)?.id.tier === 1) return []
+  const taking = short > 0 ? ` Takes ${short} tooling more than you hold, ${gold} gold from the Company.` : ' You hold the tooling for it.'
+  return buildable(s, st)
+    .filter(b => b.tier === 2 && !b.imported && canStart(st, b).ok && !!C.buildings.lines[b.line].output && buildingWorkers(st, b.line) > 0)
+    .sort((a, b) => Number(a.line === 'carpenter') - Number(b.line === 'carpenter'))
+    .slice(0, C.guide.firstBuildings)
+    .map(id => ({ id, name: buildingName(id), brings: `Makes twice the ${C.buildings.lines[id.line].output} with the same people.${taking}`, turns, action: { t: 'setBuildOrder', settlement: st.id, queue: [id] } }))
+}
+
 /** Someone to put on food where a settlement grows less than it eats with a little to spare, as the
  *  hunger card would: for the goal that asks for it (src/sim/guide.ts). Null where nobody can go. */
 export function foodFix(s: GameState, st: Settlement): QueueChoice | null {
@@ -1296,7 +1400,7 @@ export function foodFix(s: GameState, st: Settlement): QueueChoice | null {
 /** A workshop here that would turn a crop the settlement grows or holds into something worth more,
  *  standing empty, and who could go in it without leaving it nothing to work; or, where there is no
  *  such workshop yet, the one to build. For the goal that asks for it. Null where neither can be. */
-export function refineFix(s: GameState, st: Settlement): { line: BuildingLine; input: GoodId; output: GoodId; choice: QueueChoice; build: boolean } | null {
+export function refineFix(s: GameState, st: Settlement): { line: BuildingLine; input: GoodId; output: GoodId; choice: QueueChoice; build: boolean; who?: string } | null {
   const lk = look(s, st, new Set())
   const made = lk.flows.made as Record<string, number>
   for (const [g, line] of Object.entries(REFINES) as [GoodId, BuildingLine][]) {
@@ -1307,7 +1411,7 @@ export function refineFix(s: GameState, st: Settlement): { line: BuildingLine; i
     if (st.buildings[line] > 0) {
       if (buildingWorkers(st, line) > 0) continue
       const sp = spareFor(s, lk, { kind: 'building', line })
-      if (sp) return { line, input: g, output: out, build: false, choice: { label: `Staff the ${nameOf(st, line)}`, action: assign(st, sp.index, { kind: 'building', line }) } }
+      if (sp) return { line, input: g, output: out, build: false, who: sp.words, choice: { label: putIn(st, line, sp.colonist), action: assign(st, sp.index, { kind: 'building', line }) } }
       continue
     }
     const id = buildable(s, st).find(b => b.line === line && !b.imported && canStart(st, b).ok)
@@ -1331,7 +1435,7 @@ export function toolingFix(s: GameState, st: Settlement): { title: string; body:
     if (st.buildings[line] > 0) {
       if (buildingWorkers(st, line) > 0) continue
       const sp = spareFor(s, lk, { kind: 'building', line })
-      if (sp) return { title: `${cap(g)} becomes ${out}`, body: `${why} The ${nameOf(st, line)} at ${st.name} stands empty. ${cap(sp.words)} can best be spared for it.`, build: false, choice: { label: `Staff the ${nameOf(st, line)}`, action: assign(st, sp.index, { kind: 'building', line }) } }
+      if (sp) return { title: `${cap(g)} becomes ${out}`, body: `${why} The ${nameOf(st, line)} at ${st.name} stands empty. ${cap(sp.words)} can best be spared for it.`, build: false, choice: { label: putIn(st, line, sp.colonist), action: assign(st, sp.index, { kind: 'building', line }) } }
       continue
     }
     const id = buildable(s, st).find(b => b.line === line && !b.imported && canStart(st, b).ok)
@@ -1627,7 +1731,7 @@ function dumping(s: GameState, looks: Look[], out: Problem[]) {
       const def = C.buildings.lines[use.line]
       const bname = nameOf(st, use.line)
       root = ` ${buildingWorkers(st, use.line) === 0 ? `Nobody at ${st.name} works the ${bname}` : `The ${bname} at ${st.name} has room for one more`}, which would turn it into ${def.output === 'frame' ? 'frame' : def.output}.`
-      fix = { label: `Staff the ${bname}`, action: assign(st, use.sp.index, { kind: 'building', line: use.line }) }
+      fix = { label: putIn(st, use.line, use.sp.colonist), action: assign(st, use.sp.index, { kind: 'building', line: use.line }) }
       at = st
       break
     }
@@ -1711,6 +1815,7 @@ function checks(s: GameState, lk: Look): Problem[] {
   idle(s, lk, out)
   crowding(s, lk, out)
   masterMisplaced(s, lk, out)
+  shopEmpty(s, lk, out)
   school(s, lk, out)
   machineStarved(s, lk, out)
   purposeLost(s, lk, out)
@@ -1922,6 +2027,6 @@ export const problemsSystem: System = {
 function toItem(p: Problem, since: number): QueueItem {
   return {
     key: p.key, group: p.group, type: p.type, title: p.title, body: p.body, explain: p.explain, settlement: p.settlement,
-    unit: p.unit, tile: p.tile, party: p.party, magnitude: p.magnitude, since, choices: p.choices, opens: p.opens, short: p.short,
+    unit: p.unit, tile: p.tile, party: p.party, magnitude: p.magnitude, since, choices: p.choices, opens: p.opens, short: p.short, step: p.step,
   }
 }

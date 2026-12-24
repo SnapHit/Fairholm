@@ -95,6 +95,9 @@ export interface Colonist {
   name?: string
   face?: number
   trade?: TradeId | null
+  /** The turn the player last put them where they are themselves, rather than a card's fix: whoever a
+   *  card asks to move is somebody else while there is anybody else (decision 351). */
+  placed?: number
 }
 
 /** What somebody did before they signed (src/sim/people.ts). */
@@ -214,6 +217,9 @@ export interface Settlement {
    *  shows what the player had built before what they were given (decision 341). */
   given?: BuildingLine
   lastBuilt?: BuildingLine
+  /** The settlement of the player's asked to send this one the food it is short of, each turn it is
+   *  (decision 352). */
+  fedBy?: number
   orders: StandingOrders
   grievance: number            // accumulated, for resolve
   resolve: number              // 0..1, stored so it can decay
@@ -263,7 +269,9 @@ export type UnitOrder =
   /** With `until: 'site'`, a colonist looking for ground: it explores until good ground for a
    *  settlement is seen within a walk, then stops for the player (DECISIONS.md 195). */
   | { kind: 'explore'; until?: 'site' }
-  | { kind: 'goto'; tile: number }
+  /** With `job`, somebody on their way to live at another settlement of the player's, for that work there
+   *  while it has a place free (decision 350). */
+  | { kind: 'goto'; tile: number; job?: Job }
   | { kind: 'garrison'; settlement: number }
   | { kind: 'patrol'; tiles: number[]; next: number }
   | { kind: 'haul'; stops: HaulStop[]; next: number; risk: 'avoid' | 'run' | 'escort'; empty?: number }
@@ -318,6 +326,7 @@ export interface Charter {
   gold: number
   word: number
   passages: number             // passages already brought
+  lastPassage?: number         // the turn one was last paid for in gold
   grievance: number            // national pool, spent on signatories
   grievanceTotal: number       // cumulative, scales the fleet
   signatories: number[]        // indices into the twelve, in order recruited
@@ -796,6 +805,9 @@ export interface GameState {
   /** How many people have been given each face so far, by the face's place in the table
    *  (src/sim/people.ts). Absent in a game saved before names, and counted when it is loaded. */
   people?: number[]
+  /** Who has put their name down at home for a passage paid in gold, for the player to choose from as
+   *  they chose who to wake (src/sim/ship.ts, 356). Absent until the purse can first pay for one. */
+  applicants?: Colonist[]
   /** Undo support: id of the last action applied this turn, for the dispatch. */
   actionsThisTurn: number
   /** Goods on the road between settlements under a surplus rule, orders.ts */

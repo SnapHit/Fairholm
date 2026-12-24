@@ -211,17 +211,22 @@ describe('turn loop pin', () => {
     // ten or more at a time, where they kept twenty and waited for twenty five (timber held 40 to 20,
     // gold 299 to 327, word 6.1 to 9.6, foodStore 64 to 57), and the timber never piles up to spoil,
     // which was a line in the dispatch most turns (dispatch 99 to 60). No formula moved
+    // Re-recorded on 25 December 2026 for DECISIONS.md 356: three people put their names down at home once
+    // the purse could pay a fare (nextId 13 to 16, and one more for the child below), and are named before
+    // whoever Word brings, who is therefore somebody else: a farmhand. There is food for a child to come
+    // of age by turn fifty (pop 4 to 5, foodStore 57 to 7, dispatch 60 to 61), and a little less to sell
+    // (gold 327 to 295, word 9.6 to 6, timber's price 1 to 2). No formula moved
     const s = landed('pin-seed')
     expect(s.turn).toBe(1)
     for (let i = 0; i < 50; i++) applyAction(s, { t: 'endTurn' })
     expect(aggregates(s)).toEqual({
-      turn: 51, pop: 4, settlements: 1, rivalSettlements: 3,
-      gold: 327, word: 9.6, passages: 1,
-      foodStore: 57, frame: 112,
+      turn: 51, pop: 5, settlements: 1, rivalSettlements: 3,
+      gold: 295, word: 6, passages: 1,
+      foodStore: 7, frame: 112,
       stock: { timber: 20, tooling: 8 },
-      prices: { timber: 1, tooling: 4, arms: 6, instruments: 14, linen: 10 },
-      charge: 0.08, units: 1, dispatch: 60, grievance: 0, fleet: 4,
-      nextId: 13, demand: null, embargoed: 0,
+      prices: { timber: 2, tooling: 4, arms: 6, instruments: 14, linen: 10 },
+      charge: 0.08, units: 1, dispatch: 61, grievance: 0, fleet: 4,
+      nextId: 17, demand: null, embargoed: 0,
     })
   })
 

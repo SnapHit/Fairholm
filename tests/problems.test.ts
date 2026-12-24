@@ -85,7 +85,7 @@ describe('a building that gets nothing to rise with is never silent', () => {
     expect(it, 'a stalled palisade has its card').toBeDefined()
     expect(it!.title).toMatch(/palisade at .* is getting no frame/)
     expect(it!.body).toMatch(/Nobody works the carpenter's shop/)
-    expect(it!.choices[0].label).toMatch(/Staff the carpenter's shop/)
+    expect(it!.choices[0].label).toMatch(/^Put \w+ in the carpenter's shop$/)
     // the fix is one tap, and the card goes the moment it is taken
     applyAction(s, it!.choices[0].action as never)
     expect(st.colonists.some(c => c.job.kind === 'building' && c.job.line === 'carpenter')).toBe(true)
@@ -116,7 +116,7 @@ describe('a building that gets nothing to rise with is never silent', () => {
     const it = card(s, 'dumping')
     expect(it).toBeDefined()
     expect(it!.body).toMatch(/Nobody at .* works the carpenter's shop/)
-    expect(it!.choices[0].label).toMatch(/Staff the carpenter's shop/)
+    expect(it!.choices[0].label).toMatch(/^Put \w+ in the carpenter's shop$/)
     expect(it!.choices[1].label).toMatch(/Hold timber everywhere/)
     // holding it everywhere ends the selling, and the card goes at once, before the price mends
     applyAction(s, it!.choices[1].action as never)
@@ -283,7 +283,7 @@ describe('losses this turn', () => {
     st.foodStore = 300
     const it = card(s, 'spoilage', st.id)
     expect(it).toBeDefined()
-    expect(it!.choices[0].label).toBe('Staff the linen shop')
+    expect(it!.choices[0].label).toMatch(/^Put \w+ in the linen shop$/)
     expect(it!.body).toMatch(/Nobody works the linen shop/)
     applyAction(s, it!.choices[0].action as never)
     expect(st.colonists.some(c => c.job.kind === 'building' && c.job.line === 'linenWorks')).toBe(true)
@@ -759,12 +759,12 @@ describe('advice that is still right a few turns later', () => {
     // what is held would last, but a handful held would be gone in a turn or two, and then nobody is
     st.stock[crop] = storageCapacity(st) + 10
     const full = card(s, 'spoilage', st.id)!
-    const staff = full.choices.find(c => /^Staff the/.test(c.label))
+    const staff = full.choices.find(c => /^Put \w+ in the/.test(c.label))
     expect(staff, 'with a full store the workshop can be staffed').toBeDefined()
     st.stock[crop] = 2
     st.foodStore = 0
     const all = items(s).flatMap(it => it.choices.map(c => c.label))
-    expect(all.filter(l => /^Staff the (dye|linen) shop/.test(l)), 'with a handful held nobody is moved off the crop into its workshop').toEqual([])
+    expect(all.filter(l => /^Put \w+ in the (dye|linen) shop/.test(l)), 'with a handful held nobody is moved off the crop into its workshop').toEqual([])
   })
 
   it('an empty carpenter\'s shop with little timber held and nobody cutting has the cutter offered first', () => {
@@ -782,10 +782,10 @@ describe('advice that is still right a few turns later', () => {
       if (freeTile(s, st, 'timber') === null || tileYield(s, st.tile, 'timber', null) > 0) continue
       const it = card(s, 'buildStalled', st.id)!
       expect(it.choices[0].label, seed).toMatch(/^Put \w+ on timber$/)
-      expect(it.choices[1].label, seed).toBe("Staff the carpenter's shop")
+      expect(it.choices[1].label, seed).toMatch(/^Put \w+ in the carpenter's shop$/)
       // both taken, the building rises and the card is gone, and stays gone
       applyAction(s, it.choices[0].action as never)
-      applyAction(s, card(s, 'buildStalled', st.id)!.choices.find(c => c.label === "Staff the carpenter's shop")!.action as never)
+      applyAction(s, card(s, 'buildStalled', st.id)!.choices.find(c => /^Put \w+ in the carpenter's shop$/.test(c.label))!.action as never)
       expect(card(s, 'buildStalled', st.id), seed).toBeUndefined()
       for (let t = 0; t < 4; t++) applyAction(s, { t: 'endTurn' })
       expect(card(s, 'buildStalled', st.id), seed).toBeUndefined()

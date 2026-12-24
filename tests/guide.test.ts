@@ -117,19 +117,26 @@ describe('the goal, the card and the button are one step', () => {
         if (does?.kind === 'act') expect(does.action, seed).toBe(step.card!.choices[0].action)
         // the button never moves a unit: where the step is a move it only shows where to hold
         if (does?.kind === 'act') expect((does.action as Action).t, seed).not.toBe('moveUnit')
-        if (!step.led) expect(step.button, `${seed}: after the opening the orange button is End turn`).toBeNull()
+        // after the opening it is End turn, but for the goal's own step while its card leads the queue, for
+        // the first turns it is asked (decision 357)
+        if (!step.led && step.button) {
+          expect(step.card!.key, `${seed}: after the opening only the goal at the top is the orange button's`).toBe(`goal:${step.goal.id}`)
+          expect(s.opportunitiesShown[step.card!.key] ?? 0, seed).toBeLessThan(C.guide.aimAsks)
+        }
       })
     }
   })
 
-  it('the opening is led until its goals are met, a second settlement the last of them, and then the bar is End turn\'s again', () => {
+  it('the opening is led until its goals are met, a second settlement the last of them, and then only the goal at the top has the button', () => {
     const s = createGame('handover', { size: 'small', difficulty: 'generous' }, 7)
     expect(led(s)).toBe(true)
     let handed = -1
     for (let t = 0; t < 60 && handed < 0; t++) { orangeTurn(s); if (!led(s)) handed = t }
     expect(handed).toBeGreaterThan(0)
     expect(mine(s).length).toBeGreaterThanOrEqual(2)
-    expect(nextStep(s, queue(s)).button).toBeNull()
+    const next = nextStep(s, queue(s))
+    expect(next.led).toBe(false)
+    if (next.button) expect(next.card!.key).toBe(`goal:${next.goal.id}`)
     // and there are goals still to come, which the line at the top takes up as each opens (the first
     // signatory waits for a dozen people now, so the line may be the charter's own for a while)
     expect(ladder(s).some(r => r.state !== 'met')).toBe(true)

@@ -14,11 +14,11 @@ import { seedRng, playRng, fork, next } from './rng'
 import { generateWorld, worldToState, describeSite, type World } from './worldgen'
 import { foundSettlement, foundingProblem, buildable, canStart, completeBuilding, syncWorkedTiles, isCoastalSettlement, storageCapacity, ordersWords, passageSettlement } from './settlement'
 import { consign, buyFromCompany, answerDemand, canConsign, buyPrice } from './market'
-import { makeColonist, defaultJob, workableTiles, tileYield, buildingWorkers, goldPassageCost, landingSettlement, tileOffers } from './labour'
+import { makeColonist, defaultJob, settleIn, workableTiles, tileYield, buildingWorkers, goldPassageCost, landingSettlement, tileOffers } from './labour'
 import { initMarket } from './market'
 import { runTurn, makeContext, pushDispatch } from './turn'
 import { SYSTEMS } from './systems'
-import { shipRuleState } from './orders'
+import { shipRuleState, sendFood, comeHome } from './orders'
 import { deriveQueue, noteUnresolved } from './queue'
 import { findPath, advance, makeUnit, equipCost, cargoCapacity, isHull, isAfloat, maxMoves } from './units'
 import { neighbours8, isLand } from './worldgen'
@@ -46,7 +46,9 @@ import { tradeLine } from './labour'
 import { noteFinds, answerFind, busyUntil } from './finds'
 
 export type Action =
-  | { t: 'assignWorker'; settlement: number; colonist: number; job: Job }
+  /** `hand` when the player put them there themselves, not a card: a card's fix leaves them there while
+   *  anybody else can be spared (decision 351). */
+  | { t: 'assignWorker'; settlement: number; colonist: number; job: Job; hand?: true }
   /** Two colonists of one settlement trade jobs, as one action: how a full workshop gets a better
    *  hand without a third place (a problem's fix, src/sim/problems.ts, DECISIONS.md 194). */
   | { t: 'swapWorkers'; settlement: number; a: number; b: number }
@@ -58,12 +60,13 @@ export type Action =
   /** A surplus rule for one good at one settlement, or at every settlement of the player's when
    *  `settlement` is -1; null clears it and the settlement's rule applies again. */
   | { t: 'setGoodRule'; settlement: number; good: GoodId; rule: GoodRule | null }
-  | { t: 'reviewOrders'; settlement: number }
+  | { t: 'reviewOrders'; settlement: number; hold?: true }
   | { t: 'renameSettlement'; settlement: number; name: string }
   | { t: 'consign'; settlement: number; good: GoodId; amount: number }
   | { t: 'buy'; settlement: number; good: GoodId; amount: number }
   | { t: 'buyImported'; settlement: number; line: BuildId['line'] }
-  | { t: 'buyPassage' }
+  /** `who` is one of those who have put their names down (src/sim/ship.ts); without it, whoever comes. */
+  | { t: 'buyPassage'; who?: number }
   /** Wake one of those asleep aboard the ship, by their number: they come down next turn. */
   | { t: 'wake'; sleeper: number }
   | { t: 'educate'; settlement: number; colonist: number }
@@ -109,6 +112,8 @@ export type Action =
    *  `staff` is somebody there who goes into its empty carpenter's shop to do it, and `cutter` somebody
    *  who goes to its forest for the timber; `buy` is timber bought there for it first. */
   | { t: 'askFrame'; settlement: number; from: number; build?: BuildId; staff?: number; cutter?: { colonist: number; tile: number }; buy?: number }
+  /** Have one settlement send another the food it is short of, each turn it is, or (null) stop it (352). */
+  | { t: 'askFood'; settlement: number; from: number | null }
   /** Answer the first meeting that is open, by the place of the answer among those it offers. */
   | { t: 'answerMeeting'; choice: number }
   /** Gold from the purse, or goods from a settlement's store or a unit's cargo, sent to a party. */
@@ -314,6 +319,8 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
         if (buildingWorkers(st, a.job.line) >= C.labour.workersPerBuilding && !(col.job.kind === 'building' && col.job.line === a.job.line)) throw new Error('building full')
       }
       col.job = a.job
+      if (a.hand && a.job.kind !== 'idle') col.placed = s.turn
+      else delete col.placed
       syncWorkedTiles(s)
       s.actionsThisTurn++
       return s
@@ -389,6 +396,18 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       s.actionsThisTurn++
       return s
     }
+    case 'askFood': {
+      const st = settlementOf(s, a.settlement)
+      if (a.from === null) { delete st.fedBy; s.actionsThisTurn++; return s }
+      const from = settlementOf(s, a.from)
+      if (from === st) throw new Error('It grows its own food.')
+      if (shipRuleState(s, from, st.id) !== 'ok') throw new Error('The way between them is not safe now.')
+      st.fedBy = from.id
+      // the first of it sets off at once
+      sendFood(s, st, ctx)
+      s.actionsThisTurn++
+      return s
+    }
     case 'setStandingOrder': {
       const st = settlementOf(s, a.settlement)
       if (a.rule === 'purpose') st.orders.purpose = a.value as Purpose | 'ask'
@@ -412,6 +431,7 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     case 'reviewOrders': {
       const st = settlementOf(s, a.settlement)
       st.orders.reviewed = true
+      if (a.hold) st.orders.surplus = { ...st.orders.surplus, destination: { kind: 'hold' } }
       delete st.conditions['reviewOrders']
       return s
     }
@@ -462,12 +482,15 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       if (ch.gold < cost) throw new Error('cannot afford')
       const dest = passageSettlement(s, landingSettlement(s))
       if (!dest) throw new Error('no settlement at the Landing')
+      const at = a.who !== undefined ? (s.applicants ?? []).findIndex(c => c.id === a.who) : -1
+      if (a.who !== undefined && at < 0) throw new Error('They are not on the list any more.')
       ch.gold -= cost
       ch.passages++
-      const col = makeColonist(s, 'debtor')
-      col.job = defaultJob(s, dest, col)
-      dest.colonists.push(col)
-      ctx.log({ kind: 'growth', face: col.face, text: `You paid ${cost} gold for a passage. ${C.flags.people ? nameOf(col) : 'A settler'} came ashore at ${dest.name}, owing the Company for the trip.${tradeLine(s, dest, col)}`, settlement: dest.id })
+      ch.lastPassage = s.turn
+      const col = at >= 0 ? s.applicants!.splice(at, 1)[0] : makeColonist(s, 'debtor')
+      col.arrived = s.turn
+      const room = settleIn(s, dest, col)
+      ctx.log({ kind: 'growth', face: col.face, text: `${C.flags.people ? nameOf(col) : 'A settler'} came ashore at ${dest.name} on the passage you paid for.${tradeLine(s, dest, col)}${room}`, settlement: dest.id })
       s.actionsThisTurn++
       return s
     }
@@ -505,6 +528,8 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       const u = unitOf(s, a.unit)
       const st = s.settlements.find(x => x.tile === u.tile && x.owner === 0)
       if (!st) throw new Error('must be at a settlement')
+      // somebody on foot has nothing to hand in: they take their place among the people there
+      if (u.kind === 'colonist' && u.colonist && !st.occupied) { comeHome(s, u, ctx); syncWorkedTiles(s); s.actionsThisTurn++; return s }
       // equipment returns to stock, the person returns to the roster
       const cost = equipCost(u.kind as LandKind)
       for (const g of Object.keys(cost) as GoodId[]) st.stock[g] += cost[g as keyof typeof cost] ?? 0
@@ -529,7 +554,8 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       delete u.since['idle']
       advance(s, u)
       if (u.path.length === 0) u.order = null
-      arriveAtSettlement(s, u)
+      // walked home, or to another of the player's settlements, in the one move: they live there now
+      if (u.tile === dest) { comeHome(s, u, ctx); syncWorkedTiles(s) }
       s.actionsThisTurn++
       return s
     }
@@ -872,19 +898,6 @@ function crossedLines(s: GameState, tile: number, name: string, ctx: TurnContext
     breakAgreement(s, a, `You founded ${name} inside the line`)
     ctx.log({ kind: 'rival', text: `${name} stands inside the line agreed with ${ch.name}. The line is broken, and your good faith is the worse for it.`, why: `Neither was to found within ${C.diplomacy.line.radius} tiles of the other's settlements. A broken agreement is remembered by its party for ${C.diplomacy.agreement.brokenTurns} turns, and by everyone through your good faith.`, tile })
   }
-}
-
-/** A unit arriving at one of the player's settlements joins it if it was sent there. */
-export function arriveAtSettlement(s: GameState, u: Unit) {
-  if (u.kind !== 'colonist' || !u.colonist) return
-  if (!u.order || u.order.kind !== 'goto') return
-  const st = s.settlements.find(x => x.tile === u.tile && x.owner === 0)
-  if (!st || u.path.length) return
-  if (u.order.tile !== u.tile) return
-  // a colonist walking home joins the roster
-  u.colonist.job = defaultJob(s, st)
-  st.colonists.push(u.colonist)
-  s.units = s.units.filter(x => x !== u)
 }
 
 export { lineCrossedAt }

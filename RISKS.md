@@ -197,6 +197,30 @@ Added with the finds (`DECISIONS.md` 323 to 333). In the order I would worry:
 - **A game loaded from before this phase gets what unexplored ground is left.** Late in a game that
   is a few finds in corners, and the first landing may be a long way from where anybody landed
 
+### After the opening (25 December 2026)
+
+Added with decisions 349 to 357. In the order I would worry:
+
+- **Nobody has played the second year since it was changed.** Both testers of phase 4 stopped wanting to at
+  turns 22 and 24; what they stumbled on is mended, and whether the next forty turns now pull anybody along
+  has been measured in goals and new things, not felt
+- **A goal that gives way may take the player's own plan with it.** Eight turns is a guess (`aimPatience`).
+  Somebody saving for a passage who sees the line change to something else may think it was cancelled. It
+  comes back when nothing else is left to do about anything
+- **Feeding one place from another can hide a mistake.** The hunger card is quiet while food is on the road,
+  so a village that will never feed itself looks well. Its own screen says whose food it is, and the card
+  says so if the feeder runs out
+- **`placed` is a claim about what the player meant.** Everybody they put somewhere is moved last for two
+  years. A player who arranges everybody by hand leaves the cards nobody they like to offer, and some will
+  say nobody can be spared
+- **The first name at 120 is cheap for a machine player too.** The pins and the pace table held, but the
+  consignment office comes sooner in every game, and with it the easy selling
+- **Applicants are people made before they are met.** Three stand in `GameState.applicants` for as long as
+  the purse can pay, and count among the faces given out, so the same face is less often met twice
+- **A walk home joins at once now** (`comeHome`, from `moveUnit`). It was meant to since the beginning, and the
+  code that did it could never run: the order it looked for had just been cleared. Anything that walks a
+  colonist on to a settlement's own tile for another reason would lose them into it
+
 ### The moments, which nobody has watched on a phone
 
 Added 25 December 2026 with the moments (340 to 348 in `DECISIONS.md`). In the order I would

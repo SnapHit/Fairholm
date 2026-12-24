@@ -169,12 +169,12 @@ const tapTest = await page.evaluate(async () => {
   a.scene.cam.view.zoom = 16; a.scene.cam.apply()
   a.scene.cam.view.selectedTile = null
   // and here too the tap is where only ground is: a boat, a name or a neighbour under it is chosen
-  // at any zoom, as it should be
+  // at any zoom, as it should be, and so is a name just beside it (BOARD_REACH in src/ui/theme.ts)
   let ox = 0, oy = 0
   for (const [dx, dz] of [[3, 3], [-3, 3], [3, -3], [-3, -3], [5, 0], [-5, 0], [0, 6], [6, 6], [-6, 6]]) {
     ;[ox, oy] = a.scene.cam.worldToScreen((st.tile % w) + dx + 0.5, Math.floor(st.tile / w) + dz + 0.5)
     const p = picking.pick(a.state, a.scene.cam, ox, oy, a.scene.unitPositions, pics, 44)
-    if (p.unit === null && p.settlement === null && p.predecessor === null && a.places.at(ox, oy) === null) break
+    if (p.unit === null && p.settlement === null && p.predecessor === null && a.places.at(ox, oy, 12) === null) break
   }
   a.tap(ox, oy)
   const overview = a.scene.cam.view.selectedTile === null

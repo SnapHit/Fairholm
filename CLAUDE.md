@@ -94,29 +94,38 @@ the same condition has one tap that does them all, with one undo (`bulkFix`, `fi
 is a card only while a ship with cargo is within its reach; otherwise a line in the dispatch (197).
 `tests/follower.test.ts` plays three worlds by the cards alone and must stay green (199): no tap may
 leave its card as it was, and the top card must lead somewhere on nine turns in ten.
+Food is reckoned by `foodFlow` in `src/sim/settlement.ts` and nowhere else; a settlement with food over can
+be asked to feed one that is short (`askFood`, 352), so none need grow all it eats.
 
 ## One next step
 
-One function decides the single most useful thing to do now, `nextStep` in `src/sim/guide.ts`, and
-the goal line at the top, the card the bar leads with and the orange button all read it (`DECISIONS.md`
-289 to 299). The goals are a ladder worked out from the state; only that a rung was met is stored.
-The goal the player is on is a card whose first choice is its step. While the opening is led, until
-the first nine goals are met, the orange button is that step and End turn stands beside it, plain;
-after it the orange button is End turn. **A step never moves a unit:** where it is a move, the button
-shows where to hold. A card that belongs to a later goal is held back (`holdsBack`); nothing lost, due
-or stuck ever is. With something else's card in the bar, what the button is about is said over it. A save
-marks the goals met by their place in `MARKS`: add a new one at its end, wherever it stands in the ladder. A new early card says which goal it belongs to there, and `tests/guide.test.ts` and
-`npx vite-node scripts/first-forty.ts` must hold.
+One function decides the single most useful thing to do now, `nextStep` in `src/sim/guide.ts`, and the goal
+line at the top, the card the bar leads with and the orange button all read it (`DECISIONS.md` 289 to 299).
+The goals are a ladder worked out from the state; only that a rung was met is stored. The goal the player is
+on is a card whose first choice is its step. While the opening is led, until the first nine goals are met,
+the orange button is that step and End turn stands beside it, plain; after it the orange button is End turn,
+but for the goal's own step while its card leads the queue, the first three turns it is asked. A goal let
+stand for eight turns gives way to the next (357). A card opened from the queue is taken by its own step
+(`stepOf`), never by End turn (349). **A step never moves a unit:** where it is a move, the button shows
+where to hold. A card that belongs to a later goal is held back (`holdsBack`); nothing lost, due or stuck
+ever is. With something else's card in the bar, what the button is about is said over it. A save marks the
+goals met by their place in `MARKS`: add a new one at its end, wherever it stands in the ladder. A new early
+card says which goal it belongs to there, and `tests/guide.test.ts` and `npx vite-node
+scripts/first-forty.ts` must hold.
 
 ## The ship overhead, and people
 
 The ship that brought the player stays twelve turns after the first founding (`src/sim/ship.ts`,
-`DECISIONS.md` 312 to 321). Until it leaves, what is consigned is paid at the end of the turn,
-food and timber as well, and its sleepers can be woken one at a time while the Landing grows food to
-spare: **the player chooses who**. Everybody is made by `makeColonist` in `src/sim/labour.ts`, and
-nowhere else, so everybody has a name, a face and a trade (`src/sim/people.ts`); a trade adds one at
-that work. A face is drawn by `facePicture` in `src/ui/faces.ts` and nowhere else, and never on the
-map. Every new field is optional and filled when an older save loads: `SCHEMA_VERSION` stays 2.
+`DECISIONS.md` 312 to 321). Until it leaves, what is consigned is paid at the end of the turn, food and
+timber as well, and its sleepers can be woken one at a time while the Landing grows food to spare: **the
+player chooses who**. Everybody is made by `makeColonist` in `src/sim/labour.ts`, and nowhere else, so
+everybody has a name, a face and a trade (`src/sim/people.ts`); a trade adds one at that work. A face is
+drawn by `facePicture` in `src/ui/faces.ts` and nowhere else, and never on the map; on a settlement's own
+screen everybody stands where they work as their own face, with their name (355). **It is the player who
+chooses people, by face, wherever somebody comes or goes:** who is woken, who is sent out, who comes for
+gold (350, 356). Whoever a card moves is named on it and in what is said after, and whoever the player put
+somewhere by hand is moved last (351). Every new field is optional and filled when an older save loads:
+`SCHEMA_VERSION` stays 2.
 
 ## Old places
 
@@ -145,7 +154,8 @@ in `C.feel.moments`, and `node scripts/moments.mjs` must hold. A thing with weig
 
 Turns end by themselves while nothing new needs the player (`src/ui/turns.ts`, `DECISIONS.md` 190):
 a quiet turn after the player acts, and every turn after one the player ends, until the queue holds
-something it did not, or something that grows worse each turn. Any touch stops a run. While the
+something it did not, or something that grows worse each turn. Any touch stops a run, and so do the ship's
+leaving and anybody's death, which has a sheet of its own (349, 352). While the
 opening is led a quiet turn waits for the player, and a run lasts only while somebody is on the way
 somewhere and no next step waits (296). Rigs drive
 their own turns; the runner stays off under automation unless a check sets `turns.allowInRigs`.

@@ -696,6 +696,10 @@ p { margin: var(--space-3) 0; }
 .figs.foot > span { display: inline-flex; align-items: center; gap: var(--space-2); }
 /* the resume card: the season leads the date, each line its kind's icon */
 .screen .when { display: flex; align-items: center; gap: var(--space-3); }
+.faces-row { display: inline-flex; flex: none; margin-right: var(--space-2); }
+.faces-row .face + .face { margin-left: calc(var(--row-face) * -0.3); }
+.lost-head { display: flex; align-items: center; gap: var(--space-6); margin-bottom: var(--space-5); }
+.lost-head .h { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--display-tracking); font-size: var(--head-sheet); line-height: 1.2; }
 .screen .line.led { display: flex; justify-content: flex-start; align-items: center; gap: var(--space-3); }
 
 /* while a move is drawn the sheet keeps what it said before it, and nothing on it can be pressed */
@@ -1094,6 +1098,9 @@ input[type=text] {
   position: absolute; left: 0; top: 0;
   transform: translate(calc(-1 * var(--ax)), calc(-1 * var(--ay)));
 }
+/* somebody by their face: head and shoulders standing where their feet would be */
+.stand.faced .face.figure { transform: translate(-50%, -100%); max-width: none; }
+.stand.faced .bust { width: var(--fig-h); height: var(--fig-h); transform: translate(-50%, -100%); fill: var(--ink); overflow: visible; }
 .stand .foot-shadow {
   position: absolute; display: block;
   width: calc(var(--fig-h) * var(--foot-w)); height: calc(var(--fig-h) * var(--foot-h));
@@ -1119,7 +1126,7 @@ input[type=text] {
   transform: scale(1.6);
 }
 /* a place nobody fills: the figure's own outline, faint */
-.stand.empty .figure { filter: brightness(0) invert(1); opacity: 0.2; }
+.stand.empty .figure { opacity: 0.22; }
 /* a figure just sent somewhere settles in, once */
 .stand.settle { animation: settle var(--settle-ms) var(--ease) both; }
 @keyframes settle {
@@ -1143,6 +1150,13 @@ input[type=text] {
 /* on the ring each tile is a container, so a figure is a share of its tile at any size */
 .st-ring .tile { container-type: size; }
 .st-ring .tile .stand { left: var(--ring-feet-x); top: var(--ring-feet-y); }
+/* somebody by their face, with their name under them */
+.st-ring .tile .stand.faced { left: var(--ring-face-x); top: var(--ring-face-y); }
+.st-ring .who-name {
+  position: absolute; left: var(--ring-face-x); top: var(--ring-face-y); transform: translateX(-50%); margin-top: -0.1rem;
+  font-size: var(--text-micro); line-height: 1.25; font-weight: var(--weight-strong); color: var(--ink); text-shadow: var(--shadow-text);
+  white-space: nowrap; pointer-events: none;
+}
 /* what a tile makes, in its top right corner, clear of the figure standing below */
 .st-ring .pills {
   position: absolute; right: var(--space-3); top: var(--space-3); z-index: 1;
@@ -1614,13 +1628,14 @@ button.term-row.pick:active { filter: brightness(1.1); }
 .road-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-5); }
 .road-acts .btn { min-height: var(--tap-min); }
 .road-acts .btn.wont { opacity: var(--gated); }
-.hoard-box, .struck-box { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-4); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--surface-raised); }
-.hoard-box svg, .struck-box svg { flex: none; }
-.hoard-box > div, .struck-box > div { display: flex; flex-direction: column; min-width: 0; }
+.hoard-box, .struck-box, .agreed-box { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-4); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--surface-raised); }
+.hoard-box svg, .struck-box svg, .agreed-box svg { flex: none; }
+.hoard-box > div, .struck-box > div, .agreed-box > div { display: flex; flex-direction: column; min-width: 0; }
 .hoard-box b { color: var(--company); font-size: var(--text-lead); line-height: var(--leading-tight); }
-.hoard-box span, .struck-box span { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
+.hoard-box span, .struck-box span, .agreed-box span { color: var(--ink-dim); font-size: var(--text-small); margin-top: var(--space-1); }
 .struck-box { border-left: var(--line-accent) solid var(--road-take); }
-.struck-box b { font-weight: var(--weight-medium); font-size: var(--text-body); line-height: 1.35; }
+.agreed-box { border-left: var(--line-accent) solid var(--gain); }
+.struck-box b, .agreed-box b { font-weight: var(--weight-medium); font-size: var(--text-body); line-height: 1.35; }
 .crew-offer .says { margin-top: var(--space-3); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--says-surface); font-size: var(--text-body); line-height: 1.35; }
 .crew-offer .section { margin: var(--space-5) 0 var(--space-4); }
 .crew-offer .temper { color: var(--ink-dim); font-size: var(--text-small); margin: var(--space-3) 0 0; }

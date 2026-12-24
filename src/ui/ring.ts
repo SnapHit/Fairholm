@@ -16,6 +16,7 @@
 
 import type { GameState, Settlement, Colonist } from '../sim/state'
 import { neighbours8 } from '../sim/worldgen'
+import { firstName } from '../sim/people'
 import type { TileLook } from '../render/tiles'
 import { RING_PICTURE } from '../render/look'
 import { piecesFor, pieceCount, wharfPiece } from '../render/sprites'
@@ -145,6 +146,8 @@ export function tileFigures(app: App, s: GameState, st: Settlement, settling: (c
     if (cell.worker) {
       const c = cell.worker.colonist
       el.append(carryable(app, st.id, cell.worker.index, settled(standingFigure(c, 'var(--ring-figure)'), settling(c))))
+      // and by name, as they are spoken of everywhere else (decision 355)
+      if (c.name) el.append(h('span', { class: 'who-name', 'aria-hidden': 'true' }, firstName(c)))
       el.append(h('span', { class: 'pills' }, yieldPill(cell.worker.yield, cell.worker.good)))
     } else if (cell.available && cell.best) {
       el.append(h('span', { class: 'pills' }, yieldPill(cell.best.yield, cell.best.good, true)))
@@ -162,7 +165,7 @@ export function settled(stand: HTMLElement, ms: number | null): HTMLElement {
 
 /** A tile in words, for a reader that cannot see the picture. */
 function tileLabel(cell: RingCell): string {
-  if (cell.worker) return `${cell.words}. Worked for ${cell.worker.yield} ${goodWord(cell.worker.good).toLowerCase()} by a colonist, standing ${standingWords(cell.worker.colonist)}.`
+  if (cell.worker) return `${cell.words}. Worked for ${cell.worker.yield} ${goodWord(cell.worker.good).toLowerCase()} by ${cell.worker.colonist.name ?? 'a colonist'}, standing ${standingWords(cell.worker.colonist)}.`
   if (cell.centre) return `${cell.words}. The settlement.`
   if (cell.available && cell.best) return `${cell.words}. Could make ${cell.best.yield} ${goodWord(cell.best.good).toLowerCase()}.`
   return `${cell.words}. ${cell.reason ?? ''}`

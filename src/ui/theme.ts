@@ -15,6 +15,8 @@ import { GRID, hexRgb } from '../render/look'
  *  longer stops it firing by accident without making the player wait in the dark, because the ring
  *  fills under the finger from the first frame. Tune here. */
 export const HOLD_MS = 450
+/** The hold's timer later than this is the page having been busy: whatever the finger has done since goes first. */
+export const HOLD_LATE_MS = 60
 
 /** A horizontal drag on the ring this far, with little vertical movement, changes settlement. */
 export const SWIPE_PX = 56
@@ -140,6 +142,8 @@ export const BAR_TITLE_CHARS = 30
 /** Where the board with a place's name hangs, in tiles from the top of the place's own tile: just under
  *  its buildings (src/ui/places.ts). */
 export const PLACE_BOARD_Z = 0.94
+/** How far beside a place's board a tap is still a tap on it, where no picture is under the finger. */
+export const BOARD_REACH = 10
 
 /** How far the toast keeps from the sheet it sits above, and from the edges of the map beside a
  *  sheet with the phone held sideways (decision 273). */
@@ -470,6 +474,10 @@ export const TOKENS: Record<string, string> = {
   '--hero-face': '5.5rem',
   '--choice-face': '4.5rem',
   '--toast-face': '3.25rem',
+  // a face at the head of a line, and one standing on the settlement's ground or at a building's door
+  '--line-face': '1.75rem',
+  '--row-face': '2.25rem',
+  '--ring-face': '1.12',
   /** Pictures in sheets, build brief phase 3. Buildings stand in boxes this tall at one scale: on a
    *  catalogue card, under way, queued, and in a row of a list. People are drawn this tall: in a row
    *  of a list and on a tile of a grid of people. A unit is drawn at its own size against a person
@@ -587,6 +595,8 @@ export const TOKENS: Record<string, string> = {
   '--ring-figure': '46cqh',
   '--ring-feet-x': '40%',
   '--ring-feet-y': '87%',
+  '--ring-face-x': '42%',
+  '--ring-face-y': '82%',
   /** Under a figure's feet, and the chevrons of its standing: bone on a dark halo, in the chevron
    *  drawing's own units. */
   '--foot-shadow': 'rgba(0,0,0,0.42)',

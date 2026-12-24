@@ -2,17 +2,18 @@
 // Everything that changes state goes through app.dispatch, so it is undoable and never a dialog.
 
 import type { PartyId } from '../sim/state'
-import type { GameState, Settlement, Unit, Colonist, GoodId, BuildId, BuildingLine, TileGood, LandKind, Purpose, HullKind, Difficulty, MapSize, LandShape, GoodRule, SurplusDestination, SignatoryCategory } from '../sim/state'
+import type { GameState, Settlement, Unit, Colonist, GoodId, BuildId, BuildingLine, TileGood, LandKind, Purpose, HullKind, Difficulty, MapSize, LandShape, GoodRule, SurplusDestination, SignatoryCategory, QueueChoice } from '../sim/state'
 import { GOODS, BUILDING_LINES } from '../sim/state'
 import { C } from '../sim/constants'
 import { unitLabel } from '../sim/queue'
-import { workableTiles, tileOffers, tileYield, passageCost, goldPassageCost, buildingWorkers, foodBalance, workerOutput, landingSettlement, clerksRequired, addsHere } from '../sim/labour'
+import { workableTiles, tileOffers, tileYield, passageCost, goldPassageCost, buildingWorkers, workerOutput, landingSettlement, clerksRequired, addsHere } from '../sim/labour'
 import { tradeWords } from '../sim/people'
 import { facePicture } from './faces'
-import { overhead, turnsLeft } from '../sim/ship'
-import { previewProduction, buildable, buildingName, storageCapacity, isCoastalSettlement, canStart, foundingProblem, surplusRuleFor } from '../sim/settlement'
+import { overhead, turnsLeft, passageChoices, passageWords } from '../sim/ship'
+import { previewProduction, foodFlow, buildable, buildingName, storageCapacity, isCoastalSettlement, canStart, foundingProblem, surplusRuleFor } from '../sim/settlement'
 import { neighbours8, isLand, dist } from '../sim/worldgen'
-import { turnsToCoast, settlerFrom } from '../sim/autopilot'
+import { turnsToCoast, settlerFrom, sweepWay } from '../sim/autopilot'
+import { feederFor } from '../sim/orders'
 import { sellPrice, buyPrice, canConsign, isEmbargoed, freightLoss, consignPreview, dumpedGoods } from '../sim/market'
 import { maxMoves, cargoCapacity, equipCost, isHull, isArmed, isWarden, unitAttack, unitDefence } from '../sim/units'
 import { sightMask } from '../sim/fog'
@@ -25,7 +26,7 @@ import { h, button, row, muted, fmt, signed, plural } from './dom'
 import { TERRAIN_WORDS, FOREST_WORDS, PRIME_WORDS, tileLook, tileWords } from '../render/tiles'
 import {
   GOOD_WORDS, ringCells, ringPreview, tileCandidates, buildingCandidates, standingWords, jobWords, goodWord,
-  takesWorkers, ruleStarts, catalogue, makesIn, goodsShelf, buildingSlots, personTitle, personName, personShort, personUnder, type Candidate, type CatalogueEntry,
+  takesWorkers, ruleStarts, catalogue, makesIn, goodsShelf, buildingSlots, lostNow, personTitle, personName, personShort, personUnder, type Candidate, type CatalogueEntry,
 } from './selectors'
 import { settlementScreen, terrainLayers, tileGoodOrder } from './settlement'
 import * as Save from '../io/save'
@@ -81,6 +82,10 @@ export type SheetSpec =
   | { kind: 'find'; id: number } | { kind: 'finds' }
   | { kind: 'authoring' }
   | { kind: 'menu' } | { kind: 'newgame' } | { kind: 'intent' } | { kind: 'settings' }
+  /** Who died as the turn ended, told on a sheet of their own (decision 352). */
+  | { kind: 'lost' }
+  /** Bringing somebody out for gold: who has put their name down (decision 356). */
+  | { kind: 'passage' }
   /** The choices of the card the next step is about, put up to pick from (src/sim/guide.ts). */
   | { kind: 'step'; key: string }
 
@@ -185,6 +190,8 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'fall': return fallSheet(app, s, spec.settlement)
     case 'crewOffer': return crewOfferSheet(app, s, spec.crew)
     case 'find': return findSheet(app, s, spec.id)
+    case 'lost': return lostSheet(app, s)
+    case 'passage': return passageSheet(app, s)
     case 'finds': return findsSheet(app, s)
     case 'declaration': return declarationSheet(app, s)
     case 'menu': return menuSheet(app, s)
@@ -206,7 +213,7 @@ function settlementDetailSheet(app: App, s: GameState, st: Settlement): HTMLElem
   if (!st || st.owner !== 0) return h('div', { class: 'panel' }, header(app, 'Not yours'))
   const pop = st.colonists.length
   const prod = previewProduction(s, st)
-  const fb = foodBalance(s, st)
+  const fb = foodFlow(s, st)
   const cap = storageCapacity(st)
   const consignable = canConsign(s, st)
   const landing = landingSettlement(s)
@@ -279,7 +286,7 @@ function settlementDetailSheet(app: App, s: GameState, st: Settlement): HTMLElem
       h('div', { class: 'meter' }, fillBar(wc ? Math.min(1, ch.word / wc) : 0, 'plain', null, 'wide'),
         h('div', { class: 'meter-words' }, h('span', {}, icon('word', 'pill'), h('b', {}, fmt(ch.word)), ` Word of ${wc} for the next passage`))),
       muted(`Or ${gc} gold now. Word passages come by themselves when they can.`),
-      row(button(`Buy a passage (${gc} gold)`, () => app.dispatch({ t: 'buyPassage' }, 'Passage bought'), 'small')),
+      row(button(`Bring somebody out · ${gc} gold`, () => app.open({ kind: 'passage' }), 'small')),
     ))
   }
   // resolve as a bar with the flame, and the tick where the declaration can be made
@@ -357,7 +364,7 @@ function assignTileSheet(app: App, s: GameState, st: Settlement, tile: number, g
     // nobody on it, the tap chooses what the people below would make (DECISIONS.md 205)
     const holder = holderIdx >= 0 ? st.colonists[holderIdx] : null
     const pickGood = (g: TileGood) => {
-      if (holder && g !== chosen) app.dispatch({ t: 'assignWorker', settlement: st.id, colonist: holderIdx, job: { kind: 'tile', tile, good: g } }, `Now making ${GOOD_NAMES[g].toLowerCase()}`)
+      if (holder && g !== chosen) app.dispatch({ t: 'assignWorker', settlement: st.id, colonist: holderIdx, job: { kind: 'tile', tile, good: g }, hand: true }, `Now making ${GOOD_NAMES[g].toLowerCase()}`)
       app.sheet = { kind: 'assignTile', settlement: st.id, tile, good: g }
       app.renderSheet()
     }
@@ -476,6 +483,19 @@ function goodActionsSheet(app: App, s: GameState, st: Settlement, g: GoodId): HT
   if (food) {
     panel.append(section(`What ${st.name} does with its food`,
       h('p', { class: 'muted' }, `Keeps it. What is left over each turn is banked, and at ${C.labour.granaryThreshold} a child of the settlement comes of age and starts work.`)))
+    // sent by another of the player's, and to another: said here, and stopped or started here (decision 352)
+    const feeds = st.fedBy !== undefined ? s.settlements[st.fedBy] : undefined
+    const fed = others.filter(x => x.fedBy === st.id)
+    if (feeds) panel.append(section(`Sent from ${feeds.name}`,
+      h('p', { class: 'muted' }, `${feeds.name} sends what ${st.name} is short of, each turn it is.`),
+      row(button('Stop sending it', () => app.dispatch({ t: 'askFood', settlement: st.id, from: null }, `${st.name} feeds itself`), 'small ghost'))))
+    for (const x of fed) panel.append(section(`Sent to ${x.name}`,
+      h('p', { class: 'muted' }, `${st.name} sends what ${x.name} is short of, each turn it is.`),
+      row(button('Stop sending it', () => app.dispatch({ t: 'askFood', settlement: x.id, from: null }, `${x.name} feeds itself`), 'small ghost'))))
+    if (!feeds && !fed.length && others.length) {
+      const from = feederFor(s, st)
+      if (from) panel.append(row(button(`Have ${from.name} send food`, () => app.dispatch({ t: 'askFood', settlement: st.id, from: from.id }, `${from.name} sends food`), 'small')))
+    }
     return panel
   }
   panel.append(section(`What ${st.name} does with its ${word}`,
@@ -517,6 +537,21 @@ export function destinationWords(s: GameState, d: SurplusDestination): string {
   }
 }
 
+function capital(text: string): string { return text ? text.charAt(0).toUpperCase() + text.slice(1) : text }
+
+/** What somebody's standing comes to, in a sentence that begins with their name: "debtor" and
+ *  "contracted" stood on a sheet with nothing to say what either was. */
+function standsAs(c: Colonist): string {
+  const name = c.name?.split(' ')[0] ?? 'They'
+  const less = C.labour.standingPenalty
+  switch (c.standing) {
+    case 'debtor': return `${name} is a debtor, working off the passage the Company paid, and makes ${less.debtor} less in a workshop than a free hand until a school teaches them out of it.`
+    case 'contracted': return `${name} is under contract to the Company, and makes ${less.contracted} less in a workshop than a free hand.`
+    case 'free': return `${name} is free, and owes nobody.`
+    default: return `${name} is ${personTitle(c).charAt(0).toLowerCase()}${personTitle(c).slice(1)}.`
+  }
+}
+
 /** One colonist's places, the other path into assignment (settlement screen brief section 3): every
  *  tile they could work, as what it gives them, best first, and every building that takes workers,
  *  as its picture with what they would make there and how many work there now. */
@@ -526,8 +561,8 @@ function workersSheet(app: App, s: GameState, st: Settlement, idx: number): HTML
   const w = s.world.width
   const panel = h('div', { class: 'panel' }, heroHeader(app, personPicture(c, 'var(--hero-face)'), c.name ?? personTitle(c), h('span', { class: 'figs' }, 'now', nowFigure(s, st, c))))
   // who they are: their standing, and what they did before with what it adds here (decision 315)
-  if (c.name) panel.append(h('p', { class: 'muted who-is' }, `${personTitle(c)}.${c.trade ? ` ${c.name.split(' ')[0]} ${tradeWords(c)}: ${addsHere(s, st, c).words}.` : ' Grew up here, and has no trade from before.'}`))
-  const assign = (job: Colonist['job'], label: string) => { if (app.dispatch({ t: 'assignWorker', settlement: st.id, colonist: idx, job }, label)) app.back() }
+  if (c.name) panel.append(h('p', { class: 'muted who-is' }, `${standsAs(c)}${c.trade ? ` ${c.name.split(' ')[0]} ${tradeWords(c)}: ${addsHere(s, st, c).words}.` : ' Grew up here, and has no trade from before.'}`))
+  const assign = (job: Colonist['job'], label: string) => { if (app.dispatch({ t: 'assignWorker', settlement: st.id, colonist: idx, job, hand: true }, label)) app.back() }
   const options: { tile: number; good: TileGood; y: number; blocked: boolean; where: string }[] = []
   for (const t of workableTiles(s, st)) {
     const tile = s.world.tiles[t]
@@ -922,11 +957,13 @@ function unitSheet(app: App, s: GameState, u: Unit): HTMLElement {
   // its picture, whose it is, its quality, and its moves as pips: whole for the moves it has left
   const whose = lander || mine ? 'yours' : u.owner === -1 ? 'the Company' : s.charters[u.owner]?.name ?? 'a rival'
   // each part is an item of its own: two bare words side by side ran together as one
-  const sub = h('span', { class: 'figs' }, h('span', {}, whose),
-    lander ? h('span', {}, `${plural(u.aboard.length, 'colonist')} aboard`) : h('span', {}, T(app, 'quality', u.quality)),
-    !lander && u.colonist ? h('span', {}, u.colonist.name ? `${u.colonist.name}, ${standingWords(u.colonist)}` : standingWords(u.colonist)) : null,
+  // somebody with a name is who they are, by their face, and not "A colonist"
+  const person = u.kind === 'colonist' && u.colonist?.name ? u.colonist : null
+  const sub = h('span', { class: 'figs' }, person && mine ? null : h('span', {}, whose),
+    lander ? h('span', {}, `${plural(u.aboard.length, 'colonist')} aboard`) : u.kind === 'colonist' ? null : h('span', {}, T(app, 'quality', u.quality)),
+    !lander && u.colonist ? h('span', {}, person ? capital(personUnder(person) || standingWords(person)) : u.colonist.name ? `${u.colonist.name}, ${standingWords(u.colonist)}` : standingWords(u.colonist)) : null,
     h('span', { class: 'moves' }, pips(u.moves, maxMoves(u), 'moves'), h('small', { 'aria-hidden': 'true' }, 'moves'), h('span', { class: 'sr' }, `${u.moves} of ${maxMoves(u)} moves left`)))
-  const panel = h('div', { class: 'panel' }, heroHeader(app, unitPicture(u.kind, isHull(u.kind) || lander ? 'var(--hull-person)' : 'var(--hero-person)'), [T(app, u.kind, unitLabel(u.kind))], sub))
+  const panel = h('div', { class: 'panel' }, heroHeader(app, person ? personPicture(person, 'var(--hero-face)') : unitPicture(u.kind, isHull(u.kind) || lander ? 'var(--hull-person)' : 'var(--hero-person)'), person ? person.name! : [T(app, u.kind, unitLabel(u.kind))], sub))
   if (!mine && isPledgedShip(u)) { panel.append(h('p', { class: 'muted' }, `Here under ${whose}'s pledge, between you and the Company. It neither raids nor trades, and goes home when the war is over.`)); return panel }
   if (!mine) { panel.append(muted(`Attack ${unitAttack(u, 'open')}, defence ${unitDefence(u, !!here)}.`)); return panel }
   if (isWarden(u.kind)) {
@@ -989,7 +1026,7 @@ function unitSheet(app: App, s: GameState, u: Unit): HTMLElement {
   if (u.order && u.order.kind !== 'garrison') actions.push(button(STOP_LABELS[u.order.kind] ?? 'Stop', () => app.dispatch({ t: 'setUnitOrder', unit: u.id, order: null }, 'Order cleared'), 'small ghost'))
   if (u.kind === 'colonist' && !u.order) actions.push(button('Explore by itself', () => app.dispatch({ t: 'setUnitOrder', unit: u.id, order: { kind: 'explore' } }, 'Exploring'), 'small ghost'))
   // a ship sweeps the water near home, the nearest unseen first, and stops when it is all seen (DECISIONS.md 200)
-  if (isHull(u.kind) && !lander && !u.order) actions.push(button('Explore nearby', () => app.dispatch({ t: 'setUnitOrder', unit: u.id, order: { kind: 'explore' } }, 'Exploring nearby'), 'small ghost'))
+  if (isHull(u.kind) && !lander && !u.order && sweepWay(s, u)) actions.push(button('Explore nearby', () => app.dispatch({ t: 'setUnitOrder', unit: u.id, order: { kind: 'explore' } }, 'Exploring nearby'), 'small ghost'))
   // what it carries, as icons with amounts, and a bar for how full its hold is; the lander's detail
   // keeps to what sailing and founding need, so its stores are one quiet line
   const cargo = (Object.entries(u.cargo) as [GoodId, number][]).filter(([, n]) => n)
@@ -1147,9 +1184,9 @@ function stackSheet(app: App, s: GameState, tile: number): HTMLElement {
   const here = s.settlements.find(x => x.tile === tile)
   // each unit as the map draws it, with its quality and what it carries in words and its moves as pips
   return h('div', { class: 'panel' }, header(app, here ? `At ${here.name}` : 'On this tile', plural(units.length, 'unit')),
-    ...units.map(u => h('div', { class: 'line tappable in-building', role: 'button', 'aria-label': `${unitLabel(u.kind)}, ${u.quality}, ${u.moves} of ${maxMoves(u)} moves. Choose it.`, onClick: () => app.select(u.id) },
+    ...units.map(u => h('div', { class: 'line tappable in-building', role: 'button', 'aria-label': `${u.colonist?.name ?? unitLabel(u.kind)}, ${u.kind === 'colonist' ? '' : `${u.quality}, `}${u.moves} of ${maxMoves(u)} moves. Choose it.`, onClick: () => app.select(u.id) },
       unitPicture(u.kind, isHull(u.kind) ? 'var(--hull-person)' : 'var(--row-figure-h)'),
-      h('span', { class: 'l' }, h('b', {}, unitLabel(u.kind)), muted(`${u.quality}${u.colonist ? ', ' + standingWords(u.colonist) : ''}`)),
+      h('span', { class: 'l' }, h('b', {}, u.kind === 'colonist' && u.colonist?.name ? u.colonist.name : unitLabel(u.kind)), muted(u.kind === 'colonist' && u.colonist ? standingWords(u.colonist) : `${u.quality}${u.colonist ? ', ' + standingWords(u.colonist) : ''}`)),
       h('span', { class: 'r' }, u.order ? u.order.kind : pips(u.moves, maxMoves(u), 'moves')))))
 }
 
@@ -1206,13 +1243,21 @@ function placePicture(app: App, s: GameState, tile: number): HTMLElement {
 /** The places drawn for sheets, most recently used last. */
 const places = new Map<string, HTMLCanvasElement>()
 
+/** Where a tile is, from the nearest of the player's settlements: "3 tiles north-east of The Landing". It
+ *  was two numbers of a grid nothing else in the game speaks of. Nothing before the first founding. */
+function whereFrom(s: GameState, tile: number): string {
+  const w = s.world.width
+  const near = s.settlements.filter(x => x.owner === 0).sort((a, b) => dist(w, a.tile, tile) - dist(w, b.tile, tile))[0]
+  if (!near) return ''
+  const d = dist(w, near.tile, tile)
+  return d === 0 ? near.name : `${plural(d, 'tile')} ${bearing(w, near.tile, tile)} of ${near.name}`
+}
+
 function tileSheet(app: App, s: GameState, tile: number): HTMLElement {
   const t = s.world.tiles[tile]
-  const w = s.world.width
-  const x = tile % w, z = Math.floor(tile / w)
   if (C.flags.fogOfWar && !t.explored) {
     // nothing is known of it but where it is and whatever of yours stands on it
-    const panel = h('div', { class: 'panel' }, header(app, 'Unexplored', `${x}, ${z}`), h('p', { class: 'muted' }, 'Nothing is known of this ground yet. Sail or walk toward it and it will show itself.'))
+    const panel = h('div', { class: 'panel' }, header(app, 'Unexplored', whereFrom(s, tile)), h('p', { class: 'muted' }, 'Nothing is known of this ground yet. Sail or walk toward it and it will show itself.'))
     const own = s.units.filter(u => u.tile === tile && u.owner === 0)
     if (own.length) panel.append(section('Here', ...own.map(u => line([unitLabel(u.kind)], 'select', () => app.select(u.id)))))
     return panel
@@ -1226,7 +1271,7 @@ function tileSheet(app: App, s: GameState, tile: number): HTMLElement {
   if (t.workings) bits.push('old workings')
   const owner = t.owner !== null ? s.charters[t.owner] : null
   const pred = s.predecessors.find(p => p.territory.includes(tile))
-  const panel = h('div', { class: 'panel' }, heroHeader(app, placePicture(app, s, tile), title, `${x}, ${z}${bits.length ? ' · ' + bits.join(', ') : ''}`))
+  const panel = h('div', { class: 'panel' }, heroHeader(app, placePicture(app, s, tile), title, [whereFrom(s, tile), ...bits].filter(Boolean).join(' · ')))
   const yields = tileOffers(t).map(g => ({ g, y: tileYield(s, tile, g, null) })).filter(e => e.y > 0).sort((a, b) => b.y - a.y)
   panel.append(section('Yields', yields.length ? h('div', { class: 'chips' }, yields.map(e => h('button', {
     class: 'chip good-chip', type: 'button', 'aria-label': `${GOOD_NAMES[e.g]}, ${e.y} a turn`, onClick: () => app.open({ kind: 'glossary', key: e.g }),
@@ -1594,7 +1639,7 @@ function intentSheet(app: App, s: GameState): HTMLElement {
     // the goal's own card, wherever it stands in the queue: its step is one tap from here
     const card = [...app.queue.shown, ...app.queue.folded].flatMap(g => g.items).find(x => x.key === `goal:${goal.id}`) ?? null
     if (card) panel.append(h('p', {}, app.withTerms(card.body)))
-    if (card && card.step) panel.append(row(button(card.step.label, () => { app.closeSheet(); if (app.next.card === card && app.next.button) app.takeStep(); else if (card.choices[0] && !card.step?.choose) app.dispatch(card.choices[0].action as Action, card.choices[0].label); else app.openItem(card) }, 'primary')))
+    if (card && card.step) panel.append(row(button(card.step.label, () => { app.closeSheet(); app.takeStep(card) }, 'primary')))
     else if (goal.waiting) panel.append(h('p', { class: 'muted' }, goal.how ? `Nothing to tap for it this turn: ${goal.how}.` : 'It is under way. Nothing more is needed from you for it this turn.'))
     if (goal.ship) panel.append(h('p', { class: 'warn' }, `${goal.ship}.`))
   }
@@ -1612,13 +1657,47 @@ function stepSheet(app: App, key: string): HTMLElement {
   const it = [...app.queue.shown, ...app.queue.folded].flatMap(g => g.items).find(x => x.key === key)
   if (!it) return app.renderQueue()
   const panel = h('div', { class: 'panel step-sheet' }, header(app, it.title), h('p', { class: 'lead' }, app.withTerms(it.body)))
-  const answers = h('div', { class: 'card-actions answers' })
-  for (const c of it.choices) answers.append(h('button', { class: 'answer' + (c.face !== undefined ? ' faced' : ''), type: 'button', onClick: () => { if (app.dispatch(c.action as Action, c.label)) app.closeSheet() } },
-    c.face !== undefined ? facePicture(c.face, 'var(--choice-face)') : null,
-    h('span', { class: 'answer-words' }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null)))
-  panel.append(answers)
+  panel.append(answersOf(app, it.choices))
   if (it.opens === 'build' && it.settlement !== undefined) panel.append(row(button('See everything it could build', () => app.open({ kind: 'build', settlement: it.settlement! }), 'small ghost')))
   return panel
+}
+
+/** Who died as the turn ended, by face, why, and what stands there now with what can be done about it. */
+function lostSheet(app: App, s: GameState): HTMLElement {
+  const lost = lostNow(s)
+  if (!lost.length) return app.renderQueue()
+  const panel = h('div', { class: 'panel lost-sheet' })
+  for (const d of lost) {
+    const st = d.settlement !== undefined ? s.settlements[d.settlement] : undefined
+    panel.append(h('div', { class: 'lost-head' }, facePicture(d.face, 'var(--hero-face)'), h('div', { class: 'h' }, d.text.replace(/\.$/, ''))))
+    if (d.why) panel.append(h('p', {}, d.why))
+    const still = st ? settlementProblems(s, st).find(p => p.group === 'hunger') : undefined
+    if (still) {
+      panel.append(h('p', { class: 'warn' }, still.body))
+      if (still.choices.length) panel.append(h('div', { class: 'card-actions' }, still.choices.map(c => button(c.label, () => { if (app.dispatch(c.action as Action, c.label)) app.renderSheet() }, 'small'))))
+    } else if (st) panel.append(h('p', { class: 'muted' }, `${st.name} grows what it eats again, with one fewer to feed.`))
+  }
+  panel.append(row(button('Carry on', () => app.closeSheet(), 'primary')))
+  return panel
+}
+
+/** Bringing somebody out for gold, from the settlement's own page: the same choice as on its card. */
+function passageSheet(app: App, s: GameState): HTMLElement {
+  const fare = passageWords(s)
+  if (!fare) return app.renderQueue()
+  const panel = h('div', { class: 'panel step-sheet' }, header(app, fare.title), h('p', { class: 'lead' }, app.withTerms(fare.body)))
+  if (s.charters[0].gold < goldPassageCost(s)) panel.append(h('p', { class: 'warn' }, 'There is not that much gold in the purse yet.'))
+  else panel.append(answersOf(app, passageChoices(s)))
+  return panel
+}
+
+/** Choices put up to pick from, each with what it brings and a face where it is somebody. */
+function answersOf(app: App, choices: QueueChoice[]): HTMLElement {
+  const answers = h('div', { class: 'card-actions answers' })
+  for (const c of choices) answers.append(h('button', { class: 'answer' + (c.face !== undefined ? ' faced' : ''), type: 'button', onClick: () => { if (app.dispatch(c.action as Action, c.label)) app.answered() } },
+    c.face !== undefined ? facePicture(c.face, 'var(--choice-face)') : null,
+    h('span', { class: 'answer-words' }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null)))
+  return answers
 }
 
 function groupSheet(app: App, group: string): HTMLElement {

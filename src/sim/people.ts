@@ -87,13 +87,14 @@ function tradeFor(seed: string, nth: number): TradeId {
 }
 
 /** Everybody of the player's, wherever they are: at work, walking, aboard, living with a rival as
- *  an agent, asleep in the ship or on the way down from it. */
+ *  an agent, asleep in the ship or on the way down from it, or with their name down for a passage. */
 export function everybody(s: GameState): Colonist[] {
   const out: Colonist[] = []
   for (const st of s.settlements) for (const c of st.colonists) out.push(c)
   for (const u of s.units) { if (u.colonist) out.push(u.colonist); for (const c of u.aboard) out.push(c) }
   for (const p of Object.values(s.diplomacy?.parties ?? {})) if (p.agent) out.push(p.agent.colonist)
   if (s.ship) { for (const c of s.ship.asleep) out.push(c); for (const c of s.ship.coming) out.push(c) }
+  for (const c of s.applicants ?? []) out.push(c)
   return out
 }
 

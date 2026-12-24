@@ -3,7 +3,7 @@
 // and says so in the queue. The consign rule is handled by the market system; this handles surplus
 // shipped between settlements, improver tasks, and the orders units carry.
 
-import type { GameState, TurnContext, QueueItem, Unit, Settlement, GoodId } from './state'
+import type { GameState, TurnContext, QueueItem, Unit, Settlement, GoodId, Job } from './state'
 import { GOODS } from './state'
 import type { System } from './turn'
 import { C } from './constants'
@@ -11,10 +11,10 @@ import { findPath, advance, maxMoves, cargoCapacity, isArmed, isHull, enterCost 
 import { neighbours8, isLand, dist } from './worldgen'
 import { isHostileTo } from './military'
 import { surplusRuleFor, previewFlows, frameShort, buildingName } from './settlement'
-import { defaultJob } from './labour'
+import { settleIn, buildingWorkers } from './labour'
 import { pick } from './rng'
 import { unitLabel } from './queue'
-import { bestSites, nearbyFrontier, exploreWay, woodedSite, bareWillDo } from './autopilot'
+import { bestSites, sweepWay, exploreWay, woodedSite, bareWillDo } from './autopilot'
 import { exploreHeld } from './finds'
 
 /** Goods in transit between settlements under a surplus rule. Abstract, arriving after a few turns. */
@@ -74,6 +74,56 @@ function sendFrame(s: GameState, to: Settlement, ctx: TurnContext) {
   ctx.log({ kind: 'note', text: `${from.name} sent ${n} frame to ${to.name} for its ${buildingName(b.id).toLowerCase()}, ${turns} turn${turns === 1 ? '' : 's'} on the road.`, settlement: from.id })
 }
 
+/** What a settlement eats each turn past what it grows, as the turn will reckon it; none where it
+ *  feeds itself. */
+export function foodShort(s: GameState, st: Settlement): number {
+  return Math.max(0, st.colonists.length * C.labour.eats - previewFlows(s, st).food)
+}
+
+/** The food on the road to a settlement, and the turns until the first of it gets there. */
+export function foodComing(s: GameState, st: Settlement): { amount: number; turns: number } | null {
+  const road = transits(s).filter(t => t.good === 'food' && t.to === st.id)
+  return road.length ? { amount: road.reduce((n, t) => n + t.amount, 0), turns: Math.max(0, Math.min(...road.map(t => t.due)) - s.turn) } : null
+}
+
+/** What a settlement could send of its food now: its store, less some turns of whatever it is short of
+ *  itself. */
+function foodSpare(s: GameState, from: Settlement): number {
+  return Math.max(0, Math.floor(from.foodStore - foodShort(s, from) * C.orders.foodKeeps))
+}
+
+/** Which of the player's settlements could feed one that grows less than it eats (decision 352): one that
+ *  grows at least as much over what it eats, with some in store to begin on and a safe way between them,
+ *  the nearest first. Null where none could. */
+export function feederFor(s: GameState, st: Settlement): Settlement | null {
+  const short = foodShort(s, st)
+  if (short <= 0) return null
+  return s.settlements
+    .filter(x => x.owner === 0 && x !== st && !x.occupied && x.fedBy === undefined && shipRuleState(s, x, st.id) === 'ok'
+      && previewFlows(s, x).food - x.colonists.length * C.labour.eats >= short && foodSpare(s, x) >= short)
+    .sort((a, b) => roadTurns(s, a, st) - roadTurns(s, b, st) || b.foodStore - a.foodStore)[0] ?? null
+}
+
+/** Food sent on by the settlement asked to feed another, as it is wanted: enough to last some turns past
+ *  the road, a load at a time. A settlement that has come to feed itself is sent nothing, and is again
+ *  the turn it does not. */
+export function sendFood(s: GameState, to: Settlement, ctx: TurnContext) {
+  if (to.fedBy === undefined) return
+  const from = s.settlements[to.fedBy]
+  if (!from || from.owner !== 0 || from.occupied || to.owner !== 0) { delete to.fedBy; return }
+  if (shipRuleState(s, from, to.id) !== 'ok') return
+  const short = foodShort(s, to)
+  if (short <= 0) return
+  const turns = roadTurns(s, from, to)
+  const coming = foodComing(s, to)?.amount ?? 0
+  const has = Math.floor(to.foodStore) + coming
+  const n = Math.min(Math.ceil(short * (turns + C.orders.foodAhead)) - has, foodSpare(s, from))
+  if (n <= 0 || (n < C.orders.foodLot && has > short * (turns + 1))) return
+  from.foodStore -= n
+  transits(s).push({ to: to.id, good: 'food', amount: n, due: s.turn + turns })
+  ctx.log({ kind: 'note', text: `${from.name} sent ${n} food to ${to.name}, ${turns} turn${turns === 1 ? '' : 's'} on the road.`, settlement: from.id })
+}
+
 /** Surplus shipped to a named settlement, good by good: a good's own rule where the player set one,
  *  else the settlement's. Tooling, arms and instruments ship only under a rule of their own. What
  *  cannot be shipped waits, and src/sim/problems.ts says so. */
@@ -127,13 +177,8 @@ function runExplore(s: GameState, u: Unit, ctx: TurnContext) {
   // a ship explores the water near home, the nearest unseen first, and stops when it is all seen
   // rather than sailing off one way (DECISIONS.md 200)
   if (isHull(u.kind)) {
-    for (const to of nearbyFrontier(s, u).slice(0, C.orders.exploreNearTries)) {
-      const path = to === u.tile ? null : findPath(s, u, u.tile, to, 120)
-      if (!path || !path.length) continue
-      u.path = path
-      advance(s, u)
-      return
-    }
+    const way = sweepWay(s, u)
+    if (way) { u.path = way; advance(s, u); return }
     u.order = null
     u.path = []
     ctx.log({ kind: 'event', text: `${unitLabel(u.kind)} has seen all the water near home and waits for orders.`, tile: u.tile })
@@ -213,13 +258,19 @@ function runHaul(s: GameState, u: Unit, ctx: TurnContext) {
  *  walked there by hand does. Until 24 December 2026 one sent by a standing order, a child of age
  *  sent on under a growth rule or somebody sent away from a crowded place, stood outside it and
  *  waited for orders (decision 318). */
-function comeHome(s: GameState, u: Unit) {
+export function comeHome(s: GameState, u: Unit, ctx: TurnContext, job?: Job) {
   if (u.kind !== 'colonist' || !u.colonist) return
   const st = s.settlements.find(x => x.tile === u.tile && x.owner === 0 && !x.occupied)
   if (!st) return
-  u.colonist.job = defaultJob(s, st, u.colonist)
-  st.colonists.push(u.colonist)
+  // sent there for a workshop, they go into it while it has a place free (decision 350); else they find
+  // their place as anybody who has just come does
+  const col = u.colonist
+  let room = ''
+  if (job?.kind === 'building' && st.buildings[job.line] > 0 && buildingWorkers(st, job.line) < C.labour.workersPerBuilding) { col.job = job; st.colonists.push(col) }
+  else room = settleIn(s, st, col)
   s.units = s.units.filter(x => x !== u)
+  const at = col.job
+  ctx.log({ kind: 'growth', settlement: st.id, text: `${col.name ?? 'A settler'} has come to live at ${st.name}, and works ${at.kind === 'tile' ? `on ${at.good}` : at.kind === 'building' ? `in the ${C.buildings.lines[at.line].names[Math.max(0, st.buildings[at.line] - 1)].toLowerCase()}` : 'at nothing yet'}.${room}`, face: col.face })
 }
 
 export const ordersSystem: System = {
@@ -232,23 +283,23 @@ export const ordersSystem: System = {
       const t = tr[i]
       if (t.due > s.turn) continue
       const to = s.settlements[t.to]
-      if (to && to.owner === 0) { if (t.good === 'frame') to.frame += t.amount; else to.stock[t.good] += t.amount; ctx.log({ kind: 'note', text: `${t.amount} ${t.good} arrived at ${to.name}.`, settlement: to.id }) }
+      if (to && to.owner === 0) { if (t.good === 'frame') to.frame += t.amount; else if (t.good === 'food') to.foodStore += t.amount; else to.stock[t.good] += t.amount; ctx.log({ kind: 'note', text: `${t.amount} ${t.good} arrived at ${to.name}.`, settlement: to.id }) }
       tr.splice(i, 1)
     }
-    for (const st of s.settlements) if (st.owner === 0) { sendFrame(s, st, ctx); shipSurplus(s, st, ctx) }
+    for (const st of s.settlements) if (st.owner === 0) { sendFrame(s, st, ctx); sendFood(s, st, ctx); shipSurplus(s, st, ctx) }
     for (const u of [...s.units]) {
       if (u.owner !== 0 || !u.order) continue
       switch (u.order.kind) {
         case 'improve': runImprover(s, u, ctx); break
         case 'explore': runExplore(s, u, ctx); break
         case 'goto': {
-          if (u.tile === u.order.tile) { u.order = null; comeHome(s, u); break }
+          if (u.tile === u.order.tile) { const job = u.order.job; u.order = null; comeHome(s, u, ctx, job); break }
           if (!u.path.length) u.path = findPath(s, u, u.tile, u.order.tile) ?? []
           if (!u.path.length) { u.order = null; u.since['contact'] = s.turn; break }
           if (hostileNear(s, u.path[0], 1) && !isArmed(u.kind)) { u.since['contact'] = u.since['contact'] ?? s.turn; break }
           const plan = [...u.path]
           advance(s, u)
-          if (u.tile === u.order.tile) { u.order = null; comeHome(s, u); break }
+          if (u.tile === u.order.tile) { const job = u.order.job; u.order = null; comeHome(s, u, ctx, job); break }
           // a way planned through ground nobody had seen that turned out to be impassable: the unit
           // stops where it met it, for a lander the coast, and waits to be told where next rather
           // than finding its own way round (the same as a move made by hand)

@@ -954,7 +954,11 @@ describe('a machine player at war', () => {
     // people, make peace, and still win its own war.
     // The strong player's worlds are others since people on foot walk two tiles a turn (339): of pace1 to
     // pace12 it did all of it on three, where before it had on five
-    const games: [Policy, MapSize, string[]][] = [['competent', 'standard', ['pace2', 'pace14', 'pace5']], ['strong', 'small', ['pace8', 'pace6', 'pace7']], ['competent', 'large', ['pace3', 'pace6', 'pace7']]]
+    // The large game's are others since somebody who comes takes up the work they know, and there are more
+    // names to come (349, 356): of pace1 to pace14 it did all of it on two, pace4 and pace13, and on the
+    // rest won its own war without one, or did not get to it. What a deal is remembered for (354) is not
+    // why: with that switched off it was the same worlds
+    const games: [Policy, MapSize, string[]][] = [['competent', 'standard', ['pace2', 'pace14', 'pace5']], ['strong', 'small', ['pace8', 'pace6', 'pace7']], ['competent', 'large', ['pace4', 'pace13', 'pace7']]]
     for (const [policy, size, seeds] of games) {
       let done = false
       for (const seed of seeds) {

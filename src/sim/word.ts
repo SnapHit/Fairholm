@@ -20,7 +20,8 @@ import { pressures, livesBy } from './rivals'
 import { dist } from './worldgen'
 import { isHull } from './units'
 import { syncWorkedTiles } from './settlement'
-import { defaultJob } from './labour'
+import { defaultJob, tileYield } from './labour'
+import { firstName } from './people'
 import {
   charterParty, partyOf, hasMet, recordOf, record, ensureDiplomacy, diplomacyOf, agree, inForce, agreementsWith, breakAgreement,
   remember, mark, marked, sendMessage, closeMessage, hasCard,
@@ -71,6 +72,19 @@ export function dealWords(s: GameState, deal: Deal): string {
   for (const t of deal.ask) out.push(say(t, 'ask'))
   for (const t of deal.both) out.push(t.kind === 'truce' ? (warOn() ? `The war ends, with a truce for ${termTurns(t)} turns` : 'The war ends, each keeping what it holds') : t.kind === 'jointWar' ? `You go to war with ${t.against !== undefined ? s.charters[t.against]?.name ?? 'them' : 'them'}` : `Both agree ${termName(s, t, 'both')}`)
   return out.join('. ') + '.'
+}
+
+/** Who works the tiles a neighbour wants left, and for what: "3 tiles" did not say whether they were the
+ *  settlement's timber or its grass (decision 354). */
+function workedThere(s: GameState, tiles: number[]): string {
+  const by = s.settlements.filter(st => st.owner === 0).flatMap(st => st.colonists.filter(c => c.job.kind === 'tile' && tiles.includes(c.job.tile)))
+  if (!by.length) return ''
+  const makes = new Map<string, number>()
+  for (const c of by) if (c.job.kind === 'tile') makes.set(c.job.good, (makes.get(c.job.good) ?? 0) + tileYield(s, c.job.tile, c.job.good, c))
+  const names = by.slice(0, 3).map(c => c.name ? firstName(c) : 'somebody')
+  const who = by.length > 3 ? `${names.join(', ')} and ${by.length - 3} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
+  const what = [...makes].map(([g, n]) => `${n} ${g}`)
+  return `${who} ${by.length === 1 ? 'works' : 'work'} there, for ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : what[0]} a turn. `
 }
 
 /** A message as its card reads it. */
@@ -135,7 +149,7 @@ export function wordCard(s: GameState, m: Message): WordCard | null {
       return {
         title: `${who} wants your people pulled back`, short: 'A demand',
         words: harrow ? `Your people are working ${n === 1 ? 'a tile' : `${n} tiles`} inside our line. Pull them back.` : `Your people are working ${n === 1 ? 'a tile' : `${n} tiles`} hard against ours. Pull them back.`,
-        choices: [{ label: 'Pull them back', hint: `${n === 1 ? 'That tile is' : `Those ${n} tiles are`} left unworked for ${Wd().pullBackTurns} turns, and the crowding eases.` }, refuse],
+        choices: [{ label: 'Pull them back', hint: `${workedThere(s, m.tiles ?? [])}${n === 1 ? 'That tile is' : `Those ${n} tiles are`} left unworked for ${Wd().pullBackTurns} turns, and the crowding eases.` }, refuse],
         silence: 'Silence is a refusal.',
       }
     }

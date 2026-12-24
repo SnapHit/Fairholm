@@ -36,7 +36,7 @@ import type { System } from './turn'
 import { seedRng, next } from './rng'
 import { neighbours8, isLand, dist } from './worldgen'
 import { findPath, advance, isHull, maxMoves } from './units'
-import { makeColonist, defaultJob, tradeLine } from './labour'
+import { makeColonist, settleIn, tradeLine } from './labour'
 import { nameOf } from './people'
 import { bestSites, compass, nearbyFrontier, bestLanding } from './autopilot'
 import { COMPANY, charterParty, crewParty, diplomacyOf, remember } from './ledger'
@@ -389,7 +389,7 @@ export function findScript(s: GameState, f: Find): FindScript {
             // whoever joins is made by the one function that makes any colonist, so they have a name,
             // a face and a trade like anybody else, and are put to what they know
             const col = st ? makeColonist(s, 'free') : null
-            if (st && col) { col.job = defaultJob(s, st, col); st.colonists.push(col) }
+            if (st && col) settleIn(s, st, col)
             if (C.flags.diplomacy && harrow) remember(s, charterParty(harrow.id), `find:${f.id}`, 'You took in a debtor who walked out on them', K.taken, turns, 'word')
             finish('take')
             ctx.log({ kind: 'growth', face: col?.face, text: `${col ? nameOf(col) : 'The walker'} has walked in from ${name} to ${home}, free of what they owed there.${st && col ? tradeLine(s, st, col) : ''}`, why: `${name} will know where its debtor went.`, tile: f.tile, settlement: st?.id })

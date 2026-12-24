@@ -54,17 +54,20 @@ function follow(seed: string) {
   const start = s.turn, lines0 = lines(s)
   let unchanged = 0, nowhere = 0, circles = 0, prev = '', meetings = 0, unanswered = 0
   const left: string[] = []
+  /** A first meeting answered from its card says so, in the words of its first choice. */
+  const answered = (took: QueueItem[]) => {
+    if (took[0].group !== 'firstMeeting') return
+    meetings++
+    const said = s.dispatch.filter(d => /^You met /.test(d.text)).pop()?.text ?? ''
+    expect(said.endsWith(`You answered: "${took[0].choices[0].label}"`), `${seed}: answered by its first choice`).toBe(true)
+  }
   while (s.turn < start + TURNS) {
     const top = deriveQueue(s, SYSTEMS).shown[0]
     const topFix = top?.items.find(it => it.choices.length > 0)
     for (let k = 0; k < 8; k++) {
       const took = tap(s)
       if (!took) break
-      if (took[0].group === 'firstMeeting') {
-        meetings++
-        const said = s.dispatch.filter(d => /^You met /.test(d.text)).pop()?.text ?? ''
-        expect(said.endsWith(`You answered: "${took[0].choices[0].label}"`), `${seed}: answered by its first choice`).toBe(true)
-      }
+      answered(took)
       const now = cards(deriveQueue(s, SYSTEMS))
       for (const it of took) if (same(now.find(x => x.key === it.key), it)) { unchanged++; left.push(`${s.turn} ${it.key}: ${it.choices[0].label}`) }
     }
@@ -76,6 +79,8 @@ function follow(seed: string) {
       const site = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
       if (site !== undefined && site !== u.tile) tryApply(s, { t: 'moveUnit', unit: u.id, path: [site] })
     }
+    // a walk can be what brings the two together: the card is at the top then, and is answered there
+    if (s.diplomacy?.meeting) { const took = tap(s); if (took) answered(took) }
     // a first meeting is answered before the turn ends
     if (s.diplomacy?.meeting) unanswered++
     applyAction(s, { t: 'endTurn' })

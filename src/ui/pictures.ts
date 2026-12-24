@@ -169,8 +169,16 @@ export function personPicture(c: Colonist, height: string, cls = ''): HTMLElemen
  *  shadow under its feet and its standing as chevrons beside them (none for a debtor, one contracted,
  *  two free, three a master). `height` is the drawing's height, any CSS length. */
 export function standingFigure(c: Colonist, height: string, cls = ''): HTMLElement {
-  const stand = h('span', { class: 'stand' + (cls ? ' ' + cls : '') })
+  const stand = h('span', { class: 'stand' + (c.face !== undefined ? ' faced' : '') + (cls ? ' ' + cls : '') })
   stand.style.setProperty('--fig-h', height)
+  // somebody with a face is themselves here too (decision 355): the same figure in the same hat stood on
+  // every tile, and a tester who had chosen each of them by face could not tell which was which
+  if (c.face !== undefined) {
+    stand.append(h('i', { class: 'foot-shadow', 'aria-hidden': 'true' }), facePicture(c.face, 'calc(var(--fig-h) * var(--ring-face))', 'figure'))
+    const lv = standingLevel(c)
+    if (lv > 0) stand.append(chevrons(lv))
+    return stand
+  }
   stand.append(h('i', { class: 'foot-shadow', 'aria-hidden': 'true' }), atlasPicture(UNITS_SHEET, figureFor(c), 'var(--fig-h)', 'figure'))
   const n = standingLevel(c)
   if (n > 0) stand.append(chevrons(n))
@@ -179,9 +187,19 @@ export function standingFigure(c: Colonist, height: string, cls = ''): HTMLEleme
 
 /** A place a colonist could stand and nobody does: the same figure, faint, so a gap reads as a gap. */
 export function emptyPlace(height: string): HTMLElement {
-  const stand = h('span', { class: 'stand empty' })
+  const stand = h('span', { class: 'stand empty faced' })
   stand.style.setProperty('--fig-h', height)
-  stand.append(atlasPicture(UNITS_SHEET, 'colonist', 'var(--fig-h)', 'figure'))
+  // a head and shoulders, as the people beside it are shown
+  const svg = document.createElementNS(SVG, 'svg')
+  svg.setAttribute('class', 'figure bust')
+  svg.setAttribute('viewBox', '0 0 40 40')
+  svg.setAttribute('aria-hidden', 'true')
+  const head = document.createElementNS(SVG, 'circle')
+  head.setAttribute('cx', '20'); head.setAttribute('cy', '14'); head.setAttribute('r', '8.5')
+  const body = document.createElementNS(SVG, 'path')
+  body.setAttribute('d', 'M4 40 C4 29 11 24.5 20 24.5 C29 24.5 36 29 36 40 Z')
+  svg.append(head, body)
+  stand.append(svg)
   return stand
 }
 

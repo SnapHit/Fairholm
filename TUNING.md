@@ -82,6 +82,23 @@ new" and "longest wait for something new" are the gate, and both sit on it.
 | The map feels small, or walking drags | How far people go on foot | `C.military.units.colonist.moves` | One was too slow for both testers | When the second settlement comes; a trader meets the Crew sooner than a taker does |
 | A building left alone comes back too soon, or is forgotten | How long a stalled one stays quiet | `C.problems.leftFor` | Move it | Nothing else |
 
+## The second year stops asking, or asks too much
+
+What comes after the opening (`DECISIONS.md` 349 to 357). Run `npx vite-node scripts/first-forty.ts` before
+and after: "turn of the last new goal" and the two rows of turns with nothing new are what these move.
+
+| Symptom | Likely cause | Constant | Direction | Also affects |
+|---|---|---|---|---|
+| The orange button nags for something the player has decided against | How long the goal has it | `C.guide.aimAsks` | Lower; at nought it is always End turn past the opening | The goal's card stays in the queue |
+| The line at the top stands still | How long a goal let stand is kept | `C.guide.aimPatience` | Lower | Below about five a goal goes before its moment has come |
+| The goal's card is under chores, or over what is stuck | Its place | `C.guide.aimRank` | Between the gaps in `C.queue.typeWeight` | What the bar leads with |
+| A better building is asked for years before it can be had, or never | How near its frame must be | `C.guide.betterWithin` | Move it | What the second year's gold is for |
+| The first name is far off, or comes with nobody trying | What it costs | `C.grievance.signatoryFirst` | 120 is about forty turns of one pair of hands | When the consignment office comes. The rest cost what they did |
+| Nobody comes out for gold, or the purse is always empty | How long the next fare waits | `C.ship.passageRest` | At eight, two more of the first forty turns had nothing new in them | Pace: it is people |
+| A place that is fed by another starves, or is sent carts of one | How much goes, how far ahead | `C.orders.foodAhead`, `foodLot`, `foodKeeps` | Raise the first for longer roads | How fast the feeder grows |
+| Cards move somebody the player put where they are | How strongly they are kept | `C.problems.placedKeeps`, `placedFor`, `tradeKeeps` | Raise | Too high and a card has nobody to offer |
+| The ring ignores a field the player marked | What the mark is worth | `C.guide.markedBonus` | Raise | Only grounds beside a marked place |
+
 ## The old places are not worth the walk, or too good to pass
 
 The finds (`DECISIONS.md` 323 to 333). All in `C.finds`. Nothing here has been played at a
@@ -384,7 +401,7 @@ has been sent. The player should feel it on the first big sale.
 | Eight cards every turn, most of them idle units | Pace | `C.queue.paces.normal` | Lower, or change the default pace | The fold |
 | The same card every turn that cannot be acted on | A type-three condition with no remedy | Fix the condition's `opens` or `choices` in the system that makes it | | |
 | Opportunities never come back | Lapse after one return | `C.queue.opportunityReturns` | Raise | Only type five |
-| "Review orders" arrives before the settlement has done anything | | `C.queue.reviewOrdersAfter` | Raise | |
+| A settlement just founded is asked about everything at once | It has too few turns to itself | `C.queue.reviewOrdersAfter` | Raise | An empty workshop's card, and who may be sent to found the next place |
 | Losses are buried under Company cards | Type weights | `C.queue.typeWeight` | Keep the order; widen the gaps if magnitude overlaps them | `persistenceBoost` never crosses a gap of 100 |
 | Old problems do not rise | Persistence | `C.queue.persistenceBoost` | Raise to about 20 if persistence should cross a type | |
 | Spoilage cards on every settlement | Storage too small | `C.buildings.storage` (40, 80, 200, 400) | Raise the base | Spoilage amounts; the build order's value of storage |

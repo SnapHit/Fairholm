@@ -11,7 +11,7 @@
 // so the player is never waiting without knowing they are waiting.
 
 import { C } from '../sim/constants'
-import { HOLD_MS } from './theme'
+import { HOLD_LATE_MS, HOLD_MS } from './theme'
 import { fromClient } from './fit'
 import type { MapCamera } from '../render/camera'
 
@@ -78,7 +78,7 @@ export class Input {
     if (!this.interacted) { this.interacted = true; this.h.onFirstInteraction() }
     try { this.canvas.setPointerCapture(e.pointerId) } catch { /* ignore */ }
     const [x, y] = this.local(e)
-    this.pointers.set(e.pointerId, { id: e.pointerId, x, y, sx: x, sy: y, t: performance.now() })
+    this.pointers.set(e.pointerId, { id: e.pointerId, x, y, sx: x, sy: y, t: e.timeStamp })
     if (this.pointers.size === 1) {
       this.panning = false; this.aiming = false; this.holdSpent = false
       this.vel = [0, 0]; this.zoomVel = 0
@@ -103,7 +103,11 @@ export class Input {
     this.holdStart = performance.now()
     // the hold engages on a timer, not on a frame: a phone drawing slowly while the finger rests
     // still engages at the hold's length. The ring under the finger is drawn on frames
+    let gaveWay = false
     const fire = () => {
+      // late, because the page was busy: a finger that has gone in the meantime is waiting to be told
+      // of, so it goes first, once, and a tap made during a slow frame stays a tap (decision 355)
+      if (!gaveWay && performance.now() - this.holdStart > HOLD_MS + HOLD_LATE_MS) { gaveWay = true; this.holdTimer = window.setTimeout(fire, 0); return }
       this.holdTimer = null
       const p = [...this.pointers.values()][0]
       if (!p || this.pointers.size !== 1 || this.panning) { this.h.onHoldProgress(x, y, -1); return }
@@ -199,14 +203,14 @@ export class Input {
         // the remaining finger continues as a pan, the gesture stays active
         const rest = [...this.pointers.values()][0]
         if (rest) { rest.sx = rest.x; rest.sy = rest.y; this.panning = true; this.lastCentroid = null }
-        else this.finish(now, p, true)
+        else this.finish(now, p, true, e.timeStamp)
       }
       return
     }
-    if (this.pointers.size === 0) this.finish(now, p, false)
+    if (this.pointers.size === 0) this.finish(now, p, false, e.timeStamp)
   }
 
-  private finish(now: number, p: P, fromPinch: boolean) {
+  private finish(now: number, p: P, fromPinch: boolean, lifted: number) {
     this.cancelHold()
     // letting go while aiming is the commit, or the cancel, where the finger is
     if (this.aiming) { this.aiming = false; this.panning = false; this.h.onRelease(p.x, p.y); return }
@@ -219,7 +223,9 @@ export class Input {
       this.h.onGesture(false)
       return
     }
-    const dt = now - p.t
+    // by when the finger came and went, not by when the page got round to it: a tap that landed while a slow
+    // frame was being drawn was timed as a hold and did nothing (decision 355)
+    const dt = lifted - p.t
     const moved = Math.hypot(p.x - p.sx, p.y - p.sy)
     if (dt <= C.feel.tapMaxMs + 200 && moved <= C.feel.tapMaxPx + 4) {
       const lt = this.lastTap

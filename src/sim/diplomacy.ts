@@ -435,7 +435,9 @@ function rivalTurn(s: GameState, ch: Charter, ctx: TurnContext) {
   const next = st <= D.rival.tenseAt ? 'tense' : 'peace'
   if (next !== ch.relation) {
     ch.relation = next
-    ctx.log({ kind: 'rival', text: next === 'tense' ? `${ch.name} are tense toward you.` : `${ch.name} are at peace with you again.`, why: next === 'tense' ? grievances(s, id) : 'What they held against you has faded or mended.' })
+    // (and why, in the line itself: "Tense? Why?" somebody asked who had just made them a present)
+    const worst = next === 'tense' ? ledger(s, id).filter(l => l.weight < 0).sort((a, b) => a.weight - b.weight)[0] : undefined
+    ctx.log({ kind: 'rival', text: next === 'tense' ? `${ch.name} are tense toward you${worst ? `: ${worst.text.charAt(0).toLowerCase()}${worst.text.slice(1)}` : ''}.` : `${ch.name} are at peace with you again.`, why: next === 'tense' ? grievances(s, id) : 'What they held against you has faded or mended.' })
   }
   // war: declared at the worst standing, or when raids laid at the player's door become certainty,
   // with a turn's warning either way

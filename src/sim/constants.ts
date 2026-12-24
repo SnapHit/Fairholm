@@ -174,6 +174,9 @@ export const C = {
     bonusAt100: 1,             // again at 100%
     unresolvedPenalty: 1,      // flat output penalty per worker when unresolved exceeds the threshold
     decayPerTurn: 0.004,       // fraction of accumulated grievance lost per turn with no civic work
+    // the first name comes sooner than the rest: at three hundred, and three a turn from one pair of
+    // hands, a tester reckoned it a hundred turns away and stopped (decision 357)
+    signatoryFirst: 120,
     signatoryFirstCost: 300,
     signatoryStep: 250,
     signatoryVoiceBonus: 0.5,  // signatory 11
@@ -277,6 +280,12 @@ export const C = {
     /** And is offered before the settlement's own shop only where that would be this many times longer
      *  about it, or could not do it at all. */
     frameSooner: 2,
+    /** A settlement asked to feed another (decision 352) sends so much that it lasts this many turns
+     *  past the turns on the road, no less than this at once unless the other is nearly out, and keeps
+     *  this many turns of what it is itself short of. */
+    foodAhead: 5,
+    foodLot: 4,
+    foodKeeps: 4,
     /** A ship told to explore nearby keeps to water within this many tiles of a settlement of the
      *  player's (or of where it was told, before there is one), sweeping the coast round home
      *  rather than sailing off one way (DECISIONS.md 200). */
@@ -298,6 +307,12 @@ export const C = {
     emptyHaulLaps: 2,
     /** The instruments a starved imported machine's card offers to buy, in turns of its running. */
     instrumentsTurns: 10,
+    /** Who is asked to move for other work: somebody at their own trade only where nobody else can be
+     *  spared, and somebody the player put where they are by hand, in the last this many turns, only
+     *  after them (decision 351). Each is taken off a score whose steps are five hundred to a thousand. */
+    tradeKeeps: 4000,
+    placedKeeps: 9000,
+    placedFor: 24,
     /** Goods spoiling this many turns running: the card offers storage before consigning by hand
      *  again, so a fix made every turn gives way to the one that ends it (DECISIONS.md 194). */
     storageFirstAfter: 3,
@@ -314,7 +329,10 @@ export const C = {
     paces: { light: 5, normal: 8, all: 999 },   // section 12
     persistenceBoost: 0.15,    // rank gained per turn a condition has persisted
     opportunityReturns: 1,     // section 8, an opportunity returns once more before lapsing
-    reviewOrdersAfter: 4,      // section 3, turns after founding before "review orders"
+    // turns a settlement just founded has to itself before anything it could do better is brought up, or
+    // anybody is asked to found another. It was when its standing orders were gone over (section 3), which
+    // is said now the turn after they first sell something (decision 353)
+    reviewOrdersAfter: 4,
     typeWeight: [0, 1000, 800, 400, 200, 100],
   },
 
@@ -590,6 +608,8 @@ export const C = {
     /** The places to found that the map rings while a sent-out colonist is chosen, and how far apart. */
     ringed: 3,
     ringSpread: 3,
+    /** How many of its people a settlement offers to send, whoever is least missed first (350). */
+    offered: 3,
   },
 
   // -------------------------------------------------------------------------------------------
@@ -1064,6 +1084,14 @@ export const C = {
     /** The goal's card ranks above anything idle or merely possible and below anything stuck: the
      *  queue's weight for an opportunity plus this (C.queue.typeWeight). */
     cardRank: 250,
+    /** And one past the opening above anything idle, by this much: what the line at the top asks for
+     *  is what the queue begins with (357). It is the orange button for this many turns, and one let
+     *  stand for this many gives way to the next goal there is something to do about. */
+    aimRank: 130,
+    /** A better building is a goal only where the frame for it is no further off than this many turns. */
+    betterWithin: 20,
+    aimAsks: 3,
+    aimPatience: 8,
     /** The buildings a settlement is founded with: more than this standing means one was built. */
     foundedWith: 3,
     /** A second settlement is asked for once the first building stands, or this many turns after
@@ -1082,8 +1110,9 @@ export const C = {
     /** Old places found that make the goal of finding out what happened here. */
     findPlaces: 4,
     /** Ground marked at an old place, a field or an adit, counts this much more toward founding
-     *  beside it: whoever marked it means to use it (DECISIONS.md 336). */
-    markedBonus: 12,
+     *  beside it: whoever marked it means to use it (DECISIONS.md 336). More than any difference there
+     *  is between two rings, since at twelve the ring went elsewhere (350). */
+    markedBonus: 60,
     /** Ore worth a goal: a tile that gives this much, which marsh does not. */
     oreWorth: 3,
     /** Horses kept back from a first cargo, to breed. */
@@ -1129,6 +1158,9 @@ export const C = {
     /** Where the ship's cards stand among the things that are merely possible: the leaving first,
      *  then who to wake, then the hold, then a passage. */
     rank: { leaving: 4, wake: 3, hold: 2, passage: 1 },
+    /** Once a passage has been paid for, the next is not offered for this many turns: it stood on the
+     *  orange button at once again, dearer, and was pressed until the purse was empty (356). */
+    passageRest: 4,
   },
 
   // -------------------------------------------------------------------------------------------

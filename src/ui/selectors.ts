@@ -3,17 +3,17 @@
 // what it does expose. Nothing in this file mutates anything.
 
 import type {
-  GameState, Settlement, Colonist, GoodId, TileGood, BuildingLine, BuildId, PrimeId,
+  GameState, Settlement, Colonist, GoodId, TileGood, BuildingLine, BuildId, PrimeId, DispatchEntry,
 } from '../sim/state'
 import { GOODS, BUILDING_LINES } from '../sim/state'
 import { C } from '../sim/constants'
 import { tradeWords } from '../sim/people'
 import {
-  workableTiles, tileOffers, tileYield, workerOutput, buildingWorkers, foodBalance,
+  workableTiles, tileOffers, tileYield, workerOutput, buildingWorkers,
 } from '../sim/labour'
 import {
   previewProduction, buildable, buildingName, storageCapacity, outputModifier, effectiveTier, canStart, surplusRuleFor,
-  isCoastalSettlement,
+  isCoastalSettlement, foodFlow,
 } from '../sim/settlement'
 import { signatoryList } from '../sim/grievance'
 import { sellPrice, canConsign } from '../sim/market'
@@ -222,6 +222,18 @@ export function machineNearFailure(s: GameState, st: Settlement, line: BuildingL
   if (m.starved > 0) return true
   const years = (s.turn - m.boughtTurn) / C.session.turnsPerYear
   return years * C.buildings.importedFailPerYear >= C.buildings.importedFailBase
+}
+
+/** Those who died as this turn began, as the dispatch has them: a loss with somebody's face to it. */
+export function lostNow(s: GameState): DispatchEntry[] {
+  return s.dispatch.filter(d => d.turn === s.turn && d.kind === 'loss' && d.face !== undefined)
+}
+
+/** What somebody works at, as the end of a sentence: "timber", "the linen shop", or nothing. */
+export function workWords(st: Settlement, job: Colonist['job']): string {
+  if (job.kind === 'tile') return GOOD_WORDS[job.good].toLowerCase()
+  if (job.kind === 'building') return `the ${buildingName({ line: job.line, tier: Math.max(1, st.buildings[job.line]) as 1 | 2 | 3 }).toLowerCase()}`
+  return ''
 }
 
 function conversionWords(line: BuildingLine): string {
@@ -545,7 +557,7 @@ export function goodsShelf(s: GameState, st: Settlement, warmAt: number): GoodFi
   for (const g of GOODS) {
     if (g === 'food') {
       const stock = st.foodStore, capacity = C.labour.granaryThreshold
-      const change = foodBalance(s, st)
+      const change = foodFlow(s, st)
       out.push({ good: g, stock, capacity, change, fill: Math.max(0, Math.min(1, stock / capacity)), state: stock + change < 0 ? 'short' : 'plain', tick: null })
       continue
     }

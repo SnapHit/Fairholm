@@ -7169,6 +7169,168 @@ has been drawn, 8.5 kB compressed, as the sheets of pictures are, and until they
 picture is plain (`scripts/payload.mjs`: 556.5 kB before the first frame on 24 December and 558.2 now).
 **Nobody has watched any of this on a phone.** `shots/moments/Fairholm moments.mp4` is the owner's to judge.
 
+## What the testers showed after phase 4, 25 December 2026
+
+Two more people played what went live as phase 4 ended, for forty turns each
+(`docs/builds/first-forty-turns/testers-3-moments.md`). Both would have put it down where the opening ends,
+at turns 22 and 24.
+
+### 349. A card's button takes that card's step, and a newcomer goes where they were said to be of use
+
+**What.** A card opened from the queue is taken by its own step (`stepOf` in `src/sim/guide.ts`), in the
+opening and after it. Its button used to press the orange button's, which past the opening is End turn.
+"Talk to Ines Varga" ended the turn four times out of four, and she never appeared.
+
+A run stops on the turn the ship leaves. One went from turn 12 to 14 straight over it: "Nobody waved."
+
+Somebody who comes for the work they know gets it (`settleIn` in `src/sim/labour.ts`). Where the workshop
+of their trade is full they take the place of whoever makes least there and has no trade in it, who goes
+where the newcomer would have, and the line that says they came says so. Both testers woke a joiner for
+"one more frame a turn here"; he was sent to cut timber and the frame stayed at two. "Cheated?"
+
+**Symptom if wrong:** a card whose button seems to do nothing. **Confidence:** high.
+
+### 350. The player chooses who goes, and the ground they marked is the ground that is ringed
+
+**Who.** Everywhere a card sends somebody out, the player chooses from up to three by face, the least
+missed first, each with what they were and what stops if they go (`sendChoices` in `src/sim/autopilot.ts`).
+It was the game's to choose until now: "It picked Tilda to leave. I liked Tilda." From a crowded place the
+last choice sends somebody to live at another of the player's settlements instead, to an empty workshop
+there where there is one (`goto` carries the job).
+
+**Where.** The ring is never drawn on an old place. Ground beside one the player marked beats any other in
+reach (`C.guide.markedBonus` 60, was 12), and forest is not asked of it, since another settlement makes the
+frame (338). The ring had been on a wreck to the south with the marked field three tiles the other way.
+
+**Change:** `C.founding.offered`. **Confidence:** high.
+
+### 351. Whoever is moved is named, and whoever the player put somewhere is moved last
+
+"Staff the linen shop" is "Put Arjun in the linen shop", and what is said after is "Arjun goes from the
+carpenter's shop to the linen shop". The check that picks who can be spared leaves people at their own
+trade till last, and after them whoever the player carried to where they are in the last two years
+(`Colonist.placed`, `C.problems.tradeKeeps`, `placedKeeps`, `placedFor`). The tester's joiner, carried to
+the bench by hand, was taken off it for the next workshop, and he found the bench empty eight turns later.
+
+**Somebody walked home by hand lives there from that move** (`comeHome` in `src/sim/orders.ts`, which
+`moveUnit` calls). Their card had always said "walk it home to rejoin", and where the walk was one move they
+stood outside, waiting for orders: the code that took them in looked for an order that had just been
+cleared, and had never once run. A colonist's card calls them by their name now, and not "it".
+
+**Symptom if wrong:** a card that asks for somebody odd, or for nobody. **Confidence:** medium on the
+turns, high on the names.
+
+### 352. One settlement feeds another, hunger says when it kills, and a death is told
+
+**The case.** A tester carried the second person at a village of two into its still. It was the best move
+of his game. The food ran out, the card offered only to undo it, he sent somebody across to help, and the
+run that followed starved her. The one word of it was the fifth line of a list of payments, and he read
+what he found as the game putting her back on the land behind his back.
+
+- **"Have The Landing send food."** A settlement that grows more than another is short of sends it what it
+  is short of, each turn it is, by road (`askFood`, `sendFood` in `src/sim/orders.ts`, `Settlement.fedBy`).
+  Offered first where it gets there in time, stopped from the food's own page. A place that makes one
+  thing well need not grow what it eats. If the one asked has none to spare, the hunger card says so
+- **The hunger card says how many turns until somebody dies**
+- **A death stops a run and has a sheet of its own,** with their face, why, and what can still be done. News
+  of anything else waits until it is put away, as it does behind an old place's painting or a first meeting
+- **Food is reckoned as the turn reckons it** (`foodFlow` in `src/sim/settlement.ts`). A crowded place makes
+  one less a head, and neither the figure on its screen nor the hunger card had counted that: it read as
+  fed, and starved
+- **A workshop standing empty beside its crop is a card** (`shopEmpty`), at any settlement, with somebody
+  there to put in it or somebody to send. The flower the second village was founded for was sold raw for
+  fifteen turns past an empty still
+
+**Symptom if wrong:** a Landing that stops growing because it feeds everybody; carts of one food.
+**Change:** `C.orders.foodAhead`, `foodLot`, `foodKeeps`. **Confidence:** medium.
+
+### 353. What is done without being asked is said when it is first done
+
+- **That spare goods are sold is said once a game, the turn after the first are,** with keeping everything
+  as the other choice. It came at turn 13 for sales that began at turn 4, again for every settlement, and
+  the only button was "Carry on like that". This departs from the queue brief's section 3, which has each
+  settlement's orders reviewed four turns after its founding
+- **A crop is kept for the workshop going up to work it** (`inputSoon`), but for what the store cannot hold.
+  The orange button offered to sell the flax the linen shop was being built for; he said no, and the
+  standing orders sold it two turns later
+- **The list of cards stays open while anything is left in it.** It shut after each: three cards, six
+  touches. A card whose choices are people is their faces and one button there, which opens the choice on a
+  sheet of its own and comes back to the list: laid out in full, it pushed the goal's card off the foot
+- **Exploring is offered only where the boat can get to water nobody has seen** (`sweepWay`, which the order
+  that sails it reads too). The card counted water it could see and not reach
+
+**Confidence:** high.
+
+### 354. A deal struck is a deal
+
+Any deal at the table meets the goal of striking one (`unlocked.dealt`). Maps and twenty gold were not an
+agreement in force, so the line at the top asked for one for twenty seven turns more. What was agreed is
+said at the head of their sheet, in their words, for the rest of the turn. What a deal gives them past what
+they would have said yes for is remembered as a gift of that much. A neighbour who turns tense says over
+what in the same line. Tapping their town offers to talk to whoever speaks for them. On their sheet what can
+be done with them stands above what there is to read about them: it was at the foot, half under the bar.
+
+**Symptom if wrong:** a neighbour bought cheaply by trading maps back and forth: the gift's own halving is
+what stops it. **Confidence:** medium.
+
+### 355. People are themselves on their settlement's screen
+
+Everybody stands on the ground they work, and at the door of the building they work in, as their own face
+with their name under it. It was one figure in one hat for all of them. "Where are Arjun, Sipho and
+Dougal?" The map keeps its figures (316). Another charter's lander carries its name on the water, or
+"Another charter" before they are met: it is the player's own hull, and both testers asked why they had two.
+
+**A tap on a name.** One tester's tap on her village's name did nothing, and the next one on its picture
+opened it. The touch was timed by when the page got to it, so a tap made while a slow frame was being drawn
+was read as a hold that had come to nothing. It is timed now by the finger (the touch's own time stamp), and
+a hold that comes late lets go first to whatever the finger has done since (`src/ui/input.ts`). A name is less
+than a finger high, so a tap just beside it is one on it (`BOARD_REACH`), unless a picture is under it.
+
+**Confidence:** high.
+
+### 356. Whoever comes out for gold is chosen too
+
+Three put their names down at home once the purse can pay a fare, and the player chooses, as with the
+sleepers (`GameState.applicants`, `passageChoices` in `src/sim/ship.ts`). They are kept with the game and
+made up to three again each turn. The next fare is not offered for four turns (`C.ship.passageRest`): it
+stood on the orange button at once, dearer each time. Eight turns was tried first and measured worse: 22 of
+the first 41 turns with nothing new in them where four turns leaves 20. A machine player buys whoever
+comes, as before.
+
+**Confidence:** high on the choice, medium on the four turns.
+
+### 357. The line at the top goes on past the opening
+
+Both testers would have stopped where the opening ends, at turns 22 and 24. One read "You have the run of
+the place now" as the last page. What followed was the same three cards and an orange End turn.
+
+- **Past the opening the goal's own step still has the orange button** while its card leads the queue, for
+  the first three turns it is asked (`C.guide.aimAsks`), with End turn beside it. Its card leads the merely
+  possible and the idle (`aimRank`); it was third in a list, under a fare and a granary
+- **A goal let stand for eight turns gives way** to the next with something to do about it (`aimPatience`)
+- **Four more goals:** a second thing to sell, a better building, a third settlement, and, once somebody has
+  signed, bringing people round to the break, which is the last of them and what the game is for. The better
+  building is asked for only where its frame is within twenty turns (`betterWithin`) and no first building is
+  wanted more: it stood at "frame 14 of 80" with everything else a settlement needs behind it
+- "Get a first name behind the cause" is **"Win a first name for a break with the Company"**, and it costs
+  120 grievance, not 300 (`C.grievance.signatoryFirst`). At three a turn it was a hundred turns away. The
+  second and later names cost what they did
+- The line that ends the opening says what comes next and not that it is over
+
+Over a hundred worlds (`scripts/first-forty.ts`), against the version the two of them played:
+
+| | They played | Now | Gate |
+| --- | --- | --- | --- |
+| Turns of the first 41 with nothing new | 20 (16 to 23) | 20 (17 to 23) | 20 |
+| Longest wait for something new | 3 (2 to 5) | 3 (3 to 5) | 4 |
+| Turn of the last new goal | 29 (14 to 39) | 32 (18 to 40) | none |
+
+The gates were met before and are met now: they never saw what stopped these two, which was a line that
+stood still and cards that came back. `tests/second-year.test.ts` holds each of those.
+
+**Symptom if wrong:** the button nagging for something the player has decided against.
+**Change:** the three numbers above. **Confidence:** medium.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

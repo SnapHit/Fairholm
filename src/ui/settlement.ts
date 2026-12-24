@@ -15,7 +15,8 @@
 
 import type { GameState, Settlement, Colonist, TileGood, BuildingLine } from '../sim/state'
 import { C } from '../sim/constants'
-import { foodBalance, tileYield } from '../sim/labour'
+import { tileYield } from '../sim/labour'
+import { foodFlow } from '../sim/settlement'
 import { h, button, fmt, plural, signed } from './dom'
 import { SETTLE_MS, STORE_WARM } from './theme'
 import { ringView, terrainLayers, tileFigures } from './ring'
@@ -76,7 +77,7 @@ function header(app: App, s: GameState, st: Settlement, multiple: boolean): HTML
   const nav = (step: number, label: string, glyph: string) =>
     h('button', { class: 'nav ' + (step < 0 ? 'prev' : 'next'), type: 'button', 'aria-label': label, onClick: () => app.gotoSettlement(step) }, glyph)
   if (multiple) head.append(nav(-1, 'previous settlement', '‹'))
-  const fb = foodBalance(s, st)
+  const fb = foodFlow(s, st)
   head.append(h('div', { class: 'who' },
     h('button', { class: 'name', type: 'button', 'aria-label': `${st.name}. Tap to rename.`, onClick: () => app.open({ kind: 'rename', settlement: st.id }) }, st.name),
   ))
@@ -97,7 +98,8 @@ function header(app: App, s: GameState, st: Settlement, multiple: boolean): HTML
   const resolve = Math.round(st.resolve * 100)
   head.append(h('div', { class: 'sub' },
     figure('colonist', String(st.colonists.length), st.colonists.length === 1 ? 'colonist' : 'colonists'),
-    figure('food', signed(fb), 'food a turn', fb < 0),
+    // ("0" read as no food, over a place that grew what it ate)
+    figure('food', fb === 0 ? '+0' : signed(fb), 'food', fb < 0 && st.fedBy === undefined, 'a turn'),
     // (nothing until there is some: "0%" beside a flame said nothing to anybody new)
     C.flags.grievance && resolve > 0 ? figure('resolve', `${resolve}%`, 'resolve') : null,
     // kept when it fell: its people are bitter until the turns run out (build brief "diplomacy and
@@ -110,8 +112,8 @@ function header(app: App, s: GameState, st: Settlement, multiple: boolean): HTML
 }
 
 /** An icon and a figure, with the word for it said to a screen reader and nowhere else. */
-function figure(name: IconName, value: string, word: string, loss = false): HTMLElement {
-  return h('span', { class: 'fig' + (loss ? ' loss' : '') }, icon(name, 'hud'), h('b', {}, value), h('span', { class: 'sr' }, ` ${word}`))
+function figure(name: IconName, value: string, word: string, loss = false, after = ''): HTMLElement {
+  return h('span', { class: 'fig' + (loss ? ' loss' : '') }, icon(name, 'hud'), h('b', {}, value), h('span', { class: 'sr' }, ` ${word}`), after ? h('span', { class: 'after' }, after) : null)
 }
 
 /** Build order, Equip, School, Hulls and Everything here: each two taps from the screen. */
@@ -139,6 +141,9 @@ function notesLine(app: App, s: GameState, st: Settlement, pick: number | null):
     return h('button', { class: 'st-note problem', type: 'button', 'aria-label': `${text}. Opens what needs you here.`, onClick: () => app.open({ kind: 'problems', settlement: st.id }) }, h('span', { class: 'flag', 'aria-hidden': 'true' }, '!'), text)
   }
   if (st.hunger > 0) notes.push(`Short of food for ${plural(st.hunger, 'turn')}.`)
+  // food it does not grow, and whose it is (decision 352)
+  const from = st.fedBy !== undefined ? s.settlements[st.fedBy] : undefined
+  if (from && from.owner === 0) notes.push(`${from.name} sends the food it is short of.`)
   const ok = consignable(s, st)
   if (!ok.ok && ok.reason) notes.push(ok.reason)
   if (!notes.length) return null

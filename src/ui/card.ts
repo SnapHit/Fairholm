@@ -24,7 +24,9 @@ import { tileLook, tileWords } from '../render/tiles'
 import { GOOD_WORDS, standingWords, personTitle } from './selectors'
 import { oddsWords } from './route'
 import { button, plural } from './dom'
-import { firstName } from '../sim/people'
+import { firstName, tradeWords } from '../sim/people'
+import { charterParty, hasMet } from '../sim/ledger'
+import { partyInfo } from '../sim/diplomacy'
 import type { App, UiRoute, Authoring } from './app'
 
 /** What to call a unit in a sentence: somebody with a name by the first of it, anything else by its kind. */
@@ -175,7 +177,8 @@ export function unitCard(app: App, s: GameState, u: Unit): Card {
   } else {
     // (somebody out looking for ground: what they stand on is the news, and the line is short of room)
     const looking = u.order?.kind === 'explore' && u.order.until === 'site'
-    if (u.colonist && !looking) bits.push(standingWords(u.colonist))
+    // (what they were rather than what they owe: "Debtor" under somebody's name read as rude)
+    if (u.colonist && !looking) bits.push(u.colonist.trade ? tradeWords(u.colonist) : standingWords(u.colonist))
     else if (!u.colonist && !isHull(u.kind)) bits.push(u.quality)
     // a warden of the Crew says where it came from, and that it is the player's now
     if ((u.kind === 'warden' || u.kind === 'mountedWarden') && u.home !== undefined && s.settlements[u.home]) bits.push(`sent by ${s.settlements[u.home].name}`)
@@ -260,6 +263,11 @@ export function tileCard(app: App, s: GameState, tile: number): Card {
   if (st) {
     card.title = st.name
     card.line = cap(`${whose(st.owner)} · ${plural(Math.round(st.abstractPop), 'person', 'people')}`)
+    // whoever speaks for them is a tap away: reaching their sheet from their own town took three taps, and
+    // two of them were guesses (decision 354)
+    const id = charterParty(st.owner)
+    const info = C.flags.diplomacy && hasMet(s, id) ? partyInfo(s, id) : null
+    if (info) card.actions.push(button(`Talk to ${info.speaker}`, () => app.open({ kind: 'party', party: id }), 'go'))
     return card
   }
   card.title = cap(tileWords(tileLook(s, tile)))

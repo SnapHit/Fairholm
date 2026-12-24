@@ -22,12 +22,12 @@
 import { C } from './constants'
 import type { GameState, Settlement, Colonist, Ship, GoodId, TradeId, TurnContext, QueueItem, QueueChoice, TileGood } from './state'
 import type { System } from './turn'
-import { makeColonist, defaultJob, foodBalance, addsHere, tradeLine, workableTiles, tileYield, buildingWorkers, goldPassageCost, landingSettlement } from './labour'
+import { makeColonist, settleIn, addsHere, tradeLine, workableTiles, tileYield, buildingWorkers, goldPassageCost, landingSettlement } from './labour'
 import { nameOf, firstName, TRADES } from './people'
 import { seedRng, shuffle } from './rng'
 import { foodFix } from './problems'
 import { cargoGood, canConsign, consignPreview } from './market'
-import { crowded, passageSettlement } from './settlement'
+import { crowded, passageSettlement, foodFlow } from './settlement'
 
 /** The ship, while it is overhead; null before the first founding, after it has left, and with the
  *  flag off. */
@@ -83,6 +83,45 @@ export function offered(s: GameState): Colonist[] {
   return overhead(s)?.asleep.slice(0, C.ship.shown) ?? []
 }
 
+/** What bringing somebody out for gold comes to, for the card, the goal and the sheet that offer it: up to
+ *  three who have put their names down at home, by face, as whoever is woken is chosen (decision 356).
+ *  Somebody bought came ashore with no name and no face shown, three times running, and "these bought
+ *  people are nobodies compared with Tilda and Kiri". One choice, of whoever it is, where nobody is on
+ *  the list yet. */
+export function passageChoices(s: GameState): QueueChoice[] {
+  const dest = passageSettlement(s, landingSettlement(s))
+  const cost = goldPassageCost(s)
+  const list = C.flags.people && dest ? (s.applicants ?? []).slice(0, C.ship.shown) : []
+  if (!dest || !list.length) return [{ label: `Bring somebody out · ${cost} gold`, action: { t: 'buyPassage' } }]
+  return list.map(c => ({
+    label: `Bring ${nameOf(c)}`,
+    hint: `${c.trade ? `Was ${TRADES[c.trade].was}` : firstName(c)}: ${addsHere(s, dest, c).words}.`,
+    face: c.face,
+    action: { t: 'buyPassage', who: c.id },
+  }))
+}
+
+/** The passage, in the words every place that offers it uses. */
+export function passageWords(s: GameState): { title: string; body: string; label: string } | null {
+  const dest = passageSettlement(s, landingSettlement(s))
+  if (!dest) return null
+  const cost = goldPassageCost(s)
+  const n = Math.min(C.ship.shown, s.applicants?.length ?? 0)
+  return {
+    title: 'Somebody more could come out',
+    body: `${cost} gold pays a fare out from home to ${dest.name}, and they come ashore at once, owing the Company for the trip as the rest of you do. The next will cost ${cost + C.labour.goldPassageStep}.${n > 1 ? ` ${n === 2 ? 'Two' : 'Three'} have put their names down: choose who comes.` : ''}`,
+    label: n > 1 ? `Choose who comes out · ${cost} gold` : `Bring somebody out · ${cost} gold`,
+  }
+}
+
+/** Names are put down at home while there is gold here to pay somebody's way. */
+function fillList(s: GameState) {
+  if (!C.flags.people || s.charters[0].gold < goldPassageCost(s) || !s.settlements.some(st => st.owner === 0)) return
+  if (s.ship && s.ship.left === undefined && s.ship.asleep.length + s.ship.coming.length > 0) return
+  const list = s.applicants ?? (s.applicants = [])
+  while (list.length < C.ship.shown) list.push(makeColonist(s, 'debtor'))
+}
+
 /** Why nobody can be woken now, or null when somebody can: `wait` is the turns until the cradle is
  *  free, `food` that the Landing grows no more than it eats. */
 export function wakeProblem(s: GameState): { kind: 'none' | 'coming' | 'wait' | 'food'; turns?: number } | null {
@@ -93,7 +132,7 @@ export function wakeProblem(s: GameState): { kind: 'none' | 'coming' | 'wait' | 
   const free = ship.woke === null ? st.founded + C.ship.firstWake : ship.woke + C.ship.thaw
   if (s.turn < free) return { kind: 'wait', turns: free - s.turn }
   if (s.turn >= ship.until) return { kind: 'none' }
-  if (foodBalance(s, st) < C.ship.wakeFood) return { kind: 'food' }
+  if (foodFlow(s, st) < C.ship.wakeFood) return { kind: 'food' }
   return null
 }
 
@@ -142,7 +181,7 @@ export function wakeCard(s: GameState): Omit<QueueItem, 'key' | 'group' | 'type'
     : `${n === 1 ? 'One is' : `${n} are`} still asleep in the ship, which leaves in ${left} turn${left === 1 ? '' : 's'}.`
   if (!problem) return {
     title: 'Somebody can be woken', settlement: st.id, tile: st.tile,
-    body: `${asleep} ${st.name} has food to spare for one more. Choose who comes down.`,
+    body: `${asleep} ${st.name} has food to spare for one more. Choose who comes down${n > C.ship.shown ? `, from the next ${C.ship.shown} of them` : ''}.`,
     choices: wakeChoices(s), step: { label: 'Choose who to wake', choose: true },
     explain: 'The lander carried the first of you. The rest are asleep in the ship overhead until there is food for them.',
   }
@@ -200,16 +239,16 @@ export const shipSystem: System = {
   id: 'ship',
   enabled: c => c.flags.ship,
   resolve(s: GameState, ctx: TurnContext) {
+    fillList(s)
     const ship = overhead(s)
     if (!ship) return
     const st = landingSettlement(s) ?? landingOf(s)
     // whoever was woken last turn comes down, and is put to the work they know where there is some
     if (st) for (const c of ship.coming.splice(0)) {
       c.arrived = s.turn
-      c.job = defaultJob(s, st, c)
-      st.colonists.push(c)
+      const room = settleIn(s, st, c)
       const left = ship.asleep.length
-      ctx.log({ kind: 'growth', face: c.face, settlement: st.id, text: `${nameOf(c)} came down from the ship to ${st.name}.${tradeLine(s, st, c)}${left ? ` ${left} still asleep aboard.` : ' Nobody is left asleep aboard.'}`, why: 'Food to spare lets one more be woken while the ship is overhead.' })
+      ctx.log({ kind: 'growth', face: c.face, settlement: st.id, text: `${nameOf(c)} came down from the ship to ${st.name}.${tradeLine(s, st, c)}${room}${left ? ` ${left} still asleep aboard.` : ' Nobody is left asleep aboard.'}`, why: 'Food to spare lets one more be woken while the ship is overhead.' })
     }
     if (s.turn >= ship.until) {
       ship.left = s.turn
@@ -253,11 +292,12 @@ export const shipSystem: System = {
     const cost = goldPassageCost(s)
     const dest = passageSettlement(s, landingSettlement(s))
     // (never where one more would be more than the place holds together: its own card says that)
-    if (dest && !crowded(s, dest, 1) && taught('newcomer') && s.charters[0].gold >= cost && !(ship && ship.asleep.length + ship.coming.length > 0) && !(s.declaration?.declared && s.declaration.won)) out.push({
+    const rested = s.charters[0].lastPassage === undefined || s.turn - s.charters[0].lastPassage >= C.ship.passageRest
+    const fare = passageWords(s)
+    if (dest && fare && rested && !crowded(s, dest, 1) && taught('newcomer') && s.charters[0].gold >= cost && !(ship && ship.asleep.length + ship.coming.length > 0) && !(s.declaration?.declared && s.declaration.won)) out.push({
       key: 'passage', group: 'passage', type: 5, magnitude: C.ship.rank.passage, since: s.turn, settlement: dest.id,
-      title: 'A passage can be paid for',
-      body: `${cost} gold brings a settler out to ${dest.name} now, owing the Company for the trip. The next will cost ${cost + C.labour.goldPassageStep}. Word of your cargoes brings them too, for nothing.`,
-      choices: [{ label: `Pay a passage · ${cost} gold`, action: { t: 'buyPassage' } }],
+      title: fare.title, body: `${fare.body} Word of your cargoes brings people too, for nothing.`,
+      choices: passageChoices(s), step: { label: fare.label, choose: (s.applicants?.length ?? 0) > 1 },
     })
     return out
   },

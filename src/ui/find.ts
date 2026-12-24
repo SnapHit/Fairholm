@@ -85,7 +85,7 @@ export function findSheet(app: App, s: GameState, id: number): HTMLElement {
   }
   // the way to everything the old places have told so far
   const told = findsTold(s).length
-  const more = told > (f.done ? 1 : 0) ? button(`What the old places have told · ${told}`, () => app.open({ kind: 'finds' }), 'ghost') : null
+  const more = told > (f.done ? 1 : 0) ? button(`All they have told · ${told}`, () => app.open({ kind: 'finds' }), 'ghost') : null
   // and the way back once it is dealt with: nobody new knew that a tap on the map puts a sheet away
   const back = f.done ? button('Back to the map', () => app.closeSheet(), 'ghost') : null
   if (more || back) panel.append(h('div', { class: 'find-foot' }, back, more))

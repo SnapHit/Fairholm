@@ -5,7 +5,7 @@
 // go away by a tap outside them or a swipe down. There are no confirmation dialogs: anything within
 // a turn can be undone.
 
-import type { GameState, DerivedQueue, QueueGroup, QueueItem, Settings, Settlement, BuildingLine, Unit, DispatchKind } from '../sim/state'
+import type { GameState, DerivedQueue, QueueGroup, QueueItem, QueueChoice, Settings, Settlement, BuildingLine, Unit, DispatchKind } from '../sim/state'
 import { applyAction, createGame, fixAll, type Action } from '../sim/actions'
 import { deriveQueue, unitLabel, bulkFix } from '../sim/queue'
 import { SYSTEMS } from '../sim/systems'
@@ -17,8 +17,9 @@ import { neighbours8, isLand, dist } from '../sim/worldgen'
 import { frameWords } from '../sim/problems'
 import { passageCost } from '../sim/labour'
 import { foundingProblem } from '../sim/settlement'
-import { openingAction, homeScore, bestSites, woodedSite, bareWillDo, siteReport } from '../sim/autopilot'
-import { nextStep, goodGroundHere, type NextStep } from '../sim/guide'
+import { openingAction, homeScore, bestSites, woodedSite, bareWillDo, markedReach, siteReport } from '../sim/autopilot'
+import { foodComing } from '../sim/orders'
+import { nextStep, stepOf, goodGroundHere, type NextStep } from '../sim/guide'
 import { overhead, turnsLeft } from '../sim/ship'
 import { firstName } from '../sim/people'
 import { facePicture } from './faces'
@@ -48,9 +49,9 @@ import { mountRouteLayer, type RouteLayer } from './route'
 import { called, unitCard, passengerCard, tileCard, type Card } from './card'
 import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, taughtTo, type SheetSpec } from './sheets'
-import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
+import { ownSettlements, ringCells, buildingSlots, goodWord, lostNow, workWords, type RingCell, type BuildingSlot } from './selectors'
 import type { CarryTarget } from './carry'
-import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, RING_ROOM_PX, OPENS_AFTER_TOUCH_MS, installTheme } from './theme'
+import { SHEET_DISMISS_PX, TAP_MIN_PX, NARROW_PX, GOAL_LINE_CHARS, NARROWEST_PX, RUN_SUMMARY_LINES, RUN_SUMMARY_MS, GOAL_TOAST_MS, BAR_TITLE_CHARS, TOAST_GAP_PX, DESCENT, SHORT_PORTRAIT_PX, SHORE_TAP_PX, RING_ROOM_PX, OPENS_AFTER_TOUCH_MS, BOARD_REACH, installTheme } from './theme'
 import { fitZoom, fromClient, refit } from './fit'
 import { mountFullscreen } from './fullscreen'
 import { installIcons, icon, isGood, SEASON_ICONS, type IconName } from './icons'
@@ -249,6 +250,9 @@ export class App {
       allowed: () => this.turnsMayRun(),
       led: () => this.next.led,
       mayRunOn: () => this.mayRunOn(),
+      // the ship's leaving is watched, not run past (decision 349)
+      // nor is somebody lost (decision 352)
+      news: () => this.state.ship?.left === this.state.turn || lostNow(this.state).length > 0,
       atRest: () => this.atRest(),
       endTurnForRunner: () => this.endTurn('runner'),
       renderBar: () => this.renderQueueBar(),
@@ -433,10 +437,13 @@ export class App {
     // neither, this is the best there is, and the question says so and does not send them away from it
     const u = s.units.find(x => x.id === unitId)
     const walker = u !== undefined && u.kind === 'colonist' && other
-    const best = walker && bareWillDo(s, u)
+    const marked = walker && markedReach(s, shore)
+    const best = walker && (marked || bareWillDo(s, u))
     const from = s.settlements.filter(x => x.owner === 0).sort((a, b) => dist(s.world.width, a.tile, shore) - dist(s.world.width, b.tile, shore))[0]?.name ?? ''
     const look = walker && !best && woodedSite(s, u) === undefined
-    const why = best
+    const why = marked
+      ? `There is no forest round the place you marked. ${from} would make the frame for what is built here, and carry it over.`
+      : best
       ? `None of the ground near by has forest, and this is the best of it. ${from} would make the frame for what is built here, and carry it over.`
       : other
         ? `None of the ground around here has forest. ${from} would have to make the frame for everything built here, and carry it over.`
@@ -466,7 +473,20 @@ export class App {
   // ---- state changes -----------------------------------------------------------------------------
   /** What an action has set going, where its button's own words do not say it: who is at school, what
    *  for and how long. Null where the button said it all. */
-  private doneWords(a: Action): string | null {
+  private doneWords(a: Action, before: GameState | null): string | null {
+    // who went from what to what: "Set to still" and "Staff the linen shop" never said (decision 351)
+    if (a.t === 'assignWorker' && before) {
+      const st = this.state.settlements[a.settlement], c = before.settlements[a.settlement]?.colonists[a.colonist]
+      if (!st || !c?.name) return null
+      const from = workWords(before.settlements[a.settlement], c.job), to = workWords(st, a.job)
+      return a.job.kind === 'idle' ? `${firstName(c)} stands down${from ? ` from ${from}` : ''}.` : from ? `${firstName(c)} goes from ${from} to ${to}.` : `${firstName(c)} goes to ${to}.`
+    }
+    // food on the road: how much of it, and when it is there (decision 352)
+    if (a.t === 'askFood') {
+      const st = this.state.settlements[a.settlement], from = a.from !== null ? this.state.settlements[a.from] : null
+      const road = st && from ? foodComing(this.state, st) : null
+      return !st ? null : !from ? `${st.name} feeds itself from now on.` : road ? `${from.name} sends ${road.amount} food now, there in ${plural(road.turns, 'turn')}, and what ${st.name} is short of from now on.` : `${from.name} sends what ${st.name} is short of from now on.`
+    }
     // whoever is woken is not down yet, and the count on the map does not move till they are
     if (a.t === 'wake') { const c = this.state.ship?.coming.find(x => x.id === a.sleeper); return c ? `${firstName(c)} is on the way down, and comes ashore next turn.` : null }
     // who makes the frame, and when the last of it is there (decision 338)
@@ -502,7 +522,7 @@ export class App {
     if (snapshot && !revealed) {
       this.undoStack.push({ snapshot, label: undoLabel! })
       if (this.undoStack.length > 8) this.undoStack.shift()
-      this.toast(this.doneWords(a) ?? undoLabel!, () => this.undo())
+      this.toast(this.doneWords(a, snapshot) ?? undoLabel!, () => this.undo())
     } else if (revealed) {
       // and nothing before it can be undone either, or undoing that would take the new ground with it
       this.undoStack = []
@@ -512,6 +532,10 @@ export class App {
     // (one met as a turn ends is a line in what the turn brought)
     const met = a.t === 'endTurn' ? undefined : this.state.dispatch.slice(said).filter(d => d.kind === 'goal').pop()
     if (met) this.toastGoal(met.text, undoable && !revealed ? () => this.undo() : undefined)
+    // somebody who came by it is seen, with what they are good for: whoever a passage brought had no name
+    // and no face when they came (decision 356)
+    const came = a.t === 'endTurn' ? undefined : this.state.dispatch.slice(said).filter(d => d.kind === 'growth' && d.face !== undefined && a.t !== 'wake').pop()
+    if (came) this.toastNews(came.text.split(/(?<=\.) /).slice(0, 2).join(' '), facePicture(came.face, 'var(--toast-face)'), undoable && !revealed ? () => this.undo() : undefined)
     this.noteTelemetry(a)
     this.sound.acted(a, this.state)
     this.route = null
@@ -645,13 +669,25 @@ export class App {
     // a toast is two sentences at the most: the rest is in the dispatch
     const first = (text: string, n: number) => text.split(/(?<=\.) /).slice(0, n).join(' ')
     const words = d === came && up ? `${first(up.text, 1)} ${first(came.text, 1)}` : first(d.text, 2)
-    this.toast(words)
+    this.toastNews(words, d.face !== undefined ? facePicture(d.face, 'var(--toast-face)') : icon(owed ? 'coin' : left ? 'ship' : 'frame', 'pill'))
+  }
+
+  /** News, with what it is about at its head, up for as long as a goal met is. */
+  private toastNews(words: string, lead: Element, undo?: () => void) {
+    // not over somebody's death, a painting or a face: said when that has been put away
+    if (!undo && ['lost', 'find', 'meeting', 'fall', 'demand'].includes(this.sheet.kind)) { this.heldNews = { words, lead }; return }
+    this.news = undo ? null : { words, lead }
+    this.toast(words, undo)
     this.toastEl.classList.add('goal', 'news')
-    if (d.face !== undefined) this.toastEl.prepend(facePicture(d.face, 'var(--toast-face)'))
-    else this.toastEl.prepend(icon(owed ? 'coin' : left ? 'ship' : 'frame', 'pill'))
+    this.toastEl.prepend(lead)
     if (this.toastTimer !== null) clearTimeout(this.toastTimer)
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), GOAL_TOAST_MS)
   }
+
+  /** The news being said, while it is, and news put by until a sheet that came up over it is closed: who had
+   *  come ashore lay across the painting of the old place they had come up on (decision 353). */
+  private news: { words: string; lead: Element } | null = null
+  private heldNews: { words: string; lead: Element } | null = null
 
   /** What Word is, on the first turn with nothing else to say once some has come in: a figure beside an
    *  envelope in the top strip that neither tester of phase 3 ever worked out (decision 336). Once a game. */
@@ -659,11 +695,7 @@ export class App {
     const ch = this.state.charters[0]
     if (ch.word < 1 || ch.explained['wordTold'] || this.sheetShowing()) return
     try { applyAction(this.state, { t: 'markExplained', key: 'wordTold' }) } catch { return }
-    this.toast(`${fmt(ch.word)} Word: what is said of you back home. At ${passageCost(this.state)}, somebody comes out to join you, and it costs you nothing.`)
-    this.toastEl.classList.add('goal', 'news')
-    this.toastEl.prepend(icon('word', 'pill'))
-    if (this.toastTimer !== null) clearTimeout(this.toastTimer)
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), GOAL_TOAST_MS)
+    this.toastNews(`${fmt(ch.word)} Word: what is said of you back home. At ${passageCost(this.state)}, somebody comes out to join you, and it costs you nothing.`, icon('word', 'pill'))
   }
 
   // ---- first meetings ----------------------------------------------------------------------------
@@ -746,11 +778,32 @@ export class App {
    *  name walked up from the shore behind the sheet of a place the boat had come on. */
   private showWhatOpens() {
     if (this.turning || (this.moments && !this.moments.rest)) return
+    if (this.showLost()) return
+    const up = this.sheetShowing()
     this.showMeeting()
     this.showFall()
     this.showDemand()
     this.showFind()
+    // one of them came up over news still being said: it is said again when the sheet has gone
+    if (!up && this.sheetShowing() && this.news && this.toastEl.classList.contains('news') && this.toastEl.classList.contains('show')) { this.heldNews = this.news; this.toastEl.classList.remove('show') }
   }
+
+  /** Somebody who died as the turn ended is told on a sheet of their own, once, before anything else the
+   *  turn brought: a tester's cleverest move starved one of two people, and the only word of it was the
+   *  fifth line of a list of payments (decision 352). Answers whether it is up. */
+  private showLost(): boolean {
+    if (this.mourned === this.state.turn || !lostNow(this.state).length) return this.sheet.kind === 'lost'
+    if (this.news && this.toastEl.classList.contains('show')) this.heldNews = this.news
+    if (this.heldFor !== null || this.overlayEl.classList.contains('show') || this.opening?.showing) return false
+    this.mourned = this.state.turn
+    this.turns.stop()
+    this.hideRunSummary()
+    this.toastEl.classList.remove('show')
+    this.open({ kind: 'lost' })
+    return true
+  }
+  /** The turn whose dead have been told of. Not kept in a save: told again on the turn it is loaded. */
+  private mourned = -1
 
   /** Put an old place somebody has just reached in front of the player, once, when the screen is
    *  free and no first meeting is waiting (src/ui/find.ts). */
@@ -765,6 +818,14 @@ export class App {
   openTable(party: PartyId, deal?: Deal) {
     if (deal) setDraft(party, deal)
     this.open({ kind: 'table', party })
+  }
+
+  /** Answer word from a party: what it came to is said under their face, where "Refuse" was all that
+   *  came of refusing a neighbour (decision 354). */
+  answerWord(it: QueueItem, c: QueueChoice) {
+    if (!this.dispatch(c.action as Action, c.label) || !c.hint || it.party === undefined) return
+    const undo = this.undoStack.length ? () => this.undo() : undefined
+    this.toastNews(`${c.label}. ${c.hint.split(/(?<=\.) /).slice(0, 2).join(' ')}`, partyBadge(this.state, it.party, '', true), undo)
   }
 
   /** Answer the open meeting by one of its answers. One action, with Undo unless it showed new ground. */
@@ -867,7 +928,8 @@ export class App {
     const v = this.scene.cam.view
     const p = pick(s, this.scene.cam, px, py, this.scene.unitPositions, this.picturesForPicking(), TAP_MIN_PX)
     // a tap on the board a place's name is on is a tap on the place (src/ui/places.ts)
-    const named = this.places.at(px, py)
+    // or just beside it, where no picture is under the finger: a board is less than a finger high
+    const named = this.places.at(px, py) ?? (p.unit === null && p.settlement === null && p.predecessor === null ? this.places.at(px, py, BOARD_REACH) : null)
     if (named !== null) Object.assign(p, { unit: null, tile: named, settlement: s.settlements.find(x => x.tile === named)?.id ?? null, predecessor: s.predecessors.find(x => !x.gone && x.tile === named)?.id ?? null })
     if (p.unit !== null || p.settlement !== null || p.predecessor !== null || p.tile !== null) this.sound.play('choose')
     this.aimNotice = null
@@ -1049,8 +1111,13 @@ export class App {
   /** Where the next step asks for a hold, and by whom: the ring's place. Null when the step is not
    *  one of the three gestures. */
   private holdStep(): { unit: number; tile: number; say: string } | null {
-    const does = this.opening?.showing ? null : this.next.button?.does
-    return does && does.kind === 'show' ? does : null
+    if (this.opening?.showing) return null
+    const does = this.next.button?.does
+    if (does && does.kind === 'show') return does
+    // or the hold a card was asked to show, until whoever it is about sets off
+    const u = this.asked ? this.state.units.find(x => x.id === this.asked!.unit) : undefined
+    if (this.asked && (!u || u.tile === this.asked.tile || u.path.length > 0)) this.asked = null
+    return this.asked
   }
 
   /** The ring where a hold would send the chosen unit, kept over its tile as the map moves: on the
@@ -1164,12 +1231,13 @@ export class App {
   /** Take the next step: what the orange button does (src/sim/guide.ts). One tap with its Undo where
    *  the step is an action; the choices put up where it is a choice; the ring where it is a hold; the
    *  meeting; or the card it is about. */
-  takeStep() {
-    const step = this.next
-    if (!step.button) { this.endTurn(); return }
+  takeStep(card?: QueueItem) {
+    // a card opened from the queue takes its own step, whatever the orange button is (decision 349)
+    const step = card ? { card, button: stepOf(card) } : this.next
+    if (!step.button) { if (!card) this.endTurn(); return }
     const does = step.button.does
     switch (does.kind) {
-      case 'show': this.showSailing(); return
+      case 'show': this.asked = does; this.showSailing(); return
       case 'meet': this.showMeeting(true); return
       case 'choose': {
         this.open({ kind: 'step', key: does.key })
@@ -1198,7 +1266,7 @@ export class App {
           // (the ship overhead pays at the end of the turn, and freight when it lands)
           const up = overhead(this.state) !== null, gold = Math.round(p.gold)
           const words = up ? `${gold} gold at the end of this turn.` : `${gold} gold when it lands, in ${plural(p.due - this.state.turn, 'turn')}.`
-          if (this.toastEl.classList.contains('goal')) this.toastGoal(up ? `Your first cargo is up in the ship: ${words}` : `Your first cargo is on its way: ${words}`, () => this.undo())
+          if (step.card?.key === 'goal:cargo') this.toastGoal(up ? `Your first cargo is up in the ship: ${words}` : `Your first cargo is on its way: ${words}`, () => this.undo())
           else this.toast(up ? `The ship has it: ${words}` : `Sent. ${words}`, () => this.undo())
         }
         // what the step was about is brought into view, where it is on the map
@@ -1548,6 +1616,8 @@ export class App {
   private aim: { unit: number; tile: number | null; px: number; py: number; attackOn: number | null; attackSince: number; raf: number | null } | null = null
   /** A word for the card after a release that moved nothing, such as an attack let go too soon. */
   aimNotice: string | null = null
+  /** The hold a card opened from the queue was asked to show, once the orange button is End turn. */
+  private asked: { unit: number; tile: number; say: string } | null = null
   /** While a turn is being worked out: nothing opens until what it brought has been started. */
   private turning = false
   /** Where the ring on the water was last put, so it is brought into view once for each place. */
@@ -1726,6 +1796,8 @@ export class App {
     // a unit with no moves left is given the way to go next turn, and the toast says so
     const ok = this.dispatch({ t: 'moveUnit', unit: unitId, path: planned }, u.moves > 0 ? `${called(u)} is on the way` : `${called(u)} will go next turn`)
     const nu = this.state.units.find(x => x.id === unitId)
+    // walked home, or to live at another of the player's places: there is nobody on the map to follow or to choose
+    if (ok && !nu) { this.scene.cancelMove(); this.releaseUi(); this.deselect(); return Promise.resolve(true) }
     // the unit stays chosen through its move, and its card catches up when the drawing is done
     if (!ok || !nu || nu.tile === start) { this.scene.cancelMove(); this.releaseUi(); if (ok && nu) { this.scene.cam.view.activeUnit = unitId; this.renderQueueBar(); this.afterSelect() } return Promise.resolve(ok) }
     this.scene.cam.view.selectedTile = nu.tile
@@ -1827,6 +1899,7 @@ export class App {
     this.renderSheet()
     // a meeting that opened behind the settlement screen comes up once the map is back
     this.showWhatOpens()
+    if (this.heldNews && !this.sheetShowing()) { const n = this.heldNews; this.heldNews = null; this.toastNews(n.words, n.lead) }
     // the map goes back to where it stood before a sheet moved it (see `lifted`); a unit chosen from
     // the sheet, or a settler just sent out, has its own place to be shown and keeps it
     if (this.lifted !== null && !this.sheetShowing()) { const b = this.lifted; this.lifted = null; this.scene.glideToPoint(b.cx, b.cz, b.zoom) }
@@ -1907,7 +1980,7 @@ export class App {
       if (!cell.available || !good) { this.toast(cell.reason ?? 'Not workable.'); return }
       // somewhere someone already works: ask rather than fail, so the swap is one more tap
       if (cell.worker && cell.worker.index !== this.pick.colonist) { this.open({ kind: 'assignTile', settlement: st.id, tile: cell.tile }); return }
-      this.dispatch({ t: 'assignWorker', settlement: st.id, colonist: this.pick.colonist, job: { kind: 'tile', tile: cell.tile, good } }, `Set to ${good}`)
+      this.dispatch({ t: 'assignWorker', settlement: st.id, colonist: this.pick.colonist, job: { kind: 'tile', tile: cell.tile, good }, hand: true }, `Set to ${good}`)
       this.pick = null
       this.renderSheet()
       return
@@ -1930,7 +2003,7 @@ export class App {
     if (slot.capacity === 0) { this.toast(`${slot.name}: ${slot.conversion}.`); return }
     if (this.pick && this.pick.settlement === st.id) {
       if (slot.workers.length >= slot.capacity) { this.open({ kind: 'assignBuilding', settlement: st.id, line: slot.line }); return }
-      this.dispatch({ t: 'assignWorker', settlement: st.id, colonist: this.pick.colonist, job: { kind: 'building', line: slot.line } }, `Set to ${slot.name}`)
+      this.dispatch({ t: 'assignWorker', settlement: st.id, colonist: this.pick.colonist, job: { kind: 'building', line: slot.line }, hand: true }, `Set to ${slot.name}`)
       this.pick = null
       this.renderSheet()
       return
@@ -1992,7 +2065,7 @@ export class App {
         const snapshot = structuredClone(this.state)
         try {
           applyAction(this.state, { t: 'assignWorker', settlement, colonist: swapWith, job: { kind: 'idle' } })
-          applyAction(this.state, { t: 'assignWorker', settlement, colonist, job })
+          applyAction(this.state, { t: 'assignWorker', settlement, colonist, job, hand: true })
           applyAction(this.state, { t: 'assignWorker', settlement, colonist: swapWith, job: theirs })
         } catch (e) {
           this.state = snapshot
@@ -2001,13 +2074,14 @@ export class App {
         }
         this.undoStack.push({ snapshot, label })
         if (this.undoStack.length > 8) this.undoStack.shift()
-        this.toast(label, () => this.undo())
+        const now = this.state.settlements[settlement], a = now.colonists[colonist], b = now.colonists[swapWith]
+        this.toast(a.name && b.name ? `${firstName(a)} goes to ${workWords(now, job) || 'nothing for now'}, and ${firstName(b)} to ${workWords(now, theirs) || 'nothing for now'}.` : label, () => this.undo())
         this.scene.rebuild(this.state, 'dynamic')
         this.refresh()
         return true
       }
     }
-    return this.dispatch({ t: 'assignWorker', settlement, colonist, job }, label)
+    return this.dispatch({ t: 'assignWorker', settlement, colonist, job, hand: true }, label)
   }
 
   // ---- rendering -------------------------------------------------------------------------------
@@ -2164,7 +2238,7 @@ export class App {
           h('span', { class: 'mark ' + typeClass }),
           icn,
           h('span', { class: 'what' + (top ? '' : ' quiet') }, top ? barTitle(this, top) : running ? 'Turns running on' : waiting ? 'Nothing needs you this turn' : 'A quiet turn'),
-          total > 1 ? h('span', { class: 'count' }, String(total)) : null,
+          total > 1 ? h('span', { class: 'count', 'aria-label': `and ${plural(total - 1, 'more thing')}` }, `+${total - 1}`) : null,
         ),
         stepRow ?? turn,
       ])
@@ -2342,8 +2416,14 @@ export class App {
     } else if (single && single.key.startsWith('word:')) {
       // word with a deadline: its answers, each with what it does, and the table for an offer
       actions.classList.add('answers')
-      for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.dispatch(c.action as Action, c.label)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
+      for (const c of single.choices) actions.append(h('button', { class: 'answer', type: 'button', onClick: () => this.resolved(() => this.answerWord(single, c)) }, h('b', {}, c.label), c.hint ? h('span', {}, c.hint) : null))
       actions.append(button(g.group === 'ultimatum' ? 'Offer something else at the table' : single.opens === 'table' ? 'Change it at the table' : 'Open their sheet', () => this.openItem({ ...single, tile: undefined }), 'small ghost'))
+    } else if (single && single.step?.choose && single.choices.some(c => c.face !== undefined)) {
+      // a choice of people is made on its own sheet: three faces and their words, laid out here, pushed every
+      // other card off the foot of the list. Here they are small, on the button's own line
+      actions.append(
+        h('span', { class: 'faces-row', 'aria-hidden': 'true' }, single.choices.filter(c => c.face !== undefined).map(c => facePicture(c.face, 'var(--row-face)'))),
+        button(single.step.label, () => this.open({ kind: 'step', key: single.key }), 'small primary'))
     } else if (single && single.step?.choose) {
       // the goal's choice, each answer with what it brings, the same as on its own sheet
       actions.classList.add('answers')
@@ -2351,7 +2431,7 @@ export class App {
       if (single.opens === 'build') actions.append(button('See everything it could build', () => this.openItem(single), 'small ghost'))
     } else if (single && single.step && (single.step.show || !single.choices.length || (single.choices[0].action as Action).t === 'found')) {
       // a step that is a hold, a founding or a sheet of its own is taken as the orange button takes it
-      actions.append(button(single.step.label, () => { this.closeSheet(); this.takeStep() }, 'small primary'))
+      actions.append(button(single.step.label, () => { this.closeSheet(); this.takeStep(single) }, 'small primary'))
     } else if (single) {
       for (const c of single.choices) actions.append(button(c.label, () => { this.resolved(() => this.dispatch(c.action as Action, c.label)) }, 'small'))
       actions.append(button(single.opens || single.settlement !== undefined || single.unit !== undefined || single.tile !== undefined ? 'Open' : 'Dismiss', () => {
@@ -2411,10 +2491,21 @@ export class App {
     }
   }
 
-  /** Resolving or dismissing collapses the queue back to its bar, so the map comes straight back. */
+  /** A choice made on its own sheet: back to the list it was opened from while anything is left in that, and
+   *  else to the map. Whoever is chosen on the map by it keeps the screen. */
+  answered() {
+    if (this.queueExpanded && this.sheet.kind !== 'queue' && this.queue.shown.length && this.scene.cam.view.activeUnit === null) { this.sheetHistory = []; this.sheet = { kind: 'queue' }; this.renderSheet(); this.renderQueueBar(); return }
+    this.closeSheet()
+  }
+
+  /** A card answered from the list: the list stays while anything else is in it, and with the last of it
+   *  the map comes back. It shut after every one, and three cards were six touches (decision 353). */
   private resolved(act: () => void) {
     act()
-    if (this.sheet.kind === 'queue') { this.queueExpanded = false; this.renderSheet(); this.renderQueueBar() }
+    if (this.sheet.kind !== 'queue' || !this.queueExpanded) return
+    if (!this.queue.shown.length || this.scene.cam.view.activeUnit !== null) this.queueExpanded = false
+    this.renderSheet()
+    this.renderQueueBar()
   }
 
   /** Wrap known glossary terms in tappable spans. A good's word has the good's icon before it, at the
@@ -2515,6 +2606,8 @@ export class App {
     this.runFrom = null
     const passed = s.turn - from
     if (passed < 1) return
+    // (a word said as the last of its turns ended is in the list, and stood over it saying the same)
+    if (this.toastEl.classList.contains('news')) this.toastEl.classList.remove('show')
     const order: DispatchKind[] = ['goal', 'build', 'growth', 'event', 'war', 'rival', 'predecessor', 'company', 'loss', 'resolved']
     // the same line on several turns is one line, saying on how many
     const seen = new Map<string, { d: (typeof s.dispatch)[number]; n: number }>()
@@ -2524,19 +2617,20 @@ export class App {
       if (was) was.n++
       else seen.set(d.text, { d, n: 1 })
     }
-    const told = [...seen.values()].sort((a, b) => order.indexOf(a.d.kind) - order.indexOf(b.d.kind))
+    const gone = (d: (typeof s.dispatch)[number]) => d.kind === 'loss' && d.face !== undefined ? -1 : order.indexOf(d.kind)
+    const told = [...seen.values()].sort((a, b) => gone(a.d) - gone(b.d))
     // one turn that brought nothing worth a line is not worth a card: the player has just ended it
     // and is looking at what stopped it (DECISIONS.md 205)
     if (passed < 2 && !told.length) return
     const shown = told.slice(0, RUN_SUMMARY_LINES)
     const more = told.length - shown.length
-    const line = (lead: SVGSVGElement | null, text: string, cls = '') => h('div', { class: 'line led ' + cls }, lead, h('span', {}, text))
+    const line = (lead: Element | null, text: string, cls = '') => h('div', { class: 'line led ' + cls }, lead, h('span', {}, text))
     clear(this.runEl)
     const main = h('div', { class: 'card-main' },
       // by the turn it has come to, which the counter at the top shows: "2 turns ran on" did not
       // match it, because the turn the player ended was one of them
       h('div', { class: 'card-title' }, passed === 1 ? 'What the turn brought' : `What ${passed} turns brought, to turn ${s.turn}`),
-      ...(shown.length ? shown.map(({ d, n }) => line(dispatchIcon(s, d.kind, d.text, 'pill'), n > 1 ? `${d.text.replace(/\.$/, '')}, on ${n} turns.` : d.text)) : [h('div', { class: 'line quiet' }, 'Nothing came of note.')]),
+      ...(shown.length ? shown.map(({ d, n }) => line(d.face !== undefined ? facePicture(d.face, 'var(--line-face)') : dispatchIcon(s, d.kind, d.text, 'pill'), n > 1 ? `${d.text.replace(/\.$/, '')}, on ${n} turns.` : d.text)) : [h('div', { class: 'line quiet' }, 'Nothing came of note.')]),
       more > 0 ? h('div', { class: 'line more' }, `And ${plural(more, 'more thing')} in the dispatch.`) : null,
       why === 'touch' ? line(null, 'Stopped at your touch.', 'stop')
         : why ? line(queueIcon(s, why.group, why.key, 'pill'), `Stopped: ${why.title}`, 'stop') : null,

@@ -40,6 +40,9 @@ export interface RunnerHost {
   /** Whether turns may go by without the player now: while the opening is led, only while somebody
    *  of theirs is on the way somewhere and no next step waits. */
   mayRunOn(): boolean
+  /** Whether the turn that has just ended brought something a run may not go past, that no card says:
+   *  the ship leaving (decision 349), or somebody's death (352). */
+  news(): boolean
   /** Whether the screen is at rest: no sheet or screen up, no move being drawn, nothing being aimed. */
   atRest(): boolean
   /** End the turn as the button does, on the runner's behalf. */
@@ -157,7 +160,7 @@ export class TurnRunner {
     const q = this.host.queue
     // during the opening a run lasts only while somebody is on the way somewhere: it stops when they
     // get there, or when there is a next step to take
-    if (this.seen !== null && !this.host.mayRunOn()) { this.stopped(null); return }
+    if (this.seen !== null && (!this.host.mayRunOn() || this.host.news())) { this.stopped(null); return }
     if (this.seen !== null) {
       const why = stopper(q, this.seen)
       if (why) { this.stopped(why); return }
