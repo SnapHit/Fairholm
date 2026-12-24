@@ -64,10 +64,16 @@ for (const [width, height, name] of SIZES) {
       for (const g of s.finds.places) if (g.opened !== undefined && !g.done) g.left = s.turn
       const beside = neighbours8(s.world.width, s.world.height, f.tile).find(n => isLand(s.world.tiles[n]) && s.world.tiles[n].terrain !== 'mountain' && !s.finds.places.some(g => g.tile === n)) ?? f.tile
       s.units.push(makeUnit(s, 0, 'colonist', beside, makeColonist(s, 'debtor')))
-      if (s.diplomacy) s.diplomacy.meetingTurn = 0
-      a.dispatch({ t: 'endTurn' })
+      // a first meeting comes before a find, so any that opens is answered and the find has the next turn
+      const { applyAction } = await import('/src/sim/actions.ts')
+      for (let k = 0; k < 4 && f && s.finds.places.find(g => g.id === f.id).opened === undefined; k++) {
+        while (s.diplomacy?.meeting) applyAction(s, { t: 'answerMeeting', choice: 0 })
+        a.dispatch({ t: 'endTurn' })
+      }
+      while (s.diplomacy?.meeting) applyAction(s, { t: 'answerMeeting', choice: 0 })
       a.scene.rebuild(s, 'dynamic')
-      a.refresh()
+      a.closeSheet()
+      a.open({ kind: 'find', id: f.id }); a.showAboveSheet(f.tile)
     }, f)
     await rig.settle(900)
     await rig.shot(`${out}/${name}-${f.kind}-3-sheet.jpg`)
