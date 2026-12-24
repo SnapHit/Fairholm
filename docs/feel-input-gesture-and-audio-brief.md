@@ -298,6 +298,10 @@ tapped to begin.
 **No sound effects in version one.** Section 12 of the build specification lists audio as a silent hook,
 and that stands for effects. Music is the exception because it exists and is ready.
 
+**Changed 24 December 2026.** A small set of sounds, made in the browser with nothing downloaded, under
+the music and with a switch and a level of their own: `docs/builds/first-forty-turns.md`, section 8, and
+`src/ui/sound.ts`. Everything above about the music stands.
+
 ---
 
 ## 7. What must be tuned by playing

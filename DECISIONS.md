@@ -6167,6 +6167,191 @@ the first signatory, and making tooling is still to come when the game ends.
 - **Handing over is a cliff.** The button that has been the next step becomes End turn. One line
   says so. A tester should be watched across it
 
+## The first forty turns, phase 4: the sounds, 24 December 2026
+
+Made beside phase 1 of the build brief
+`docs/builds/first-forty-turns.md`. The brief's section 8, the part headed Sound, and nothing else of it.
+
+### 300. The game has sounds, seventeen of them, made in the browser
+
+The feel brief's section 6 said no sound effects in version one. The build brief reverses it. The
+seventeen, and what each is made of:
+
+| Name | The moment | What it is |
+|---|---|---|
+| `choose` | Choosing something | A wooden peg tapped |
+| `hold` | A hold taking | A rope taking the strain, and its block coming up against its stop |
+| `walk` | Walking | Three or four steps on earth and grit, going away |
+| `oars` | Oars | Two strokes: the loom in its rowlock, the pull, the drips |
+| `lander` | The lander on the water | A bow wave, steam, hot metal ticking |
+| `found` | Founding | A stake driven with three blows, each higher, and canvas pulled taut |
+| `work` | Setting someone to work | A tool taken up: the handle knocks, the iron head answers |
+| `build` | Something being built | A saw, pushed and drawn |
+| `finished` | Something finished | Two hammer blows and a third that rings |
+| `cargo` | Cargo sent | A rope through a block, a bale set down in its canvas |
+| `coins` | Coins | A small purse set down, the coins settling |
+| `fall` | A price falling | A wooden tally dropped, bouncing to rest |
+| `arrive` | Somebody arriving | Boots up the jetty, heel and toe, and a kit bag put down |
+| `word` | Somebody wanting a word | Three raps at a door |
+| `find` | A find | A spade through earth onto old iron, which blooms and pulses |
+| `turn` | A turn ending | One small wave on the shore |
+| `shot` | A shot | A musket, and its echo off the hills twice |
+
+The brief says "about fourteen" and lists sixteen. The seventeenth is the shot, which the brief left to
+judgement: the war exists and an attack with no sound beside a peg tap that has one would be odd. It is
+the plainest of them and the one most likely to want replacing by somebody who can hear.
+
+A price falling is something dropped, because that is what the ear already knows a fall to be. Somebody
+wanting a word is a knock at a door for the same reason. A turn ending is a wave because it is heard more
+than anything else, and water is the one sound here that can be heard a hundred times without becoming a
+signal.
+
+### 301. The voices are worked out as samples, and the Web Audio API plays them
+
+The brief says "made in the browser by the Web Audio API". They are made in the browser and played
+through the Web Audio API, but each voice is computed sample by sample in `src/ui/sound-voices.ts`, not
+patched together from oscillator and filter nodes.
+
+- **Why.** A rope creaks by sticking and slipping, a bubble rises in pitch as it bursts, grit is sparse
+  grains, a struck thing's partials answer differently each blow. None of those is a filtered oscillator,
+  and a patch of nodes that approximates them is the filtered beep the brief warns against. Worked as
+  samples, each is a few lines that model the thing.
+- **What else was possible.** Node graphs (cheaper to start, sound like a synthesiser). An AudioWorklet
+  (the right tool for continuous sound, a second file and a second loading path for one-shot sounds that
+  do not need it). Recorded samples (the brief forbids a download, and the payload could not carry them).
+- **What it costs.** Three takes of each are worked out in the gaps after the first tap, a few
+  milliseconds each, one take per idle moment; a sound asked for before its take exists is worked out
+  on the spot. Kept ready they are about six megabytes of memory.
+- **What it buys.** The voices are plain functions, so they run headless in `tests/sound.test.ts`, and
+  the script that measures them renders exactly what the game plays, through the same graph, on an
+  `OfflineAudioContext`.
+
+### 302. How loud: measured, since nobody building it can hear
+
+The four tracks are -13.6 to -14.6 LUFS as supplied (ffmpeg `ebur128`) and the game plays them at 0.7,
+so the music is **-17.3 LUFS** as heard, its quietest tenth about -25.
+
+Each sound, at the default level, through the game's graph with its room:
+
+- its loudest moment is **11 to 23 loudness units under the music** (momentary loudness, `ebur128`),
+  the peg tap quietest at 23 under, a find, somebody at the door and somebody arriving loudest at 11
+- its loudest moment peaks between **-13 and -24 dBFS**
+- through a rough phone's speaker (nothing under 380 Hz, a lift about 3 kHz, a fall above 10 kHz) its
+  two best third-octave bands stand **8 to 20 dB over the music's usual level in those bands**, and about
+  level with the music's loud tenth. So in an ordinary passage every one is heard, and in a loud one
+  they sit in it and do not come forward. That is what "under the music and never fighting it" was
+  taken to mean
+- the phone's speaker takes less than 1 dB of any of them away, 84 to 100 per cent of what it gives lies
+  between 400 Hz and 5 kHz, and at most 42 per cent between 2 and 4 kHz (the coins; the rest are 35 or under)
+
+What is heard most often is quietest: the tap, the wave, the steps. `C.feel.sound.trim` holds the levels
+and `scripts/sounds.mjs` fails when one drifts out of these bounds. With the level right up everything
+is 3.1 dB louder, and a ceiling (`ceilingDb`, a soft bend that changes nothing below half of it) keeps
+any pile of them under -4 dBFS; the four loudest begun at one instant reach -6.2.
+
+These bounds are a measuring stick made for this build, not a standard. Whether a sound is good is not
+in them. `TUNING.md` says what to listen for.
+
+### 303. One room, and never the same twice
+
+Every sound goes through the same small room (`C.feel.sound.room`: five early returns and a tail that
+dies in under half a second, as under a shed roof open to a harbour), so they belong to one place. The
+room is built from a fixed seed and is the same room every time.
+
+No sound is the same twice, three ways: a few takes of each are kept and the one played is never the one
+played last; each take was worked out from a random stream, so its partials, timings and noise are its
+own (a walk is three steps or four); and each play strays a little in speed and level (`strayRate`,
+`strayDb`).
+
+### 304. A turn's sounds are one phrase
+
+Turns run on by themselves and one turn can bring several things. `turnPhrase` in
+`src/ui/sound-moments.ts`:
+
+- a turn the player ends begins with the wave, which answers their tap, and then at most two things the
+  turn brought; a turn that ended itself, at most three and no wave
+- which ones: a shot, somebody wanting a word, a find, an arrival, a building finished, a price falling,
+  coins, a unit moving, in that order of mattering
+- played in a fixed order, the one who is waiting for an answer last, each begun only when the one
+  before has said what it is (`saysMs`) and a gap, and all begun within a second and a half. One that
+  would begin later is left out
+- **a run of quiet turns is silent**, but for a quieter wave no more often than every 2.6 seconds. A
+  unit sailing on through a run is heard at that pace too, not every turn. Turns come every 0.8 seconds
+  in a run, and a sound on each would be a drum
+- at most four sounds at once (`mostAtOnce`); a fifth fades the oldest out. The same sound is not begun
+  twice within 90 ms
+
+The phrase is read from what the interface already reads: the dispatch's new lines, how many people
+there are, the purse, the prices and the queue. The simulation knows nothing of sound.
+
+### 305. Which moment has which sound
+
+An action has at most one sound, chosen in one place (`soundFor`) and played from one line in
+`App.dispatch`. Most actions have none: a sound is for something happening in the country, not for a
+button, so no sheet, chip or card clicks.
+
+- `choose` is a tap on the map that lands on something, and a settler picked on the settlement screen
+- every hull is rowed. The game has no sound of sail, the lighter is the only hull the first forty turns
+  see, and the brief's list has oars. A trader under sail wants canvas, later
+- a scout stepping ashore and going back aboard is oars as well: it is the boat that takes them
+- an order to build is the saw; so is an improver set to work on ground and a hull laid down
+- buying anything is coins. Consigning is the rope and the bale, and the coins come when the payment
+  lands, in that turn's phrase
+- a unit told to go somewhere next turn makes no sound until it goes
+
+Waiting for later phases, made and measured with nothing to call them yet: `find` (nothing can be found
+until phase 3), and the three that phase 4's pictures will own (`arrive` when the settler walks up,
+`lander` and `coins` when the freight lander comes down and the count runs up, `finished` when the frame
+becomes the building). Until then the last three play in the turn's phrase. The header of
+`src/ui/sound.ts` says what to change when the pictures exist.
+
+### 306. A switch and a level of their own, saved with the music's
+
+`settings.sound = { on, volume }`, beside `settings.audio`. It is optional in the type, `SCHEMA_VERSION`
+stays 2, and `fromSave` gives a save without it sounds on at the default level. A new game keeps the
+last game's, as it keeps the music's.
+
+It is changed by an action, `setSound`, through `applyAction`, which the music's settings are not (they
+are written by the player's `onChange`, an older exception). The controls are a section of the Settings
+sheet under Music: on, off, and a slider. The level is set when the finger lifts and answers with the
+coins at the new level, so the player hears what they chose. The row wraps and the slider takes what
+room is left, so it stands a face a tenth wider or narrower; checked at 320, 393 and 430 pixels with the
+letters spread and squeezed.
+
+The music's strip in the top corner was left alone. It has four controls already and the brief's own
+rule for it is that it carries exactly four.
+
+### 307. Nothing before the first tap, and nothing that can go wrong is heard
+
+- `src/ui/sound.ts` is the only part in the first payload: the switch, the first tap, and a door. The
+  voices and the graph are one chunk of 6.7 kB compressed, sent for on the first tap.
+  `scripts/payload.mjs` shows it is not asked for before
+- a phone allows an audio context only inside a gesture, so the context is made inside the first tap,
+  before the chunk arrives, and the tap waits for nothing
+- under automation (`navigator.webdriver`) no context is made and nothing is sent for, unless a rig sets
+  `sound.allowInRigs`, as the turn runner has it
+- a context refused, suspended or interrupted by a call is asked again at every tap. A sound asked for
+  while the context is asleep wakes it and is played only if that takes under 300 ms: a late sound is a
+  wrong sound
+- hidden, everything stops and the context is put to rest. After twenty seconds with nothing played it
+  is put to rest as well, so an idle game holds no audio hardware awake
+- on an iPhone the ring switch silences Web Audio and not the music. Where the browser has
+  `navigator.audioSession` its type is set to `playback` on the first tap, which puts the sounds on the
+  music's footing. Not yet tried on a phone
+- nothing in it draws or asks for a frame, and every entry point swallows what it catches
+
+### 308. Where the numbers are, and a test outside the simulation
+
+`C.feel.sound` holds what a person tunes: each sound's level, how many at once, the phrase's spacing, how
+far a take strays, the room, the ceiling. The figures inside a voice (a partial's pitch, a decay, a
+band) stay in `src/ui/sound-voices.ts`, as a shader's stay in the shader: they are the instrument's
+shape, forty lines of them would bury the block, and nobody tunes the third partial of a plank at the
+table. That is a departure from "nothing else holds a number", made knowingly.
+
+`tests/sound.test.ts` is in a folder the project's notes call "sim only". The voices and the phrase are
+plain functions that need no page, so they are tested there: every voice starts and ends at nothing and
+is never the same twice, the phrase's rules, and the save.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

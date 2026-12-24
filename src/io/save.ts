@@ -46,7 +46,7 @@ let pristineKey = ''
 let pristineTiles: Tile[] | null = null
 
 function pristine(seed: string, settings: Settings): Tile[] {
-  const key = seed + '|' + JSON.stringify({ ...settings, audio: undefined, pace: undefined, firstGame: undefined, difficulty: undefined, turns: undefined, crossing: undefined, autoTurns: undefined })
+  const key = seed + '|' + JSON.stringify({ ...settings, audio: undefined, sound: undefined, pace: undefined, firstGame: undefined, difficulty: undefined, turns: undefined, crossing: undefined, autoTurns: undefined })
   if (key !== pristineKey || !pristineTiles) {
     pristineTiles = generateWorld(seed, settings).tiles
     pristineKey = key
@@ -144,6 +144,8 @@ export function fromSave(save: SaveState, now = Date.now()): GameState {
     if (/^(Find a coast|Get .* fed\.|Consign something|Found a second settlement|Build something that refines)/.test(s.intent)) s.intent = C.session.intentDefault
     noteGoals(s, null)
   }
+  // a save from before the game had sounds is given them on, at the level a new game has (decision 306)
+  s.settings.sound = { on: s.settings.sound?.on !== false, volume: typeof s.settings.sound?.volume === 'number' ? s.settings.sound.volume : C.feel.sound.defaultVolume }
   // a colonist saved working a settlement's own tile, which is worked free and was worked twice,
   // and drawn nowhere, until 22 November 2026: given the job a new arrival would get (DECISIONS.md 200)
   for (const st of s.settlements) st.colonists.forEach(c => { if (c.job.kind === 'tile' && c.job.tile === st.tile) c.job = defaultJob(s, st) })

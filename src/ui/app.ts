@@ -34,6 +34,7 @@ import { Scene } from '../render/scene'
 import { pick, tileUnderPoint } from '../render/picking'
 import { Input } from './input'
 import { MusicPlayer } from './audio'
+import { Sound } from './sound'
 import { mountStackCounts, type StackCounts } from './stacks'
 import { mountSiegeMarks, type SiegeMarks } from './war'
 import { mountRouteLayer, type RouteLayer } from './route'
@@ -76,6 +77,7 @@ export class App {
   scene: Scene
   input: Input
   music: MusicPlayer
+  sound: Sound
   queue: DerivedQueue = { shown: [], folded: [], crisis: false }
   /** The one next step, worked out with the queue (src/sim/guide.ts): the goal line at the top, the
    *  card the bar leads with and the orange button all read this, so they cannot disagree. */
@@ -208,6 +210,9 @@ export class App {
     })
     // the first tap anywhere starts the music; every tap after it quietly rescues a refused start
     document.addEventListener('pointerdown', () => this.music.unlock(), { capture: true })
+    // the sounds of things happening wake at the same tap, and wait for nothing (src/ui/sound.ts)
+    this.sound = new Sound(() => this.state.settings.sound)
+    document.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true, passive: true })
     // turns running on by themselves stop at any touch, key or wheel, before anything else hears it
     const app = this
     this.turns = new TurnRunner({
@@ -448,6 +453,7 @@ export class App {
     const met = a.t === 'endTurn' ? undefined : this.state.dispatch.slice(said).filter(d => d.kind === 'goal').pop()
     if (met) this.toastGoal(met.text, undoable && !revealed ? () => this.undo() : undefined)
     this.noteTelemetry(a)
+    this.sound.acted(a, this.state)
     this.route = null
     this.scene.rebuild(this.state, 'dynamic')
     this.refresh()
@@ -511,8 +517,10 @@ export class App {
     const going = this.state.units.filter(u => u.owner === 0 && (u.path.length > 0 || (u.order !== null && u.order.kind !== 'garrison' && u.order.kind !== 'reserve' && u.order.kind !== 'screen')))
       .map(u => ({ id: u.id, tile: u.tile, path: [...u.path], lander: u.kind === 'lander' }))
     if (going.length) { this.scene.prepareMove(this.state, going.map(g => g.id)); this.holdUi(this.scene.cam.view.activeUnit) }
+    const heard = this.sound.mark(this.state)
     this.dispatch({ t: 'endTurn' })
     if (this.state.turn === before) { this.scene.cancelMove(); this.releaseUi(); this.turns.stop(); return }
+    this.sound.turned(heard, this.state, seen, this.queue, by)
     // an Undo offered before the turn ended has nothing left to undo
     if (this.undoStack.length) this.toastEl.classList.remove('show')
     if (going.length) {
@@ -666,7 +674,7 @@ export class App {
     this.scene.finishMove()
     this.releaseUi()
     const seed = randomSeed(playRng(Date.now()))
-    const settings: Partial<Settings> = { ...partial, audio: this.state.settings.audio, firstGame: false }
+    const settings: Partial<Settings> = { ...partial, audio: this.state.settings.audio, sound: this.state.settings.sound, firstGame: false }
     const s = createGame(seed, settings, Date.now())
     Save.clearLocal()
     this.state = s
@@ -711,6 +719,7 @@ export class App {
     const s = this.state
     const v = this.scene.cam.view
     const p = pick(s, this.scene.cam, px, py, this.scene.unitPositions, this.picturesForPicking(), TAP_MIN_PX)
+    if (p.unit !== null || p.settlement !== null || p.predecessor !== null || p.tile !== null) this.sound.play('choose')
     this.aimNotice = null
     // planning a circuit or a patrol: every tap on the map is a stop, and nothing else happens
     if (this.authoring) { this.authoringTap(p.tile, p.settlement); return }
@@ -1375,6 +1384,7 @@ export class App {
       this.aim = { unit: u.id, tile: null, px, py, attackOn: null, attackSince: 0, raf: null }
       // the moment the hold engages, felt as well as seen, where the device can
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') { try { navigator.vibrate(C.feel.holdVibrateMs) } catch { /* not everywhere */ } }
+      this.sound.play('hold')
       // the renderer draws continuously while the finger is down, as it does for any gesture
       this.scene.setGesture(true)
       this.aimAtPoint(px, py)
@@ -1697,6 +1707,7 @@ export class App {
 
   /** Hold a colonist, so every place they would be useful lights up. Tapping them again lets go. */
   pickColonist(st: Settlement, colonist: number | null) {
+    if (colonist !== null) this.sound.play('choose')
     this.pick = colonist === null || (this.pick && this.pick.settlement === st.id && this.pick.colonist === colonist)
       ? null
       : { settlement: st.id, colonist }

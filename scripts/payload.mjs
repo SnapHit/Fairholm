@@ -7,6 +7,7 @@
 // and sound as they are.
 //
 // Run with:  CHROMIUM=/opt/pw-browsers/chromium node scripts/payload.mjs
+//            PORT=5472 ...   where the usual port is taken
 
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
@@ -16,7 +17,7 @@ import { readFileSync } from 'node:fs'
 // the key the game keeps its save under (src/io/save.ts)
 const STORAGE_KEY = 'fairholm.save.v2'
 
-const PORT = 5219
+const PORT = Number(process.env.PORT) || 5219
 await build({ logLevel: 'silent' })
 const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'silent' })
 const browser = await chromium.launch({

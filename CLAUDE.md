@@ -130,6 +130,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
             sprites and buildings-atlas (every settlement drawn from paintings, the settlers' and the
             Crew's, from one sheet loaded after the first frame)
   /ui       app (store, hud, queue, landing, undo), sheets, input, audio, glossary, dom, style.css,
+            sound with sound-engine, sound-voices and sound-moments (the sounds of things happening,
+            made in the browser and loaded on the first tap),
             settlement with ring, town and pictures (the settlement screen and its art seams),
             diplomacy (a first meeting, who you know, a party's sheet), table (a deal built
             term by term, word that is waiting, an agent's report), war (declaring with an aim,
@@ -139,10 +141,11 @@ their own turns; the runner stays off under automation unless a check sets `turn
   main.ts   wiring only
 /public/audio   the four tracks, streamed, never in the initial payload
 /public/buildings  one painting per building for the street and the sheets, fetched as shown
-/tests          vitest, sim only
+/tests          vitest, sim only, but for sound.test.ts (the voices and a turn's phrase, which need no page)
 /scripts        smoke.mjs, a headless-browser run of the acceptance checks; the shot rigs;
                 pack-buildings.py, the paintings in /art/settlement and /art/diplomacy cut to one scale;
                 payload.mjs, what the first frame loads;
+                sounds.mjs, every sound measured, drawn and put in a film for the owner to hear;
                 playthrough.ts, a whole game by a machine player written to /reports;
                 first-forty.ts, what the first forty turns are like for somebody new, over 100 worlds,
                 with first-forty-film.mjs and first-forty-layout.mjs, which picture them on a phone

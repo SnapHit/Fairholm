@@ -678,6 +678,10 @@ p { margin: var(--space-3) 0; }
 .preview { background: var(--surface-raised); border-radius: var(--radius-md); padding: var(--space-5) var(--space-6); margin: var(--space-4) 0; }
 .preview .big { font-size: var(--text-head); font-weight: var(--weight-strong); }
 input[type=range] { width: 100%; margin: var(--space-5) 0; accent-color: var(--accent); }
+/* the sounds' switch and level on one line where there is room, the level below where there is not */
+.sound-row .chips { margin: 0; flex: 0 0 auto; }
+.sound-row input[type=range].level { flex: 1 1 calc(var(--control-h-tiny) * 4); min-width: calc(var(--control-h-tiny) * 3); width: auto; margin: 0; }
+.sound-row input[type=range].level:disabled { opacity: 0.4; }
 input[type=text] {
   font: inherit; width: 100%; padding: var(--space-5); border-radius: var(--radius-md);
   border: var(--line-hair) solid var(--line); background: var(--surface-base); color: var(--ink);

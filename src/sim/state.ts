@@ -676,6 +676,10 @@ export interface Settings {
   turns: number                // total turns, defaults from size
   pace: Pace
   audio: { on: boolean; muted: boolean; volume: number; track: number }
+  /** The sounds of things happening: their switch and their level, beside the music's and saved
+   *  with it (src/ui/sound.ts). Absent in saves made before they existed, which reads as on, at
+   *  `C.feel.sound.defaultVolume`. */
+  sound?: { on: boolean; volume: number }
   firstGame: boolean
   /** Whether turns run on by themselves while nothing new needs the player (src/ui/turns.ts,
    *  DECISIONS.md 190). Absent in saves made before it existed, which reads as on. */

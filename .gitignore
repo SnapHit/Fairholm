@@ -11,3 +11,5 @@ shots-units/
 shots-settlement/
 shots-map/
 shots/diplomacy/
+# the owner's film of the sounds, their sheet and their measurements: scripts/sounds.mjs makes them again
+shots/sounds/

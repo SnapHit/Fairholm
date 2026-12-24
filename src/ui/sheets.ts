@@ -38,6 +38,7 @@ import { STORE_WARM, PLACE_BOX_REM, PLACE_TILES_SHOWN, RING_PICTURES_KEPT } from
 import { ringPixels } from './ring'
 import { RING_PICTURE } from '../render/look'
 import type { Action } from '../sim/actions'
+import { soundSettings } from './sound'
 import { meetingSheet, knownSheet, partySheet, giftSheet, crewHead, storySection, standingMeter, ledgerSection, assessorSheet, partyBadge, standsWithYou } from './diplomacy'
 import { companyOn, faceOf, isPledgedShip } from '../sim/company'
 import { tableSheet, termSheet, waitingWord, inForceSection } from './table'
@@ -1488,7 +1489,21 @@ function settingsSheet(app: App, s: GameState): HTMLElement {
     section('Pace', muted('How much the queue shows before folding.'), h('div', { class: 'chips' }, (['light', 'normal', 'all'] as const).map(p => h('button', { class: 'chip' + (s.settings.pace === p ? ' on' : ''), type: 'button', onClick: () => app.dispatch({ t: 'setPace', pace: p }) }, p)))),
     section('The charter terms', muted('Can be eased at any time, never tightened.'), h('div', { class: 'chips' }, order.map((d, i) => h('button', { class: 'chip' + (i === cur ? ' on' : '') + (i > cur ? ' off' : ''), type: 'button', onClick: () => { if (i < cur) app.dispatch({ t: 'lowerDifficulty', difficulty: d }) } }, d)))),
     section('Music', row(button(s.settings.audio.on ? 'Pause' : 'Play', () => app.music.toggleOn(), 'small'), button(s.settings.audio.muted ? 'Unmute' : 'Mute', () => app.music.toggleMute(), 'small'), button('Next track', () => app.music.skip(), 'small'))),
+    soundSection(app, s),
   )
+}
+
+/** The sounds of things happening: their own switch and their own level, beside the music's. The
+ *  level is set when the finger lifts, and answers with a sound at the new level (decision 306). The row
+ *  wraps, and the slider takes what room is left, so it stands a wider or a narrower face. */
+function soundSection(app: App, s: GameState): HTMLElement {
+  const sound = soundSettings(s.settings.sound)
+  return section('Sounds', muted('The small sounds of things happening, under the music.'), h('div', { class: 'row sound-row' },
+    h('div', { class: 'chips' },
+      h('button', { class: 'chip' + (sound.on ? ' on' : ''), type: 'button', onClick: () => app.dispatch({ t: 'setSound', sound: { on: true } }) }, 'on'),
+      h('button', { class: 'chip' + (sound.on ? '' : ' on'), type: 'button', onClick: () => app.dispatch({ t: 'setSound', sound: { on: false } }) }, 'off')),
+    h('input', { type: 'range', class: 'level', min: 0, max: 100, value: Math.round(sound.volume * 100), 'aria-label': 'How loud the sounds are', disabled: sound.on ? null : 'disabled',
+      onChange: (e: Event) => app.dispatch({ t: 'setSound', sound: { volume: Number((e.target as HTMLInputElement).value) / 100 } }) })))
 }
 
 function newGameSheet(app: App, s: GameState): HTMLElement {

@@ -91,6 +91,7 @@ export type Action =
   | { t: 'setPace'; pace: Pace }
   | { t: 'setAutoTurns'; on: boolean }
   | { t: 'setAudio'; audio: Partial<Settings['audio']> }
+  | { t: 'setSound'; sound: Partial<NonNullable<Settings['sound']>> }
   | { t: 'markExplained'; key: string }
   | { t: 'dismiss'; key: string }
   | { t: 'leaveStall'; settlement: number }
@@ -143,11 +144,12 @@ export const DEFAULT_SETTINGS: Settings = {
   turns: C.session.sizes.small.turns,
   pace: 'normal',
   audio: { on: true, muted: false, volume: C.feel.audio.defaultVolume, track: 0 },
+  sound: { on: true, volume: C.feel.sound.defaultVolume },
   firstGame: true,
 }
 
 export function settingsFor(partial: Partial<Settings>): Settings {
-  const s: Settings = { ...DEFAULT_SETTINGS, ...partial, audio: { ...DEFAULT_SETTINGS.audio, ...(partial.audio ?? {}) } }
+  const s: Settings = { ...DEFAULT_SETTINGS, ...partial, audio: { ...DEFAULT_SETTINGS.audio, ...(partial.audio ?? {}) }, sound: { ...DEFAULT_SETTINGS.sound!, ...(partial.sound ?? {}) } }
   if (!partial.turns) s.turns = C.session.sizes[s.size].turns
   return s
 }
@@ -665,6 +667,10 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
     }
     case 'setAudio': {
       s.settings.audio = { ...s.settings.audio, ...a.audio }
+      return s
+    }
+    case 'setSound': {
+      s.settings.sound = { ...DEFAULT_SETTINGS.sound!, ...s.settings.sound, ...a.sound }
       return s
     }
     case 'markExplained': {
