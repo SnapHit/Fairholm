@@ -87,6 +87,12 @@ describe('the gates of phase 1, over twenty worlds', () => {
     expect(m.orange.filter(r => r.second).length).toBeGreaterThanOrEqual(WORLDS * 0.8)
   })
 
+  // the game marked bare ground one time in five and then asked whether to look for better, and saying
+  // yes left them standing there (decision 335). They are sent to look first now, for eight turns
+  it('the second settlement is led to ground with forest, or to bare ground only after looking', () => {
+    expect(m.orange.filter(r => r.bare).length).toBeLessThanOrEqual(WORLDS / 10)
+  })
+
   it('no press of the orange button leaves everything as it was', () => {
     expect(m.orange.reduce((n, r) => n + r.stuck, 0)).toBe(0)
   })

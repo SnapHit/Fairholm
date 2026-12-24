@@ -276,7 +276,7 @@ export const predecessorsSystem: System = {
       if (p.gone) {
         // a settlement that joined still teaches: a colonist beside it who could learn is a chance
         const who = p.gone.how === 'joined' && crewOn() ? learnerAt(s, p) : undefined
-        if (who) out.push({ key: `learn:${p.id}`, group: 'learn', type: 5, title: `${p.name} would teach ${p.teaches}`, body: `Your colonist there can learn to grow ${p.teaches} as a master. Its people teach everyone you bring.`, unit: who.id, tile: p.tile, magnitude: 2, since: s.turn, choices: [{ label: 'Learn', action: { t: 'learn', unit: who.id, predecessor: p.id } }], opens: 'settlement', settlement: p.gone.settlement })
+        if (who) out.push({ key: `learn:${p.id}`, group: 'learn', type: 5, title: `${p.name} would teach ${p.teaches}`, body: `Your colonist there can learn to grow ${p.teaches} as a master. Its people teach everyone you bring.`, unit: who.id, tile: p.tile, magnitude: 2, since: s.turn, choices: [{ label: `Learn ${p.teaches} from ${p.name}`, action: { t: 'learn', unit: who.id, predecessor: p.id } }], opens: 'settlement', settlement: p.gone.settlement })
         continue
       }
       if (p.alarm > C.predecessors.alarmRefuse && !p.closed) {
@@ -285,7 +285,7 @@ export const predecessorsSystem: System = {
       // a colonist beside a people who still teach: a chance
       const learner = s.units.find(u => u.owner === 0 && u.kind === 'colonist' && u.colonist && u.colonist.standing !== 'debtor' && adjacent(s, u, p))
       if (learner && !p.taught && !p.closed && p.alarm <= C.predecessors.alarmRefuse && !(crewOn() && crewShut(s, p))) {
-        out.push({ key: `learn:${p.id}`, group: 'learn', type: 5, title: `${p.name} would teach ${p.teaches}`, body: `Your colonist beside them can learn to grow ${p.teaches} as a master. They teach one colonist, once.`, explain: 'The four crops come only from the predecessor peoples. A master of a crop doubles its yield.', unit: learner.id, tile: p.tile, magnitude: 2, since: s.turn, choices: [{ label: 'Learn', action: { t: 'learn', unit: learner.id, predecessor: p.id } }], opens: 'predecessor' })
+        out.push({ key: `learn:${p.id}`, group: 'learn', type: 5, title: `${p.name} would teach ${p.teaches}`, body: `Your colonist beside them can learn to grow ${p.teaches} as a master. They teach one colonist, once.`, explain: 'The four crops come only from the predecessor peoples. A master of a crop doubles its yield.', unit: learner.id, tile: p.tile, magnitude: 2, since: s.turn, choices: [{ label: `Learn ${p.teaches} from ${p.name}`, action: { t: 'learn', unit: learner.id, predecessor: p.id } }], opens: 'predecessor' })
       }
     }
     return out

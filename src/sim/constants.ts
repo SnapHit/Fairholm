@@ -1057,6 +1057,9 @@ export const C = {
     /** And never sooner than this many turns after founding: the ship's sleepers and its hold are
      *  the news of the first turns, and a second place is the news after them (decision 321). */
     secondAfter: 7,
+    /** Somebody sent to look for ground with forest looks for this many turns, and then the best bare
+     *  ground they have seen will do (decision 335). */
+    lookFor: 8,
     /** Ore worth a goal: a tile that gives this much, which marsh does not. */
     oreWorth: 3,
     /** Horses kept back from a first cargo, to breed. */

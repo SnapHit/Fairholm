@@ -27,7 +27,7 @@
 import { C, difficultyOf } from './constants'
 import type { GameState, Settlement, Unit, QueueItem, QueueChoice, DerivedQueue, GoodId, TileGood, BuildingLine, PartyId, TurnContext } from './state'
 import type { System } from './turn'
-import { landing, compass, nearbyFrontier, settlerFrom, bestSites, unseenLandNear, siteReport } from './autopilot'
+import { landing, compass, nearbyFrontier, settlerFrom, bestSites, woodedSite, bareWillDo, canLookFrom, siteReport } from './autopilot'
 import { foundingProblem, previewFlows } from './settlement'
 import { foodBalance, goldPassageCost, passageCost, buildingWorkers, tileOffers, tileYield, workerOutput } from './labour'
 import { canConsign, cargoGood, MADE_GOODS } from './market'
@@ -37,7 +37,7 @@ import { partyInfo } from './diplomacy'
 import { signatoryCost } from './grievance'
 import { dist } from './worldgen'
 import { overhead, turnsLeft, wakeCard, wakeProblem } from './ship'
-import { nameOf } from './people'
+import { nameOf, firstName } from './people'
 import { consignPreview } from './market'
 import { differs } from './autopilot'
 
@@ -140,10 +140,11 @@ function whoGoes(s: GameState, st: Settlement): number {
 function goodGroundHere(s: GameState, u: Unit): boolean {
   if (s.settlements.some(x => x.tile === u.tile) || foundingProblem(s, u.tile) !== null || lineCrossedAt(s, u.tile)) return false
   if (siteReport(s, u.tile).forest > 0) return true
-  // bare ground only where nothing with forest can be walked to, which is when the map marks it
-  const best = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
-  return best === undefined || siteReport(s, best).forest === 0
+  // bare ground only where nothing with forest can be walked to and they have looked for some, which
+  // is when the map marks it (decision 335)
+  return bareWillDo(s, u)
 }
+
 
 /** How many are asleep in the ship or on their way down from it. */
 function asleep(s: GameState): number {
@@ -157,7 +158,8 @@ function secondDiffers(s: GameState): boolean {
   const st = home(s)
   if (!st) return true
   const u = settler(s)
-  const site = bestSites(s, u ? { tile: u.tile } : st, 1, { walk: true, seen: true })[0]
+  const from = u ?? st
+  const site = woodedSite(s, from) ?? (bareWillDo(s, from) ? bestSites(s, { tile: from.tile }, 1, { walk: true, seen: true })[0] : undefined)
   return site === undefined || differs(s, st.tile, site)
 }
 
@@ -394,9 +396,13 @@ const RUNGS: Rung[] = [
     why: s => secondDiffers(s) ? 'Ground of another kind grows what this one cannot, and two places can send each other what they lack.' : 'No ground of another kind has been seen within a walk. A second place still works ground the first cannot reach, and the boat may yet find better.',
     how(s) {
       const st = home(s)
-      if (!st || settler(s)) return settler(s) ? 'somebody is on the way' : null
+      const u = settler(s)
+      if (!st) return null
+      const who = u?.colonist?.name ? firstName(u.colonist) : 'somebody'
+      if (u) return u.order?.kind === 'explore' ? `${who} is out looking for ground` : u.path.length > 0 || u.order?.kind === 'goto' ? `${who} is on the way` : 'there is nowhere left to walk to: the boat could carry them over'
       if (s.turn - st.founded < C.guide.secondAfter) return asleep(s) > 0 ? 'once a few more of you are down' : 'in a turn or two'
-      return st.colonists.length < C.founding.fromPeople ? `${st.name} can spare somebody once it has ${C.founding.fromPeople} people` : null
+      if (st.colonists.length < C.founding.fromPeople) return `${st.name} can spare somebody once it has ${C.founding.fromPeople} people`
+      return woodedSite(s, st) === undefined && !canLookFrom(s, st.tile) && !bestSites(s, st, 1, { walk: true, seen: true }).length ? 'nowhere near by to walk to: the boat could carry somebody over' : null
     },
     done: s => mine(s).length > 1,
     open: s => { const st = home(s); return !!st && s.turn - st.founded >= C.guide.secondAfter && (st.conditions['built'] !== undefined || s.turn - st.founded >= C.guide.secondBy) && (settler(s) !== undefined || st.colonists.length >= C.founding.fromPeople) },
@@ -408,35 +414,39 @@ const RUNGS: Rung[] = [
       const u = settler(s)
       if (u) {
         if (u.path.length > 0 || u.order?.kind === 'goto') return null
+        const bare = siteReport(s, u.tile).forest === 0
         if (goodGroundHere(s, u)) return {
-          title: 'Good ground for a settlement', label: 'Found here', unit: u.id, tile: u.tile,
-          body: `Here there is ${siteReport(s, u.tile).words}. Found here, and this one becomes the first of a new settlement.`,
+          title: bare ? 'The best ground there is near by' : 'Good ground for a settlement', label: 'Found here', unit: u.id, tile: u.tile,
+          body: `Here there is ${siteReport(s, u.tile).words}. ${bare ? `Nowhere near by has forest, so its timber would come from ${st.name} or be bought.` : 'Found here, and this one becomes the first of a new settlement.'}`,
           choices: [{ label: 'Found here', action: { t: 'found', unit: u.id } }],
         }
-        const site = bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
-        if (site !== undefined) {
-          const say = 'Press and hold the marked ground, then let go to walk there.'
-          return { title: 'Walk them to new ground', label: 'Show me where', unit: u.id, tile: u.tile, show: { unit: u.id, tile: site, say }, choices: [],
-            body: `${siteReport(s, site).forest > 0 ? 'Good ground' : 'The best ground in reach, though it has no forest,'} is marked ${dist(w, u.tile, site)} tiles ${compass(w, u.tile, site)}. ${say}` }
-        }
-        if (u.order?.kind === 'explore') return null
-        return unseenLandNear(s, u.tile, C.autopilot.settleRange.max) ? {
+        // ground with forest is walked to; where none has been seen they look for some while there is
+        // anywhere near by to look; and only then is bare ground marked, for what it is
+        const wooded = woodedSite(s, u)
+        if (wooded === undefined && u.order?.kind === 'explore') return null
+        if (wooded === undefined && !bareWillDo(s, u)) return {
           title: 'No good ground in sight', label: 'Look for ground', unit: u.id, tile: u.tile,
           body: 'Nowhere seen within a walk has forest to build with. Sent looking, they stop when they see ground fit for a settlement.',
           choices: [{ label: 'Look for ground', action: { t: 'setUnitOrder', unit: u.id, order: { kind: 'explore', until: 'site' } } }],
-        } : null
+        }
+        const site = wooded ?? bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true })[0]
+        if (site === undefined) return null
+        const say = 'Press and hold the marked ground, then let go to walk there.'
+        return { title: 'Walk them to new ground', label: 'Show me where', unit: u.id, tile: u.tile, show: { unit: u.id, tile: site, say }, choices: [],
+          body: `${siteReport(s, site).forest > 0 ? 'Good ground' : 'The best ground in reach, though it has no forest,'} is marked ${dist(w, u.tile, site)} tiles ${compass(w, u.tile, site)}. ${say}` }
       }
       const who = whoGoes(s, st)
       if (who < 0) return null
-      const site = bestSites(s, st, 1, { walk: true, seen: true })[0]
+      // (bare ground is offered only where there is nowhere left near by to look for better)
+      const site = woodedSite(s, st) ?? (bareWillDo(s, st) ? bestSites(s, st, 1, { walk: true, seen: true })[0] : undefined)
       if (site !== undefined) return {
         title: `${st.name} can found a new settlement`, label: 'Send someone out', settlement: st.id, opens: 'settlement',
         body: `Someone can be spared, and ${siteReport(s, site).forest > 0 ? 'good ground' : 'the best ground in reach, which has no forest of its own,'} lies ${dist(w, st.tile, site)} tiles ${compass(w, st.tile, site)}. Sent out, they stand on the map with that ground marked, ready to walk there.`,
         choices: [{ label: 'Send someone out', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist' } }],
       }
-      return unseenLandNear(s, st.tile, C.autopilot.settleRange.max) ? {
+      return canLookFrom(s, st.tile) ? {
         title: `${st.name} could found a new settlement`, label: 'Send someone to look', settlement: st.id, opens: 'settlement',
-        body: 'Someone can be spared, but no ground fit for a settlement has been seen within a walk. Sent to look, they stop when they see some.',
+        body: 'Someone can be spared, but no ground with forest to build with has been seen within a walk. Sent to look, they stop when they see some.',
         choices: [{ label: 'Send someone to look', action: { t: 'equip', settlement: st.id, colonist: who, as: 'colonist', order: { kind: 'explore', until: 'site' } } }],
       } : null
     },

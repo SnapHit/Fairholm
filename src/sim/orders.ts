@@ -14,7 +14,7 @@ import { surplusRuleFor } from './settlement'
 import { defaultJob } from './labour'
 import { pick } from './rng'
 import { unitLabel } from './queue'
-import { bestSites, nearbyFrontier, exploreWay } from './autopilot'
+import { bestSites, nearbyFrontier, exploreWay, woodedSite, bareWillDo } from './autopilot'
 import { exploreHeld } from './finds'
 
 /** Goods in transit between settlements under a surplus rule. Abstract, arriving after a few turns. */
@@ -111,12 +111,18 @@ function runExplore(s: GameState, u: Unit, ctx: TurnContext) {
     return
   }
   // a colonist looking for ground stops once good ground for a settlement has been seen within a
-  // walk, and waits for the player to choose it there (DECISIONS.md 195)
-  if (u.order?.kind === 'explore' && u.order.until === 'site' && s.settlements.some(x => x.owner === 0) && bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true }).length) {
-    u.order = null
-    u.path = []
-    ctx.log({ kind: 'event', text: 'A colonist out looking has seen ground fit for a settlement within a walk.', tile: u.tile })
-    return
+  // walk, and waits for the player to choose it there (DECISIONS.md 195). Good ground has forest to
+  // build with. Bare ground will do only where there is nothing left near by to look at (335)
+  if (u.order?.kind === 'explore' && u.order.until === 'site' && s.settlements.some(x => x.owner === 0)) {
+    u.since['looking'] ??= s.turn
+    const wooded = woodedSite(s, u) !== undefined
+    if (wooded || (bareWillDo(s, u) && bestSites(s, { tile: u.tile }, 1, { walk: true, seen: true }).length)) {
+      u.order = null
+      u.path = []
+      const who = u.colonist?.name ?? 'A colonist'
+      ctx.log({ kind: 'event', text: wooded ? `${who} has seen good ground for a settlement within a walk, with forest to build with.` : `${who} has looked all round and seen no ground with forest. The best of what there is, is marked.`, tile: u.tile })
+      return
+    }
   }
   // head for the nearest unexplored land tile, else wander
   const way = exploreWay(s, u)

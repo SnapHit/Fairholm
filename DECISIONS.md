@@ -6830,6 +6830,36 @@ Built side by side and joined in review on 24 December 2026.
   card by turn five, and eight at the ninetieth world: whether that is too many is for the testers to
   say. More old places, or sooner ones, moved the first figure by one at the most, so none were added
 
+### 335. Somebody looks for ground with forest before settling for ground without
+
+**What.** Where no ground with forest has been seen within a walk, whoever is to found the second
+settlement is sent to look for some, by the Explore order that stops when good ground is seen, and
+finds old places on the way. Bare ground is marked only once there is nowhere near by left to look at,
+or after eight turns of looking (`C.guide.lookFor`, `bareWillDo` in `src/sim/autopilot.ts`), and the
+card and the question before founding then both call it what it is, the best there is near by. "Look
+for better ground" sends them to look.
+
+**Why.** Found by playing the merged build. On 22 small worlds of 100 the game marked treeless ground,
+the settler walked to it, the orange button said "Good ground for a settlement", and the question
+before founding said there was no timber here and offered to look for better. Yes closed the question
+and left them where they stood, with the orange button asking it again. Phase 1 fixed the same thing
+for the first landing only, and the hundred worlds could not see this one, because the question is
+the interface's and not the simulation's.
+
+**And two things under it.** An explorer headed for the nearest unseen land by distance, and stopped
+for good if that lay over water; they take the nearest there is a way to (`nearestWalkable`). And
+nobody is sent out to look from a small island: the goal says the boat could carry somebody over.
+
+| Over 100 small worlds, pressing only the orange button | Before | After |
+|---|---|---|
+| Second settlement on ground with no forest | 22 | 5, each after eight turns of looking |
+| Turn it is founded | 10 (9 to 13) | 10 (9 to 20) |
+| None by turn 40 | 1 | 1, an island |
+
+**Symptom if wrong:** a settler wandering for turns while good ground stands marked, or a goal that
+stands still on "somebody is out looking for ground". **Change:** `C.guide.lookFor`.
+**Confidence:** high that the loop is gone, medium on eight turns.
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

@@ -490,6 +490,8 @@ function applyOne(s: GameState, a: Action, ctx: TurnContext): GameState {
       u.order = a.order
       delete u.since['contact']
       delete u.since['idle']
+      // told again to look for ground, they look for as long again
+      if (a.order?.kind === 'explore') delete u.since['looking']
       if (a.order && a.order.kind === 'goto') { u.path = findPath(s, u, u.tile, a.order.tile) ?? [] }
       s.actionsThisTurn++
       return s

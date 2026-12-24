@@ -13,7 +13,7 @@ import { bestSites } from '../src/sim/autopilot'
 import { makeUnit } from '../src/sim/units'
 import { makeColonist } from '../src/sim/labour'
 import { dist, isLand, neighbours8 } from '../src/sim/worldgen'
-import { recordOf, crewParty, charterParty, COMPANY } from '../src/sim/ledger'
+import { diplomacyOf, recordOf, crewParty, charterParty, COMPANY } from '../src/sim/ledger'
 import { toSave, fromSave } from '../src/io/save'
 import { seedRng } from '../src/sim/rng'
 import type { GameState, Find, FindKind, Unit } from '../src/sim/state'
@@ -327,6 +327,22 @@ describe('what each choice does', () => {
     const loaded = fromSave(JSON.parse(JSON.stringify(toSave(b.s))))
     expect(loaded.world.tiles[b.f.tile].prime).toBe('bloomMeadow')
     expect(loaded.finds).toEqual(b.s.finds)
+  })
+
+  it('does not open on the turn the ship goes home, and opens on the one after', () => {
+    const s = arrived('old-0', { size: 'small', difficulty: 'generous' }, 5)
+    const f = findsOf(s)[0]
+    s.world.tiles[f.tile].explored = true
+    s.units.push(makeUnit(s, 0, 'colonist', f.tile, makeColonist(s, 'debtor')))
+    s.ship!.left = s.turn
+    act(s, { t: 'setIntent', text: s.intent })
+    expect(findsOf(s)[0].opened).toBeUndefined()
+    // (the turn after, unless a first meeting has that one)
+    for (let k = 0; k < 4 && findsOf(s)[0].opened === undefined; k++) {
+      while (diplomacyOf(s).meeting !== null) act(s, { t: 'answerMeeting', choice: 0 })
+      act(s, { t: 'endTurn' })
+    }
+    expect(findsOf(s)[0].opened).toBeGreaterThan(s.ship!.left!)
   })
 
   it('a cold camp: the walker comes in as a free settler, or goes home, and Harrow remembers which', () => {

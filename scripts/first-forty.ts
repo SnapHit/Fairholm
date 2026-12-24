@@ -140,7 +140,9 @@ function cardsPlayer(seed: string, turns: number): Row | null {
   return row
 }
 
-export interface Orange { built: boolean; firstBuilding: number; second: boolean; stuck: number; presses: number }
+export interface Orange { built: boolean; firstBuilding: number; second: boolean; stuck: number; presses: number
+  /** Whether the second settlement was led to ground with no forest to build with. */
+  bare: boolean }
 
 /** Only ever the orange button: the next step while there is one, as often as it changes anything,
  *  and End turn when the orange button is End turn. */
@@ -148,7 +150,7 @@ function orangePlayer(seed: string, turns: number): Orange | null {
   const s = createGame(seed, { size: 'small', difficulty: 'generous' }, 7)
   if (followTheRing(s) === null) return null
   const was = standing(s)
-  const out: Orange = { built: false, firstBuilding: turns + 1, second: false, stuck: 0, presses: 0 }
+  const out: Orange = { built: false, firstBuilding: turns + 1, second: false, stuck: 0, presses: 0, bare: false }
   for (let t = 0; t <= turns; t++) {
     for (let k = 0; k < 8; k++) {
       const mark = snapshot(s)
@@ -161,7 +163,7 @@ function orangePlayer(seed: string, turns: number): Orange | null {
     }
     applyAction(s, { t: 'endTurn' })
     if (!out.built && built(was, standing(s))) { out.built = true; out.firstBuilding = t }
-    if (mine(s).length > 1) out.second = true
+    if (mine(s).length > 1 && !out.second) { out.second = true; out.bare = siteReport(s, mine(s)[1].tile).forest === 0 }
   }
   return out
 }
@@ -221,6 +223,7 @@ export function table(m: Measured, worlds: number, turns: number): [string, stri
     [`only the orange button: nothing built after ${turns}`, oc(r => !r.built)],
     ['only the orange button: first building', spread(orange.map(r => r.firstBuilding))],
     [`only the orange button: a second settlement by ${turns}`, oc(r => r.second)],
+    ['only the orange button: that settlement has no forest', oc(r => r.bare)],
     ['only the orange button: presses that changed nothing', String(orange.reduce((n, r) => n + r.stuck, 0)) + ` of ${orange.reduce((n, r) => n + r.presses, 0)}`],
     [`only ends turns: nothing built after ${turns}`, `${idleBuilt.filter(x => !x).length} of ${idleBuilt.length}`],
   ]

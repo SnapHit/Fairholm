@@ -722,6 +722,8 @@ export function noteFinds(s: GameState, ctx: TurnContext) {
   const d = diplomacyOf(s)
   // (a meeting opened on an earlier turn has been answered, or the turn would not have ended)
   if (d.meetingTurn === s.turn || findOpenedThisTurn(s)) return
+  // nor on the turn the ship goes home, which is news enough for one turn
+  if (s.ship?.left !== undefined && s.ship.left === s.turn) return
   for (const f of s.finds.places) {
     if (f.done || f.opened !== undefined || findPassed(s, f)) continue
     const by = besideFind(s, f)

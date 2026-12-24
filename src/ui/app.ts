@@ -15,7 +15,7 @@ import { C } from '../sim/constants'
 import { findPath, maxMoves } from '../sim/units'
 import { neighbours8, isLand } from '../sim/worldgen'
 import { foundingProblem } from '../sim/settlement'
-import { openingAction, homeScore, bestSites, siteReport } from '../sim/autopilot'
+import { openingAction, homeScore, bestSites, woodedSite, bareWillDo, siteReport } from '../sim/autopilot'
 import { nextStep, type NextStep } from '../sim/guide'
 import { overhead, turnsLeft } from '../sim/ship'
 import { facePicture } from './faces'
@@ -407,19 +407,33 @@ export class App {
     const s = this.state
     const r = siteReport(s, shore)
     const other = s.settlements.some(x => x.owner === 0)
-    const why = other
-      ? 'None of the ground around here has forest. Every plank would have to be shipped in from another settlement or bought.'
-      : 'None of the ground around here has forest. Without timber nothing can be built, and every plank would have to be bought.'
+    // somebody on foot may have ground with forest to walk to, or ground near by still to look at; with
+    // neither, this is the best there is, and the question says so and does not send them away from it
+    const u = s.units.find(x => x.id === unitId)
+    const walker = u !== undefined && u.kind === 'colonist' && other
+    const best = walker && bareWillDo(s, u)
+    const look = walker && !best && woodedSite(s, u) === undefined
+    const why = best
+      ? 'None of the ground near by has forest, and this is the best of it. Its timber would have to come from another settlement or be bought.'
+      : other
+        ? 'None of the ground around here has forest. Every plank would have to be shipped in from another settlement or bought.'
+        : 'None of the ground around here has forest. Without timber nothing can be built, and every plank would have to be bought.'
     const fog = r.unseen ? ` ${plural(r.unseen, 'tile')} around it ${r.unseen === 1 ? 'is' : 'are'} still unseen.` : ''
     return new Promise(resolve => {
+      const found = (label: string, cls: string) => button(label, () => { this.hideScreen(); void this.found(unitId, tile, true).then(resolve) }, cls)
       const box = h('div', { class: 'screen ask' },
         h('h1', {}, 'No timber here'),
         h('p', { class: 'lead' }, why + fog),
         h('div', { class: 'choices' },
           // not only closing the question: where there is better ground to sail for, the ring goes
           // there (docs/builds/first-forty-turns.md section 5)
-          button('Look for better ground', () => { this.hideScreen(); resolve(false); if (this.holdStep()) this.showSailing() }, 'primary'),
-          button('Found here anyway', () => { this.hideScreen(); void this.found(unitId, tile, true).then(resolve) }, 'ghost'),
+          // (and somebody on foot goes and looks: until 24 December 2026 the question closed, they stood
+          // where they were, and the orange button asked it again. Decision 335)
+          best ? found('Found here', 'primary') : null,
+          best
+            ? button('Not yet', () => { this.hideScreen(); resolve(false) }, 'ghost')
+            : button('Look for better ground', () => { this.hideScreen(); resolve(false); if (look) this.dispatch({ t: 'setUnitOrder', unit: unitId, order: { kind: 'explore', until: 'site' } }, 'Looking for better ground'); else if (this.holdStep()) this.showSailing() }, 'primary'),
+          best ? null : found('Found here anyway', 'ghost'),
         ),
       )
       this.showScreen(box)
@@ -519,6 +533,9 @@ export class App {
     // a first meeting is answered before the turn ends, the way the lander's course is set before
     // it does (decision 203): the turn is refused with the reason, and the meeting comes back up
     if (this.meetingOpen() !== null) { this.turns.stop(); this.showMeeting(true); return }
+    // an old place that has been dealt with, or left, is put away with the turn: the next one found
+    // comes up behind it otherwise
+    if (this.sheetShowing() && this.sheet.kind === 'find') this.closeSheet()
     const q = this.queue
     // what the player let stand when they let the turn go
     const seen = queueKeys(q)
