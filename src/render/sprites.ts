@@ -114,14 +114,24 @@ export function stillInLander(st: Settlement, landing: boolean): boolean {
   return landing && st.owner === 0 && st.conditions['built'] === undefined && !!BUILDINGS_ATLAS.pieces[LANDER_PIECE]
 }
 
-/** The lines in the order they matter, as this always gave them: the carpenter's shop every place
- *  begins with, the hall's three, what is going up, the store, the stable, and then the works that
- *  make things. The offices come last. */
-const LINE_ORDER: (BuildingLine | 'frame')[] = [
-  'carpenter', 'meeting', 'press', 'school', 'frame', 'storage', 'stable',
-  'smelter', 'toolworks', 'armoury', 'linenWorks', 'ropeWorks', 'dyeWorks', 'still', 'finishing',
-  'consignment', 'agentOffice',
+/** The lines in the order they matter. What a place has built for itself says more of it than what
+ *  every place is given, so the carpenter's shop and the hall each begins with come last, and of the
+ *  rest the more made a thing is the sooner it stands: a place with a still is a place that distils,
+ *  whatever else it holds. So what was built last is, most often, what is seen (MOMENT-2). */
+const LINE_ORDER: BuildingLine[] = [
+  'finishing', 'still', 'dyeWorks', 'ropeWorks', 'linenWorks', 'armoury', 'toolworks', 'smelter',
+  'stable', 'storage', 'school', 'press', 'consignment', 'agentOffice', 'carpenter', 'meeting',
 ]
+
+/** What is going up, where it is a painting the place does not have yet: the line and the tier it
+ *  will stand at. A building under way is given its place as if it stood, so that its frame stands
+ *  where it will, nothing moves on the turn it is finished, and the finished one can be seen to go
+ *  up in the frame's own place (MOMENT-2). Null for another charter's, which builds nothing. */
+export function underWay(st: Settlement): { line: BuildingLine; tier: number; fresh: boolean } | null {
+  const b = st.owner === 0 ? st.building : null
+  if (!b || b.id.tier <= st.buildings[b.id.line]) return null
+  return { line: b.id.line, tier: b.id.tier, fresh: st.buildings[b.id.line] <= 0 }
+}
 
 /** The tier a line is drawn at. The player's own are what they are. Another charter's settlement is
  *  abstract inside and builds nothing past the first tier, so its buildings are drawn at its era's
@@ -132,26 +142,30 @@ function drawnTier(st: Settlement, line: BuildingLine, era: number): number {
   return st.owner === 0 ? held : Math.max(held, era + 1)
 }
 
-/** Which buildings a settlement shows, in the order they are given their places: the lander alone
- *  while the first settlement is still only that; else the dwelling, the palisade once there are
- *  works, and the buildings that say what the place is for, the most developed first and otherwise
- *  in the order above. A place whose purpose is food or horses shows its granary or stable before
- *  it has built one, as it always has. The lander that founded a place stands in it through its
- *  first era. Only the first few are drawn (pieceCount); the wharf is not among them (wharfPiece). */
-export function piecesFor(st: Settlement, pop: number, landing = false): string[] {
+/** The buildings a settlement will show, in the order they are given their places, with the frame
+ *  standing in for whatever is going up: the dwelling, the palisade once there are works, the lander
+ *  that founded a place through its first era, and the buildings that say what the place is for, the
+ *  most developed first and otherwise in the order above. A place whose purpose is food or horses
+ *  shows its granary or stable before it has built one, as it always has. Something being raised a
+ *  tier keeps its old painting until the new one stands, in the place the new one will have. Only
+ *  the first few are drawn (pieceCount); the wharf is not among them (wharfPiece). */
+function planned(st: Settlement, pop: number, landing: boolean): string[] {
   const out: string[] = []
   const want = (name: string) => { if (!out.includes(name) && BUILDINGS_ATLAS.pieces[name]) out.push(name) }
-  if (stillInLander(st, landing)) { want(LANDER_PIECE); if (st.building) want(FRAME_PIECE); return out }
+  const up = underWay(st)
+  // the place as it will be when what is going up stands
+  const as: Settlement = up ? { ...st, buildings: { ...st.buildings, [up.line]: up.tier } } : st
   const era = eraFor(st, pop)
   want(dwellingFor(pop, era))
   if (st.buildings.works > 0) want(linePiece('works', st.buildings.works))
-  if (landing && era === 0) want(LANDER_PIECE)
+  if (landing && era === 0 && BUILDINGS_ATLAS.pieces[LANDER_PIECE]) want(LANDER_PIECE)
   const lines: { piece: string; tier: number; at: number }[] = []
   LINE_ORDER.forEach((line, at) => {
-    if (line === 'frame') { if (st.building) lines.push({ piece: FRAME_PIECE, tier: 1, at }); return }
-    let tier = drawnTier(st, line, era)
+    let tier = drawnTier(as, line, era)
     if (tier === 0 && ((line === 'storage' && st.orders.purpose === 'food') || (line === 'stable' && st.orders.purpose === 'horses'))) tier = 1
-    if (tier > 0) lines.push({ piece: linePiece(line, tier), tier: Math.min(3, tier), at })
+    if (tier <= 0) return
+    const rising = up !== null && up.line === line
+    lines.push({ piece: rising ? (up.fresh ? FRAME_PIECE : linePiece(line, drawnTier(st, line, era))) : linePiece(line, tier), tier: Math.min(3, tier), at })
   })
   // the most developed first: a town with an ironworks is an iron town, whatever else it holds
   lines.sort((a, b) => (b.tier - a.tier) || (a.at - b.at))
@@ -159,11 +173,22 @@ export function piecesFor(st: Settlement, pop: number, landing = false): string[
   return out
 }
 
+/** Which buildings a settlement shows: the lander, and the frame of its first building where that
+ *  is going up, while the first settlement is still only that; else all that `planned` gives. */
+export function piecesFor(st: Settlement, pop: number, landing = false): string[] {
+  const all = planned(st, pop, landing)
+  if (!stillInLander(st, landing)) return all
+  // the frame keeps the place it will have among the rest, so the rest are counted and not drawn
+  return all.slice(0, pieceCount(pop)).filter(name => name === LANDER_PIECE || name === FRAME_PIECE)
+}
+
 /** The painting on a settlement's shore: the wharf, or the shipyard at its third tier. Null where
  *  there is none. */
 export function wharfPiece(st: Settlement, pop: number): string | null {
   const tier = drawnTier(st, 'wharf', eraFor(st, pop))
-  const name = tier > 0 ? linePiece('wharf', tier) : null
+  // a first wharf going up is its frame on the shore, where the wharf will stand (MOMENT-2)
+  const up = underWay(st)
+  const name = tier > 0 ? linePiece('wharf', tier) : up?.line === 'wharf' ? FRAME_PIECE : null
   return name && BUILDINGS_ATLAS.pieces[name] ? name : null
 }
 
@@ -235,7 +260,10 @@ export function layOut(
   landing = false,
 ): Billboard[] {
   const n = pieceCount(pop)
-  const names = piecesFor(st, pop, landing).slice(0, n)
+  // every place is given as if the whole of it stood, and only what stands is drawn: a first
+  // settlement that is still its lander draws the lander and the frame, each where it will stay
+  const names = planned(st, pop, landing).slice(0, n)
+  const drawn = stillInLander(st, landing) ? new Set([LANDER_PIECE, FRAME_PIECE]) : null
   const id = st.id
   // a place is mirrored or not from its id, so two settlements are not the same picture
   const mirror = hash(id, 7) > 0.5 ? -1 : 1
@@ -285,6 +313,7 @@ export function layOut(
     const [x, z] = groundFor(w.x, w.z, cx, cz, clearOfQuay, out)
     out.push(stand(w.nm, sheet, x, z, heightAt(x, z), id * 13 + w.k))
   }
+  if (drawn) return out.filter(b => b === quay || [...drawn].some(name => BUILDINGS_ATLAS.pieces[name] === b.piece))
   return out
 }
 
