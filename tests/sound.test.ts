@@ -97,7 +97,8 @@ describe('which sound a moment has', () => {
     const mark = markTurn(s)
     expect(turnBrought(mark, s, []).size).toBe(0)
     s.dispatch.push({ turn: s.turn, kind: 'build', text: 'The Landing finished its sawpit.' })
-    s.dispatch.push({ turn: s.turn, kind: 'growth', text: 'A settler took passage and came ashore at The Landing.' })
+    const home = s.settlements.find(x => x.owner === 0)!
+    home.colonists.push({ ...home.colonists[0], job: { kind: 'idle' } })
     s.charters[0].gold += S.coinsFrom
     const got = turnBrought(mark, s, [{ key: 'word:3', group: 'offer' }])
     expect([...got].sort()).toEqual(['arrive', 'coins', 'finished', 'word'])

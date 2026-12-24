@@ -51,6 +51,8 @@ export function soundFor(a: Action, s: GameState): SoundName | null {
 /** What is noted before a turn ends, to tell afterwards what the turn brought. */
 export interface TurnMark {
   gold: number
+  /** How many people the player has: settled, walking and aboard. */
+  people: number
   prices: Partial<Record<GoodId, number>>
   /** The dispatch's lines as they stood, by identity: the buffer is capped and turns over. */
   told: Set<DispatchEntry>
@@ -58,11 +60,17 @@ export interface TurnMark {
   stood: Map<number, number>
 }
 
+/** Counted, not read from the dispatch, whose words change: somebody more is somebody arriving,
+ *  however they came. */
+const peopleOf = (s: GameState) => s.settlements.filter(x => x.owner === 0).reduce((n, st) => n + st.colonists.length, 0)
+  + s.units.filter(u => u.owner === 0).reduce((n, u) => n + (u.colonist ? 1 : 0) + u.aboard.length, 0)
+
 export function markTurn(s: GameState): TurnMark {
   const prices: Partial<Record<GoodId, number>> = {}
   for (const g of Object.keys(s.market.tables[0] ?? {}) as GoodId[]) prices[g] = sellPrice(s, g)
   return {
     gold: s.charters[0]?.gold ?? 0,
+    people: peopleOf(s),
     prices,
     told: new Set(s.dispatch),
     stood: new Map(s.units.filter(u => u.owner === 0).map(u => [u.id, u.tile])),
@@ -83,9 +91,9 @@ export function turnBrought(mark: TurnMark, s: GameState, fresh: Asked[]): Set<S
   for (const d of s.dispatch) {
     if (mark.told.has(d)) continue
     if (d.kind === 'build') got.add('finished')
-    else if (d.kind === 'growth' && /ashore|came of age|joined you/.test(d.text)) got.add('arrive')
     else if (d.kind === 'war' && /exchanges/.test(d.text)) got.add('shot')
   }
+  if (peopleOf(s) > mark.people) got.add('arrive')
   if ((s.charters[0]?.gold ?? 0) - mark.gold >= S.coinsFrom) got.add('coins')
   for (const g of Object.keys(mark.prices) as GoodId[]) {
     const was = mark.prices[g] ?? 0

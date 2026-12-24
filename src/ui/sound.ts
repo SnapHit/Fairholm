@@ -41,7 +41,7 @@
 // Waiting for a later phase, made and measured but with nothing yet to call them:
 //
 //   find      nothing can be found until phase 3. Call `play('find')` where a find is made
-//   arrive    plays in a turn's phrase when the dispatch says somebody came. When phase 4's settler
+//   arrive    plays in a turn's phrase when the player has more people than before it. When phase 4's settler
 //             walks up from the shore, call `play('arrive')` as they set out and take 'arrive' out
 //             of `turnBrought` in sound-moments.ts
 //   coins     plays in a turn's phrase when the purse grows. When phase 4's freight lander comes

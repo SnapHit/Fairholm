@@ -178,11 +178,11 @@ const HOLLOW = [[1, 0.045, 1], [1.72, 0.030, 0.6], [2.9, 0.016, 0.34], [4.6, 0.0
 /** Iron: a free bar. Rings long, and the upper partials are kept low, because they sit where a
  *  phone's speaker is harsh. */
 const IRON = [[1, 0.30, 1], [2.76, 0.17, 0.42], [5.4, 0.07, 0.16], [8.93, 0.03, 0.06]] as const
-/** Rope fibre and block. */
 /** A thin dry stick: two partials close together, gone almost at once. */
 const STICK = [[1, 0.016, 1], [1.38, 0.012, 0.7], [2.9, 0.006, 0.3]] as const
 /** Planks over water: slow to speak and slow to stop, with a boom the others have not. */
 const PLANK = [[1, 0.07, 1], [2.25, 0.035, 0.45], [3.6, 0.014, 0.15]] as const
+/** Rope fibre and its block, and a hawser, which is thicker, slower and lower. */
 const ROPE = [[640, 0.004, 1], [1480, 0.003, 0.7], [2350, 0.002, 0.35]] as const
 const HAWSER = [[470, 0.006, 1], [1080, 0.004, 0.75], [1900, 0.0025, 0.3]] as const
 

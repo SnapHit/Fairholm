@@ -6096,8 +6096,8 @@ Turns run on by themselves and one turn can bring several things. `turnPhrase` i
 - at most four sounds at once (`mostAtOnce`); a fifth fades the oldest out. The same sound is not begun
   twice within 90 ms
 
-The phrase is read from what the interface already reads: the dispatch's new lines, the purse, the
-prices and the queue. The simulation knows nothing of sound.
+The phrase is read from what the interface already reads: the dispatch's new lines, how many people
+there are, the purse, the prices and the queue. The simulation knows nothing of sound.
 
 ### SOUND-6. Which moment has which sound
 
