@@ -36,6 +36,8 @@ of a hundred in brackets. **Run it before you start and after every change that 
 | Turns of the first 41 with nothing new | 31 (27 to 35) | 20 or fewer (2) |
 | Longest wait for something new | 8 (5 to 15) | 4, and 6 at the ninetieth (2) |
 | Something found by whoever is out exploring | nothing exists to find | within 6 turns in 90 of 100 (3) |
+| First cargo sent by turn 8 (added after phase 1) | about half of 100 | 90 of 100 (2) |
+| First payment landed by turn 10 (added after phase 1) | fewer | 90 of 100 (2) |
 
 New means a new person, building, settlement, meeting or find.
 
@@ -189,6 +191,30 @@ are worded to fit two lines on a narrow phone.*
 Start from four sleepers on generous terms, three on standard, two on hard, one on punitive. Keep the
 later milestones in their windows. If four more people early push them out, bring the lander down with one
 fewer, or make later passages dearer, and say which.
+
+**The loop, in every world, by turn ten** (added 24 December 2026, after phase 1's testers: see
+`docs/builds/first-forty-turns/testers-1-lead.md`). Neither tester's first settlement had a crop. Both held
+forty gold for thirty turns, and the one who got through it said the moment it clicked, "grow stuff,
+consign it, get gold, buy a settler", was the first time the next turn was wanted, and thirty turns late. So:
+
+- The ring and the flag weigh a crop the Company buys as well as forest and food, where one is in reach
+- While the ship is overhead it is provisioning for a long crossing home, and it buys what any settlement
+  can spare, food and timber included, at a price that falls like any other. So there is always something to
+  send, and there is a reason for it
+- The purse pays for something the player wants as soon as it is full enough, and that offer stays as long
+  as it can be paid for. A passage was offered once in forty turns
+
+**A goal always has a way to it** (added the same day). "Grow The Landing to 8 people" said nothing about
+how, straight after the game had sent one of its five away, then vanished at four of eight. "Bloom 20 of 25"
+stood for twenty turns under "Nothing more is needed from you". So: every goal says what brings it about,
+where the player will read it and not behind a tap; its figure can be reached from where the player stands,
+or the step is to send what there is; one that stands still says why and what would move it; and one that is
+set aside says so.
+
+**What it is all for** (added the same day). At turn eight a tester did not know what they were building
+toward. By about then, at a moment that makes it true (the first time the Company takes its cut), say in one
+plain sentence that the player owes the Company, and that the game is about being strong enough, one day, to
+stop.
 
 **People, not bodies.** Everybody has a name, from a list as mixed as a ship that took anyone who would
 sign, and a trade: what they did before. A trade adds one to what they make at that work, whatever their
