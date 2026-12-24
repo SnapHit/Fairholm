@@ -855,3 +855,24 @@ describe('advice that is still right a few turns later', () => {
     expect(lines()[1].text).toBe(`${st.name} lost 2 hemp to spoilage.`)
   })
 })
+
+// DECISIONS.md SHIP-7: past the charter's threshold a place that has gathered no resolve makes one less
+// a head, and with the ship's sleepers that comes in the first year. It was silent
+describe('a place with more people than it holds together', () => {
+  it('says so, by how much, and its fix sends somebody elsewhere or says why nobody can go', () => {
+    const { s, st } = landing('problems-crowded')
+    const limit = C.difficulty.standard.unresolvedThreshold
+    expect(card(s, 'crowded', st.id)).toBeUndefined()
+    while (st.colonists.length <= limit) { const c = makeColonist(s, 'debtor'); c.job = defaultJob(s, st, c); st.colonists.push(c); syncWorkedTiles(s) }
+    const it = card(s, 'crowded', st.id)
+    expect(it).toBeDefined()
+    expect(it!.type).toBe(3)
+    expect(it!.body).toContain(`It has ${st.colonists.length}, and past ${limit} everyone here makes ${C.grievance.unresolvedPenalty} less a turn`)
+    if (it!.choices.length) {
+      const before = st.colonists.length
+      applyAction(s, it!.choices[0].action as never)
+      expect(st.colonists.length).toBe(before - 1)
+      expect(card(s, 'crowded', st.id)).toBeUndefined()
+    } else expect(it!.body).toMatch(/Nowhere to send anybody has been seen yet/)
+  })
+})
