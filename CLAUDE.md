@@ -128,7 +128,8 @@ their own turns; the runner stays off under automation unless a check sets `turn
 /scripts        smoke.mjs, a headless-browser run of the acceptance checks; the shot rigs;
                 pack-buildings.py, the paintings in /art/settlement and /art/diplomacy cut to one scale;
                 payload.mjs, what the first frame loads;
-                playthrough.ts, a whole game by a machine player written to /reports
+                playthrough.ts, a whole game by a machine player written to /reports;
+                first-forty.ts, what the first forty turns are like for somebody new, over 100 worlds
 /reports        playthrough-small.txt, the dispatch of a whole small game, for reading, and the same
                 game played by the taker and by the trader (playthrough-small-taker.txt, -trader.txt)
 /docs           the seventeen design briefs (see docs/README.md); /docs/builds holds briefs for a
@@ -184,7 +185,9 @@ Commit and push directly to main. Do not create a branch or open a pull request 
 
 The one exception is a long build run phase by phase from a brief in `docs/builds`. It works on a single
 branch, `build/<name>`, which is pushed to GitHub as a backup after each phase and deleted once it
-merges to main. Agreed for the diplomacy and conquest build on 11 December 2026.
+merges to main. Agreed for the diplomacy and conquest build on 11 December 2026. The first forty turns
+build (`docs/builds/first-forty-turns.md`, agreed 24 December 2026) works the same way, except that each
+phase merges to main and goes live as soon as it passes its gate.
 
 The live site is https://fairholm.novlrgames.workers.dev/ (auto-deployed from main). Give this test URL in
 every reply, so it can be checked each time.
