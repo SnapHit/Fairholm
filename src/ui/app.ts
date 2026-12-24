@@ -41,7 +41,7 @@ import { mountStackCounts, type StackCounts } from './stacks'
 import { mountPlaceNames, type PlaceNames } from './places'
 import { mountSiegeMarks, type SiegeMarks } from './war'
 import { mountRouteLayer, type RouteLayer } from './route'
-import { unitCard, passengerCard, tileCard, type Card } from './card'
+import { called, unitCard, passengerCard, tileCard, type Card } from './card'
 import { h, clear, append, button, row, muted, fmt, plural } from './dom'
 import { renderSheet, taughtTo, type SheetSpec } from './sheets'
 import { ownSettlements, ringCells, buildingSlots, goodWord, type RingCell, type BuildingSlot } from './selectors'
@@ -1062,9 +1062,11 @@ export class App {
         // a cargo says what it will fetch and when: there was nothing to watch otherwise
         const p = this.state.company.payments[paid]
         if (a.t === 'consign' && p && this.undoStack.length) {
-          const words = `${Math.round(p.gold)} gold when it lands, in ${plural(p.due - this.state.turn, 'turn')}.`
-          if (this.toastEl.classList.contains('goal')) this.toastGoal(`Your first cargo is on its way: ${words}`, () => this.undo())
-          else this.toast(`Sent. ${words}`, () => this.undo())
+          // (the ship overhead pays at the end of the turn, and freight when it lands)
+          const up = overhead(this.state) !== null, gold = Math.round(p.gold)
+          const words = up ? `${gold} gold at the end of this turn.` : `${gold} gold when it lands, in ${plural(p.due - this.state.turn, 'turn')}.`
+          if (this.toastEl.classList.contains('goal')) this.toastGoal(up ? `Your first cargo is up in the ship: ${words}` : `Your first cargo is on its way: ${words}`, () => this.undo())
+          else this.toast(up ? `The ship has it: ${words}` : `Sent. ${words}`, () => this.undo())
         }
         // what the step was about is brought into view, where it is on the map
         if (a.t === 'setUnitOrder') { const u = this.state.units.find(x => x.id === a.unit); if (u && !this.sheetShowing()) this.keepInView(u.tile) }
@@ -1577,7 +1579,7 @@ export class App {
     this.scene.prepareMove(this.state, [unitId])
     this.holdUi(unitId)
     // a unit with no moves left is given the way to go next turn, and the toast says so
-    const ok = this.dispatch({ t: 'moveUnit', unit: unitId, path: planned }, u.moves > 0 ? `${unitLabel(u.kind)} moved` : `${unitLabel(u.kind)} will go next turn`)
+    const ok = this.dispatch({ t: 'moveUnit', unit: unitId, path: planned }, u.moves > 0 ? `${called(u)} is on the way` : `${called(u)} will go next turn`)
     const nu = this.state.units.find(x => x.id === unitId)
     // the unit stays chosen through its move, and its card catches up when the drawing is done
     if (!ok || !nu || nu.tile === start) { this.scene.cancelMove(); this.releaseUi(); if (ok && nu) { this.scene.cam.view.activeUnit = unitId; this.renderQueueBar(); this.afterSelect() } return Promise.resolve(ok) }
@@ -1899,6 +1901,10 @@ export class App {
     const goal = this.next.goal
     const room = Math.floor(GOAL_LINE_CHARS * Math.max(1, this.root.clientWidth / NARROWEST_PX))
     const fits = (more: string) => goal.words.length + (goal.progress ? goal.progress.length + 3 : 0) + more.length + 3 <= room
+    const pieces: [string, string][] = [['words', goal.words]]
+    if (goal.progress) pieces.push(['prog', goal.progress])
+    if (goal.waiting && goal.how && !goal.ship && fits(goal.how)) pieces.push(['how', goal.how])
+    if (goal.ship) { if (fits(goal.ship)) pieces.push(['leaving', goal.ship]); else pieces.unshift(['leaving', goal.ship]) }
     // each figure is its icon and its number, and opens its glossary entry; the word is said to a
     // screen reader and is one tap away for everyone else (art direction brief section 11a)
     const figure = (key: string, name: IconName, value: string, word: string) =>
@@ -1911,10 +1917,8 @@ export class App {
       // and more on a wider one: the way is said where it fits, and is on the goal's sheet where it
       // does not; and the ship's leaving, which cannot wait, goes first where it would be cut off)
       h('div', { class: 'intent', role: 'button', onClick: () => this.open({ kind: 'intent' }) },
-        goal.ship && !fits(goal.ship) ? h('span', { class: 'leaving' }, `${goal.ship} · `) : null,
-        goal.words, goal.progress ? h('span', { class: 'prog' }, ` · ${goal.progress}`) : null,
-        goal.waiting && goal.how && !goal.ship && fits(goal.how) ? h('span', { class: 'how' }, ` · ${goal.how}`) : null,
-        goal.ship && fits(goal.ship) ? h('span', { class: 'leaving' }, ` · ${goal.ship}`) : null),
+        // (the dot between two of them is held inside the first, so a line never begins with one)
+        pieces.map(([cls, words], i) => [i ? ' ' : null, h('span', { class: cls }, words, i < pieces.length - 1 ? '\u00a0·' : null)])),
       // the clock keeps to one line and gives up the end of its words before it wraps; the purse
       // takes the far end of that line, or the start of one of its own when there is no room
       h('div', { class: 'status' },
@@ -1923,7 +1927,8 @@ export class App {
           figure('turn', SEASON_ICONS[season(s.turn)], `Turn ${s.turn}`, `Turn ${s.turn}, ${SEASON_NAMES[season(s.turn)]}`),
           // the ship overhead and the turns it has left, by the turn: a tap says what it means (decision 312)
           ship ? h('span', { class: 'term fig ship' + (shipLeft <= C.ship.warns ? ' leaving' : ''), role: 'button', 'aria-label': `The ship overhead leaves in ${plural(shipLeft, 'turn')}, with ${ship.asleep.length} asleep aboard`, onClick: () => this.open({ kind: 'glossary', key: 'ship' }) }, icon('ship', 'hud'), h('span', { class: 'u' }, String(shipLeft))) : null,
-          h('span', { class: 'when muted' }, `year ${year(s.turn)}, ${SEASON_NAMES[season(s.turn)]}`),
+          // whole or not at all: the year goes first, then the season, where there is no room for them
+          h('span', { class: 'when muted' }, h('i', {}), h('span', {}, SEASON_NAMES[season(s.turn)]), h('span', {}, `, year ${year(s.turn)}`)),
         ),
         h('span', { class: 'purse' },
           figure('gold', 'coin', fmt(ch.gold), `${fmt(ch.gold)} gold`),
@@ -1950,8 +1955,9 @@ export class App {
     // the next step, while the opening is led and there is one: the orange button, in words that say
     // what will happen. End turn stands beside it, plain, always there (DECISIONS.md 291)
     const offered = !ended && !running && !this.opening?.showing ? this.next.button : null
-    // with the step's own sheet up, the choices or the meeting, the bar does not say it a second time
-    const own = offered !== null && this.sheetShowing() && ((offered.does.kind === 'choose' && this.sheet.kind === 'step') || (offered.does.kind === 'meet' && this.sheet.kind === 'meeting'))
+    // with the step's own sheet up, the choices or the meeting, the bar does not say it a second time;
+    // nor over a sheet with an amount being chosen, where its orange button would be the wrong amount
+    const own = offered !== null && this.sheetShowing() && ((offered.does.kind === 'choose' && this.sheet.kind === 'step') || (offered.does.kind === 'meet' && this.sheet.kind === 'meeting') || this.sheet.kind === 'consign' || this.sheet.kind === 'buy')
     const step = own ? null : offered
     let turn: HTMLElement
     if (ended) turn = button('Over', () => this.showEnd(s.declaration?.won ? true : s.declaration?.lost ? false : null), 'primary end')

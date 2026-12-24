@@ -92,7 +92,10 @@ body {
 /* the clock gives up the end of its words before the purse is pushed onto a line of its own: with
    "the turn of the leaf" the purse wrapped onto the map on a phone held upright */
 #hud .status .clock { display: flex; align-items: center; gap: var(--space-5); flex: 1 1 7rem; min-width: 0; }
-#hud .status .when { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the season and the year, each whole or not there: what does not fit goes to a second row that the
+   height of one row hides, and the empty first thing on the row lets the season go too */
+#hud .status .when { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; height: 1.35em; line-height: 1.35; overflow: hidden; white-space: pre; }
+#hud .status .when i { height: 1.35em; }
 #hud .status .purse { display: flex; gap: var(--space-6); }
 #hud .status .term { color: var(--ink); }
 /* a figure in the top strip: its icon and its number, the number underlined as a term is */
@@ -311,7 +314,7 @@ body {
 #queuebar .btn.end.plain { background: transparent; color: var(--ink); }
 #queuebar .uc-actions .btn.step { flex: none; }
 #queuebar .top .mark.goal { background: var(--accent); }
-#hud .intent .prog { color: var(--ink-dim); white-space: nowrap; }
+#hud .intent .prog { color: var(--ink-dim); display: inline-block; max-width: 100%; }
 /* a goal met, in the toast's place: its line and a tick */
 #toast.goal { border-color: var(--chance); border-radius: var(--radius-lg); align-items: center; }
 #toast.goal .ic { flex: none; }
@@ -536,8 +539,8 @@ p { margin: var(--space-3) 0; }
 .deal { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); flex-wrap: wrap; margin-bottom: var(--space-5); }
 .deal .side { display: inline-flex; align-items: center; gap: var(--space-2); }
 .deal .side b { font-size: var(--text-display); line-height: var(--leading-tight); font-weight: var(--weight-strong); font-variant-numeric: lining-nums tabular-nums; }
-.deal .side.gold { display: grid; grid-template-columns: auto auto; justify-items: end; align-items: center; column-gap: var(--space-2); text-align: right; }
-.deal .side.gold small { grid-column: 1 / -1; font-size: var(--text-tiny); color: var(--ink-dim); }
+/* what the gold is, on a line of its own under both figures, so the two always stand side by side */
+.deal small { flex: 1 0 100%; text-align: right; font-size: var(--text-tiny); color: var(--ink-dim); margin-top: calc(-1 * var(--space-4)); }
 .small-print { font-size: var(--text-small); margin-top: var(--space-3); }
 
 /* ---- pictures in sheets: buildings, units and people from the map's own drawings ------------- */
@@ -1636,7 +1639,7 @@ button.term-row.pick:active { filter: brightness(1.1); }
 #hud .fig.ship.leaving .u { color: var(--warn); border-bottom-color: var(--warn); }
 /* what brings the goal about, where there is nothing to tap for it, and the ship's leaving */
 #hud .intent .how { color: var(--ink-dim); }
-#hud .intent .leaving { color: var(--warn); white-space: nowrap; }
+#hud .intent .leaving { color: var(--warn); display: inline-block; max-width: 100%; }
 .ship-note { display: flex; align-items: flex-start; gap: var(--space-3); }
 .ship-note .ic { flex: none; }
 /* a face: the painting in a square, the settler's figure standing in until it has come */

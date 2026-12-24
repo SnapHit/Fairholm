@@ -230,13 +230,13 @@ const RUNGS: Rung[] = [
       const st = home(s)
       if (!st) return null
       const id = st.building?.id ?? st.buildQueue[0]
-      return id ? `frame ${Math.min(C.buildings.costs[id.tier]!.frame, Math.floor((st.building?.frame ?? 0) + st.frame))} of ${C.buildings.costs[id.tier]!.frame}` : null
+      const made = id ? previewFlows(s, st).made.frame ?? 0 : 0
+      return id ? `frame ${Math.min(C.buildings.costs[id.tier]!.frame, Math.floor((st.building?.frame ?? 0) + st.frame))} of ${C.buildings.costs[id.tier]!.frame}${made > 0 ? `, ${made} more a turn` : ''}` : null
     },
     how(s) {
       const st = home(s)
       if (!st || !(st.building ?? st.buildQueue[0])) return null
-      const made = previewFlows(s, st).made.frame ?? 0
-      return made > 0 ? `the carpenters make ${made} frame a turn` : 'nobody is making frame'
+      return (previewFlows(s, st).made.frame ?? 0) > 0 ? null : 'nobody is making frame'
     },
     done: s => { const st = home(s); return !!st && (st.conditions['built'] !== undefined || Object.values(st.buildings).reduce((n, t) => n + t, 0) > C.guide.foundedWith || mine(s).length > 1) },
     open: s => !!home(s),
@@ -395,7 +395,7 @@ const RUNGS: Rung[] = [
     how(s) {
       const st = home(s)
       if (!st || settler(s)) return settler(s) ? 'somebody is on the way' : null
-      if (s.turn - st.founded < C.guide.secondAfter) return 'once the first of those in the ship are down'
+      if (s.turn - st.founded < C.guide.secondAfter) return asleep(s) > 0 ? 'once a few more of you are down' : 'in a turn or two'
       return st.colonists.length < C.founding.fromPeople ? `${st.name} can spare somebody once it has ${C.founding.fromPeople} people` : null
     },
     done: s => mine(s).length > 1,
@@ -733,6 +733,9 @@ export function nextStep(s: GameState, q: DerivedQueue): NextStep {
     // a goal past the opening is never the orange button's: it is read in the line at the top and
     // taken from its card, as it is once the opening is over
     if (g.group === 'aim') continue
+    // nor is a card that is only to be read: the ship's leaving is in the line at the top and on the
+    // bar, and "Understood" on the orange button said nothing about what was
+    if (g.group === 'shipLeaving') continue
     if (g.group === 'firstMeeting' && it.party !== undefined) {
       return { goal, led: true, card: it, button: { label: `Meet ${it.title.replace(/ wants a word$/, '')}`, does: { kind: 'meet', party: it.party } } }
     }

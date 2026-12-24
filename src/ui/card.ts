@@ -22,7 +22,13 @@ import { tileLook, tileWords } from '../render/tiles'
 import { GOOD_WORDS, standingWords, personTitle } from './selectors'
 import { oddsWords } from './route'
 import { button, plural } from './dom'
+import { firstName } from '../sim/people'
 import type { App, UiRoute, Authoring } from './app'
+
+/** What to call a unit in a sentence: somebody with a name by the first of it, anything else by its kind. */
+export function called(u: Unit): string {
+  return u.colonist?.name ? firstName(u.colonist) : unitLabel(u.kind)
+}
 
 /** What the card shows: a title with a short tag beside it (the moves left), one line, the actions
  *  that fit, and what More opens, or null where there is nothing more to say. */

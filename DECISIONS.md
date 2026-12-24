@@ -6584,6 +6584,25 @@ people at 28 (43; from 25 to 65), the declaration open at 74 (66; from 50 to 80)
   turn, and a player who presses only that leaves "Nothing in the build order" standing for ten
   turns. Neither tester minded the moment in phase 1. They should be watched across it again
 
+### 322. What the review of phase 2 changed
+
+- **The top strip says each thing whole or not at all.** The season and the year were cut off mid
+  word beside the ship's mark. The year goes first now, then the season, whose icon stands by the
+  turn in any case. In the goal line each piece stays whole, the dot between two is held to the first,
+  and the frame says its pace in three words, "frame 16 of 30, 4 more a turn", where it took a line
+- **A card that is only to be read is never the orange button.** "Understood" stood there for the ship's
+  leaving with nothing on the screen to say what was understood. The goal line and the bar say it
+- **Over a sheet where an amount is being chosen the bar has End turn and no step.** Under "25 food
+  for the ship" it offered "Send 15 food to the ship"
+- **A slider keeps its place** when its sheet is drawn again (`chosen` in `src/ui/sheets.ts`). The end of
+  a turn's movement redraws the sheet, and put the amount back to where it began
+- **A word in passing says who and when:** "Nadim is on the way", and "The ship has it: 32 gold at the
+  end of this turn" where it said "in 1 turn"
+- **Three smoke checks rested on luck** in the world they were given and failed about one run in two
+  once the first turns had more in them. The tap at overview is made where nothing stands, a boat may
+  be up a river, and a run of turns is tried up to ten times where it was four. What each asks has
+  not changed
+
 ## Left out of version one
 
 - Rival diplomacy offers (`C.flags.rivalDiplomacyOffers: false`, the old stub, which nothing reads):

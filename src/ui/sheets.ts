@@ -154,8 +154,8 @@ export function renderSheet(app: App, spec: SheetSpec): HTMLElement {
     case 'build': return buildSheet(app, s, s.settlements[spec.settlement])
     case 'orders': return ordersSheet(app, s, s.settlements[spec.settlement])
     case 'market': return marketSheet(app, s, s.settlements[spec.settlement])
-    case 'consign': return consignSheet(app, s, s.settlements[spec.settlement], spec.good)
-    case 'buy': return buySheet(app, s, s.settlements[spec.settlement], spec.good)
+    case 'consign': return consignSheet(app, s, s.settlements[spec.settlement], spec.good, spec)
+    case 'buy': return buySheet(app, s, s.settlements[spec.settlement], spec.good, spec)
     case 'equip': return equipSheet(app, s, s.settlements[spec.settlement])
     case 'educate': return educateSheet(app, s, s.settlements[spec.settlement])
     case 'hulls': return hullsSheet(app, s, s.settlements[spec.settlement])
@@ -731,19 +731,26 @@ function marketTile(app: App, s: GameState, st: Settlement, g: GoodId, canTrade:
 function deal(n: number, g: GoodId, gold: number, goldWords: string): HTMLElement {
   return h('div', { class: 'deal' },
     h('span', { class: 'side' }, h('b', {}, fmt(n)), goodMark(g, 'tile')),
-    h('span', { class: 'side gold' }, icon('coin', 'tile'), h('b', {}, fmt(gold)), h('small', {}, goldWords)),
+    h('span', { class: 'side gold' }, icon('coin', 'tile'), h('b', {}, fmt(gold))),
+    h('small', {}, goldWords),
   )
 }
 
-function consignSheet(app: App, s: GameState, st: Settlement, g: GoodId): HTMLElement {
+/** How much a slider was left at, by the sheet it is on: a sheet is built again whenever the state
+ *  is drawn, the end of a turn's movement included, and what was chosen must not go back to where
+ *  the slider began under somebody's finger. */
+const chosen = new WeakMap<SheetSpec, number>()
+
+function consignSheet(app: App, s: GameState, st: Settlement, g: GoodId, spec: SheetSpec): HTMLElement {
   const held = g === 'food' ? Math.floor(st.foodStore) : st.stock[g]
   const ship = overhead(s)
-  let amount = Math.min(held, C.market.lotSize * (ship ? 1 : 2))
+  let amount = Math.min(held, chosen.get(spec) ?? C.market.lotSize * (ship ? 1 : 2))
   const smuggling = !!(s.declaration?.declared && !s.declaration.won)
   const rate = (1 - s.company.charge) * (1 - freightLoss(s, st)) * (smuggling ? C.market.smugglerRate : 1)
   const preview = h('div', { class: 'preview' })
   const slider = h('input', { type: 'range', min: 0, max: held, step: 1, value: amount, 'aria-label': `How much ${GOOD_NAMES[g].toLowerCase()} to consign` }) as HTMLInputElement
   const render = () => {
+    chosen.set(spec, amount)
     // the market's own formula, lot by lot, on a copy: where the price would stand after this lot
     const p = consignPreview(s, g, amount)
     preview.replaceChildren(
@@ -761,16 +768,17 @@ function consignSheet(app: App, s: GameState, st: Settlement, g: GoodId): HTMLEl
     row(button(ship ? 'Send to the ship' : 'Consign', () => { if (amount > 0 && app.dispatch({ t: 'consign', settlement: st.id, good: g, amount }, ship ? `${amount} ${g} sent up` : `${amount} ${g} consigned`)) app.back() }, 'primary')))
 }
 
-function buySheet(app: App, s: GameState, st: Settlement, g: GoodId): HTMLElement {
+function buySheet(app: App, s: GameState, st: Settlement, g: GoodId, spec: SheetSpec): HTMLElement {
   const price = buyPrice(s, g)
   const gold = s.charters[0].gold
   const can = Math.floor(gold / Math.max(1, price))
-  let amount = Math.min(can, 10)
+  let amount = Math.min(can, chosen.get(spec) ?? 10)
   const preview = h('div', { class: 'preview' })
   const slider = h('input', { type: 'range', min: 0, max: Math.max(1, can), step: 1, value: amount, 'aria-label': `How much ${GOOD_NAMES[g].toLowerCase()} to buy` }) as HTMLInputElement
   // buying from the Company does not move its price (buyFromCompany in src/sim/market.ts), so the
   // gauge has no ghost: it shows where the price stands, and what the Company asks above it
   const render = () => {
+    chosen.set(spec, amount)
     preview.replaceChildren(
       deal(amount, g, amount * price, `gold of ${fmt(gold)}`),
       priceGauge(s, g, { wide: true }),
